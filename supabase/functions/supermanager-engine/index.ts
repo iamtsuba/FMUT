@@ -1,0 +1,638 @@
+// SuperManager — moteur de jeu (Supabase Edge Function)
+// Toute la logique à hasard (dés, tirages) et toutes les écritures passent ici (service role).
+// Les clients ne font que LIRE les tables supermanager_* (RLS) et appeler cette fonction.
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const admin = createClient(
+  Deno.env.get("SUPABASE_URL")!,
+  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+  { auth: { persistSession: false } },
+);
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const T = {
+  games: "supermanager_games",
+  gp: "supermanager_game_players",
+  pl: "supermanager_players",
+  ch: "supermanager_choices",
+  ma: "supermanager_matches",
+  log: "supermanager_log",
+  pr: "supermanager_profiles",
+};
+
+// ---------- Constantes de règles ----------
+const SQUAD_QUOTA: Record<string, number> = { GK: 2, DEF: 5, MID: 5, ATT: 4 }; // 16 joueurs
+const MAX_SQUAD = 22;
+const FORMS: Record<string, number[]> = {
+  "4-3-3": [4, 3, 3], "4-4-2": [4, 4, 2], "3-5-2": [3, 5, 2],
+  "4-5-1": [4, 5, 1], "3-4-3": [3, 4, 3], "5-3-2": [5, 3, 2],
+};
+const PLACE_POINTS = [10, 6, 4, 2, 1, 0];
+const PLACE_BONUS = [12, 9, 7, 5, 3, 2];
+const ROUNDS_PER_SEASON = 5;
+const MAX_SEASONS = 8;
+const TACTICS: Record<string, { mid: number; att: number; def: number }> = {
+  attack: { mid: 0, att: 2, def: -2 },
+  defend: { mid: 0, att: -2, def: 2 },
+  balance: { mid: 1, att: 0, def: 0 },
+  control: { mid: 2, att: -1, def: -1 },
+};
+const CARDS = [
+  { name: "Coup de génie", mods: { att: 2 } },
+  { name: "Brouillard épais", mods: { att: -1, mid: -1 } },
+  { name: "Tribune en feu", mods: { mid: 2 } },
+  { name: "Mur infranchissable", mods: { def: 2 } },
+  { name: "Gaffe du gardien", mods: { def: -2 } },
+  { name: "Éclair tactique", mods: { mid: 1, att: 1, def: 1 } },
+  { name: "Jambes lourdes", mods: { mid: -1, att: -1, def: -1 } },
+  { name: "Match tranquille", mods: {} },
+];
+const BUILDINGS: Record<string, string> = {
+  stadium: "lvl_stadium", training: "lvl_training", scouting: "lvl_scouting", medical: "lvl_medical",
+};
+const FIRST = ["Luc", "Mattéo", "Ravi", "Téo", "Iker", "Nolan", "Bruno", "Dario", "Kofi", "Yann", "Joao", "Elias", "Marco", "Sven", "Idris", "Malo", "Hugo", "Zeno", "Omar", "Axel"];
+const LAST = ["Valdès", "Morel", "Okafor", "Brandt", "Carvalho", "Lemoine", "Santoro", "Kovac", "Duarte", "Nakamura", "Haddad", "Petrov", "Lindqvist", "Moreau", "Bianchi", "Abara", "Fontaine", "Rossi", "Keller", "Varga"];
+const CLUB_A = ["FC", "AS", "Sporting", "Olympique", "Athletic", "Real", "Union"];
+const CLUB_B = ["Valmont", "Brumaire", "Kerdal", "Aurelia", "Montclair", "Solaris", "Port-Sainte", "Haute-Roche", "Ostrava Nova", "Belmare"];
+const COLORS = ["#e5484d", "#4f8cff", "#2fb344", "#f5a524", "#a855f7", "#14b8a6"];
+
+// ---------- Utilitaires ----------
+const rnd = (n: number) => {
+  const a = new Uint32Array(1);
+  crypto.getRandomValues(a);
+  return a[0] % n;
+};
+const d = (n: number) => 1 + rnd(n);
+const roll2d6 = () => d(6) + d(6);
+const shuffle = <A>(arr: A[]): A[] => {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+};
+const pickOne = <A>(arr: A[]): A => arr[rnd(arr.length)];
+const value = (r: number) => Math.round((r * r) / 4);
+const avg = (a: number[]) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0);
+const fail = (msg: string): never => { throw new Error(msg); };
+
+async function must<X>(p: PromiseLike<{ data: X; error: any }>): Promise<X> {
+  const { data, error } = await p;
+  if (error) throw new Error(error.message);
+  return data;
+}
+async function addLog(gameId: string, text: string, kind = "info") {
+  await admin.from(T.log).insert({ game_id: gameId, text, kind });
+}
+const getGps = async (id: string): Promise<any[]> =>
+  await must(admin.from(T.gp).select("*").eq("game_id", id).order("seat"));
+const getPlayers = async (id: string): Promise<any[]> =>
+  await must(admin.from(T.pl).select("*").eq("game_id", id));
+const saveGame = async (g: any) => {
+  await must(admin.from(T.games).update({
+    status: g.status, phase: g.phase, season: g.season, round: g.round, state: g.state,
+    updated_at: new Date().toISOString(),
+  }).eq("id", g.id));
+};
+const saveGp = async (g: any) => {
+  await must(admin.from(T.gp).update({
+    budget: g.budget, gloire: g.gloire, titles: g.titles, season_pts: g.season_pts,
+    season_gf: g.season_gf, season_ga: g.season_ga, ready: g.ready, formation: g.formation,
+    lvl_stadium: g.lvl_stadium, lvl_training: g.lvl_training, lvl_scouting: g.lvl_scouting, lvl_medical: g.lvl_medical,
+  }).eq("game_id", g.game_id).eq("user_id", g.user_id));
+};
+
+// Verrou optimiste : une seule action à la fois par partie.
+async function claim(id: string): Promise<any> {
+  for (let i = 0; i < 4; i++) {
+    const cur = await must(admin.from(T.games).select("*").eq("id", id).maybeSingle());
+    if (!cur) fail("Partie introuvable.");
+    const { data } = await admin.from(T.games)
+      .update({ version: (cur as any).version + 1, updated_at: new Date().toISOString() })
+      .eq("id", id).eq("version", (cur as any).version).select().maybeSingle();
+    if (data) return data;
+    await new Promise((r) => setTimeout(r, 120));
+  }
+  return fail("Une autre action est en cours, réessaie dans un instant.");
+}
+
+function genName(used: Set<string>): string {
+  for (let i = 0; i < 200; i++) {
+    const n = `${pickOne(FIRST)} ${pickOne(LAST)}`;
+    if (!used.has(n)) { used.add(n); return n; }
+  }
+  const n = `${pickOne(FIRST)} ${pickOne(LAST)} ${d(99)}`;
+  used.add(n);
+  return n;
+}
+const genPlayer = (gameId: string, position: string, used: Set<string>, rating?: number, star = false) => ({
+  game_id: gameId, owner_id: null, name: genName(used), position,
+  rating: rating ?? (d(4) + d(4) + 1), injured: 0, is_star: star,
+});
+function genPool(gameId: string, n: number) {
+  const used = new Set<string>();
+  const spec: [string, number][] = [["GK", 2 * n + 1], ["DEF", 5 * n + 2], ["MID", 5 * n + 3], ["ATT", 4 * n + 2]];
+  const out: any[] = [];
+  for (const [pos, c] of spec) for (let i = 0; i < c; i++) out.push(genPlayer(gameId, pos, used));
+  return out;
+}
+
+// ---------- Ordre de passage (les moins bien classés passent d'abord) ----------
+function orderGps(game: any, gps: any[]): any[] {
+  const lr = game.state?.lastRanks;
+  if (!lr) return [...gps].sort((a, b) => a.seat - b.seat);
+  return [...gps].sort((a, b) => (lr[b.user_id] ?? 0) - (lr[a.user_id] ?? 0) || a.seat - b.seat);
+}
+
+// ---------- Composition et puissance ----------
+const eff = (p: any, line: string) =>
+  Math.max(1, p.rating - (p.position === line ? 0 : line === "GK" ? 3 : 2));
+
+function buildLineup(roster: any[], formation: string, pick?: any) {
+  const F = FORMS[formation] ?? fail("Formation inconnue.");
+  const healthy = roster.filter((p) => p.injured <= 0);
+  const res: any = { gk: null, def: [], mid: [], att: [] };
+  if (pick) {
+    const ids: string[] = [pick.gk, ...(pick.def || []), ...(pick.mid || []), ...(pick.att || [])];
+    if (new Set(ids).size !== 11) fail("La composition doit compter 11 joueurs différents.");
+    if ((pick.def || []).length !== F[0] || (pick.mid || []).length !== F[1] || (pick.att || []).length !== F[2]) {
+      fail("La composition ne respecte pas la formation.");
+    }
+    const find = (id: string) => healthy.find((p) => p.id === id) ?? fail("Joueur indisponible ou inconnu.");
+    res.gk = find(pick.gk);
+    res.def = pick.def.map(find); res.mid = pick.mid.map(find); res.att = pick.att.map(find);
+    return res;
+  }
+  const used = new Set<string>();
+  const take = (pos: string, n: number) => {
+    const c = healthy.filter((p) => !used.has(p.id)).sort((a, b) =>
+      (a.position === pos ? 0 : 1) - (b.position === pos ? 0 : 1) ||
+      (pos !== "GK" ? (a.position === "GK" ? 1 : 0) - (b.position === "GK" ? 1 : 0) : 0) ||
+      b.rating - a.rating
+    ).slice(0, n);
+    c.forEach((p) => used.add(p.id));
+    return c;
+  };
+  res.gk = take("GK", 1)[0] ?? null;
+  res.def = take("DEF", F[0]); res.mid = take("MID", F[1]); res.att = take("ATT", F[2]);
+  if (!res.gk) fail("Aucun gardien disponible.");
+  return res;
+}
+function powers(L: any) {
+  const m = L.mid.map((p: any) => eff(p, "MID")), a = L.att.map((p: any) => eff(p, "ATT")), df = L.def.map((p: any) => eff(p, "DEF"));
+  const gk = eff(L.gk, "GK");
+  return {
+    mid: avg(m) * 2 + (L.mid.length - 3),
+    att: avg(a) * 2 + (L.att.length - 3),
+    def: avg(df) * 1.5 + gk * 0.5 + (L.def.length - 3),
+  };
+}
+const lineIds = (L: any) => ({ gk: L.gk.id, def: L.def.map((p: any) => p.id), mid: L.mid.map((p: any) => p.id), att: L.att.map((p: any) => p.id) });
+
+// ---------- Calendrier ----------
+function makeSchedule(uids: string[]) {
+  const ids: (string | null)[] = shuffle(uids);
+  if (ids.length % 2) ids.push(null);
+  const m = ids.length;
+  const base: any[] = [];
+  let arr = [...ids];
+  for (let r = 0; r < m - 1; r++) {
+    const pairs: any[] = [];
+    for (let i = 0; i < m / 2; i++) {
+      let a = arr[i], b = arr[m - 1 - i];
+      if (a === null) [a, b] = [b, a];
+      pairs.push([a, b]);
+    }
+    base.push(pairs);
+    arr = [arr[0], arr[m - 1], ...arr.slice(1, m - 1)];
+  }
+  return Array.from({ length: ROUNDS_PER_SEASON }, (_, k) => base[k % base.length]);
+}
+
+// ---------- Transitions de phase ----------
+async function resetReady(gameId: string) {
+  await must(admin.from(T.gp).update({ ready: false }).eq("game_id", gameId));
+}
+async function enterPhase(game: any, phase: string) {
+  game.phase = phase;
+  if (phase === "training" || phase === "scouting" || phase === "invest" || phase === "deadline") game.round = 0;
+  if (phase === "deadline") {
+    const rating = 9 + (d(6) > 3 ? 1 : 0);
+    const star = genPlayer(game.id, pickOne(["ATT", "ATT", "MID", "MID", "DEF"]), new Set<string>(), rating, true);
+    star.name = `${pickOne(FIRST)} ${pickOne(LAST)} ★`;
+    const ins = await must(admin.from(T.pl).insert(star).select().single()) as any;
+    game.state.starId = ins.id;
+    await addLog(game.id, `Deadline day : ${ins.name} (${ins.position}, ${ins.rating}) est mis aux enchères. Offres secrètes !`, "phase");
+  }
+  await resetReady(game.id);
+  await saveGame(game);
+}
+
+async function doFinance(game: any) {
+  const gps = await getGps(game.id), pl = await getPlayers(game.id);
+  const lr = game.state.lastRanks ?? {};
+  for (const g of gps) {
+    const squad = pl.filter((p) => p.owner_id === g.user_id);
+    const wages = Math.round(squad.reduce((s, p) => s + p.rating, 0) / 5);
+    const rank = lr[g.user_id];
+    const bonus = rank ? PLACE_BONUS[Math.min(rank - 1, PLACE_BONUS.length - 1)] : 0;
+    const income = 20 + 5 * g.lvl_stadium + bonus;
+    g.budget = Number(g.budget) + income - wages;
+    await saveGp(g);
+    await addLog(game.id, `Finances ${g.club_name} : +${income} M€ (billetterie/primes) − ${wages} M€ (salaires) → ${g.budget} M€`, "finance");
+  }
+}
+
+async function startSeason(game: any) {
+  const gps = await getGps(game.id);
+  game.state.schedule = makeSchedule(gps.map((g) => g.user_id));
+  game.round = 1;
+  for (const g of gps) { g.season_pts = 0; g.season_gf = 0; g.season_ga = 0; g.ready = false; await saveGp(g); }
+  await must(admin.from(T.pl).update({ injured: 0 }).eq("game_id", game.id));
+  game.phase = "match";
+  await saveGame(game);
+  await addLog(game.id, `Saison ${game.season} : coup d'envoi ! ${ROUNDS_PER_SEASON} matchs au programme.`, "phase");
+}
+
+async function endSeason(game: any) {
+  const gps = await getGps(game.id);
+  const ranked = shuffle(gps).sort((a, b) =>
+    b.season_pts - a.season_pts || (b.season_gf - b.season_ga) - (a.season_gf - a.season_ga) || b.season_gf - a.season_gf
+  );
+  game.state.lastRanks = {};
+  for (let i = 0; i < ranked.length; i++) {
+    const g = ranked[i];
+    game.state.lastRanks[g.user_id] = i + 1;
+    g.gloire += PLACE_POINTS[Math.min(i, PLACE_POINTS.length - 1)];
+    if (i === 0) g.titles += 1;
+    g.ready = false;
+    await saveGp(g);
+  }
+  await addLog(game.id, `Fin de saison ${game.season} — classement : ${ranked.map((g, i) => `${i + 1}. ${g.club_name} (${g.season_pts} pts)`).join(" · ")}`, "season");
+  await addLog(game.id, `🏆 ${ranked[0].club_name} remporte la saison ${game.season} !`, "season");
+
+  const target = game.settings.targetGloire ?? 40;
+  const done = ranked.filter((g) => g.titles >= 3 || g.gloire >= target);
+  if (done.length || game.season >= MAX_SEASONS) {
+    const w = [...gps].sort((a, b) => b.gloire - a.gloire || b.titles - a.titles || Number(b.budget) - Number(a.budget))[0];
+    game.status = "finished"; game.phase = "finished"; game.state.winner = w.user_id;
+    await saveGame(game);
+    await addLog(game.id, `🎉 ${w.club_name} (${w.display_name}) gagne la partie avec ${w.gloire} points de gloire et ${w.titles} titre(s) !`, "end");
+    return;
+  }
+  game.season += 1; game.round = 0;
+  await must(admin.from(T.pl).update({ injured: 0 }).eq("game_id", game.id));
+  await doFinance(game);
+  await enterPhase(game, "training");
+}
+
+// ---------- Résolution des phases ----------
+async function resolveMatchRound(game: any, chs: Record<string, any>) {
+  const gps = await getGps(game.id), pl = await getPlayers(game.id);
+  const byUid = (u: string) => gps.find((g) => g.user_id === u)!;
+  const pairs: any[] = game.state.schedule[game.round - 1];
+  const injuredNow: string[] = [];
+
+  const sideOf = (uid: string | null) => {
+    if (!uid) {
+      const base = 12 + (game.season - 1);
+      return { sim: true, name: "Équipe fantôme", formation: "4-4-2", tactic: pickOne(Object.keys(TACTICS)), pow: { mid: base, att: base, def: base }, card: null as any, lineup: null as any };
+    }
+    const g = byUid(uid);
+    const roster = pl.filter((p) => p.owner_id === uid);
+    const c = chs[uid] ?? {};
+    const formation = FORMS[c.formation] ? c.formation : g.formation;
+    let L: any;
+    try { L = buildLineup(roster, formation, c.lineup); } catch { L = buildLineup(roster, formation); }
+    const card = pickOne(CARDS);
+    return { sim: false, name: g.club_name, uid, formation, tactic: TACTICS[c.tactic] ? c.tactic : "balance", pow: powers(L), card, lineup: L };
+  };
+  const roll = (S: any, line: "mid" | "att" | "def", role: "mid" | "att" | "def") => {
+    const tm = TACTICS[S.tactic][role], cm = (S.card?.mods?.[line] ?? 0), r = roll2d6();
+    return { power: Math.round(S.pow[line] * 10) / 10, mod: tm + cm, roll: r, total: Math.round((S.pow[line] + tm + cm + r) * 10) / 10 };
+  };
+
+  for (const [ua, ub] of pairs) {
+    const A = sideOf(ua), B = sideOf(ub);
+    const defs = [
+      { label: "Milieu de terrain", a: roll(A, "mid", "mid"), b: roll(B, "mid", "mid") },
+      { label: `Attaque ${A.name} contre défense ${B.name}`, a: roll(A, "att", "att"), b: roll(B, "def", "def") },
+      { label: `Attaque ${B.name} contre défense ${A.name}`, a: roll(A, "def", "def"), b: roll(B, "att", "att") },
+    ];
+    let ga = 0, gb = 0;
+    const thirds = defs.map((t) => {
+      const w = t.a.total > t.b.total ? "A" : t.a.total < t.b.total ? "B" : null;
+      if (w === "A") ga++; if (w === "B") gb++;
+      return { ...t, winner: w };
+    });
+    const detail = {
+      thirds,
+      a: { name: A.name, formation: A.formation, tactic: A.tactic, card: A.card?.name ?? null, lineup: A.lineup ? lineIds(A.lineup) : null },
+      b: { name: B.name, formation: B.formation, tactic: B.tactic, card: B.card?.name ?? null, lineup: B.lineup ? lineIds(B.lineup) : null },
+    };
+    await must(admin.from(T.ma).insert({ game_id: game.id, season: game.season, round: game.round, home_id: ua, away_id: ub, goals_home: ga, goals_away: gb, detail }));
+    await addLog(game.id, `Journée ${game.round} : ${A.name} ${ga}-${gb} ${B.name}${A.card || B.card ? ` (cartes : ${A.card?.name ?? "—"} / ${B.card?.name ?? "—"})` : ""}`, "match");
+
+    for (const [S, uid, gf, gaa] of [[A, ua, ga, gb], [B, ub, gb, ga]] as any[]) {
+      if (!uid) continue;
+      const g = byUid(uid);
+      g.season_pts += gf > gaa ? 3 : gf === gaa ? 1 : 0;
+      g.season_gf += gf; g.season_ga += gaa;
+      // Blessure éventuelle (roulée après le match, cartes médicales = moins de risque)
+      if (d(12) <= 4 - g.lvl_medical && S.lineup) {
+        const starters = [S.lineup.gk, ...S.lineup.def, ...S.lineup.mid, ...S.lineup.att];
+        const v = pickOne(starters), dur = d(3);
+        injuredNow.push(v.id);
+        await must(admin.from(T.pl).update({ injured: dur }).eq("id", v.id));
+        await addLog(game.id, `🩹 ${v.name} (${S.name}) se blesse pour ${dur} match(s).`, "injury");
+      }
+    }
+  }
+  // Décrément des blessures existantes (hors nouvelles)
+  for (const p of pl) if (p.injured > 0 && !injuredNow.includes(p.id)) {
+    await must(admin.from(T.pl).update({ injured: p.injured - 1 }).eq("id", p.id));
+  }
+  for (const g of gps) { g.ready = false; await saveGp(g); }
+  game.round += 1;
+  if (game.round > ROUNDS_PER_SEASON) { await endSeason(game); return; }
+  await saveGame(game);
+}
+
+async function resolvePhase(game: any) {
+  const key = `${game.phase}:${game.season}:${game.round}`;
+  const rows: any[] = await must(admin.from(T.ch).select("*").eq("game_id", game.id).eq("key", key));
+  const ch: Record<string, any> = Object.fromEntries(rows.map((r) => [r.user_id, r.payload]));
+  if (game.phase === "match") return await resolveMatchRound(game, ch);
+
+  const gps = await getGps(game.id), pl = await getPlayers(game.id);
+  const ordered = orderGps(game, gps);
+  const log = (t: string) => addLog(game.id, t, "phase");
+
+  if (game.phase === "training") {
+    for (const g of ordered) {
+      for (const id of (ch[g.user_id]?.ids ?? []).slice(0, 1 + g.lvl_training)) {
+        const p = pl.find((x) => x.id === id && x.owner_id === g.user_id);
+        if (!p || p.rating >= 10) continue;
+        const cost = Math.ceil((p.rating + 1) * 1.5);
+        if (Number(g.budget) < cost) continue;
+        g.budget = Number(g.budget) - cost; p.rating += 1;
+        await must(admin.from(T.pl).update({ rating: p.rating }).eq("id", p.id));
+        await log(`Entraînement : ${p.name} (${g.club_name}) passe à ${p.rating} (−${cost} M€).`);
+      }
+      await saveGp(g);
+    }
+    return await enterPhase(game, "scouting");
+  }
+  if (game.phase === "scouting") {
+    for (const g of ordered) {
+      const c = ch[g.user_id] ?? {};
+      for (const id of c.sell ?? []) {
+        const p = pl.find((x) => x.id === id && x.owner_id === g.user_id);
+        if (!p) continue;
+        const price = Math.floor(value(p.rating) / 2);
+        g.budget = Number(g.budget) + price; p.owner_id = null;
+        await must(admin.from(T.pl).update({ owner_id: null }).eq("id", p.id));
+        await log(`Vente : ${g.club_name} cède ${p.name} (+${price} M€).`);
+      }
+      for (const id of (c.sign ?? []).slice(0, 1 + g.lvl_scouting)) {
+        const p = pl.find((x) => x.id === id && x.owner_id === null && !x.is_star);
+        const size = pl.filter((x) => x.owner_id === g.user_id).length;
+        if (!p || size >= MAX_SQUAD || Number(g.budget) < value(p.rating)) continue;
+        g.budget = Number(g.budget) - value(p.rating); p.owner_id = g.user_id;
+        await must(admin.from(T.pl).update({ owner_id: g.user_id }).eq("id", p.id));
+        await log(`Recrutement : ${g.club_name} signe ${p.name} (${p.position}, ${p.rating}) pour ${value(p.rating)} M€.`);
+      }
+      await saveGp(g);
+    }
+    return await enterPhase(game, "invest");
+  }
+  if (game.phase === "invest") {
+    for (const g of ordered) {
+      for (const b of [...new Set<string>(ch[g.user_id]?.build ?? [])]) {
+        const col = BUILDINGS[b]; if (!col) continue;
+        const lvl = g[col]; if (lvl >= 3) continue;
+        const cost = 5 + 15 * (lvl + 1);
+        if (Number(g.budget) < cost) continue;
+        g.budget = Number(g.budget) - cost; g[col] = lvl + 1;
+        await log(`Investissement : ${g.club_name} améliore ${b} au niveau ${lvl + 1} (−${cost} M€).`);
+      }
+      await saveGp(g);
+    }
+    return await enterPhase(game, "deadline");
+  }
+  if (game.phase === "deadline") {
+    const star = pl.find((p) => p.id === game.state.starId) ?? (await must(admin.from(T.pl).select("*").eq("id", game.state.starId).maybeSingle())) as any;
+    const bids = ordered
+      .map((g) => ({ g, bid: Math.floor(Number(ch[g.user_id]?.bid ?? 0)) }))
+      .filter((x) => x.bid >= 1 && x.bid <= Number(x.g.budget));
+    if (star) {
+      const best = bids.length ? Math.max(...bids.map((x) => x.bid)) : 0;
+      const win = bids.find((x) => x.bid === best); // ordered : le moins bien classé gagne l'égalité
+      if (win) {
+        win.g.budget = Number(win.g.budget) - win.bid;
+        await saveGp(win.g);
+        await must(admin.from(T.pl).update({ owner_id: win.g.user_id, is_star: false }).eq("id", star.id));
+        await log(`${star.name} signe à ${win.g.club_name} pour ${win.bid} M€ ! (offres : ${bids.map((x) => `${x.g.club_name} ${x.bid}`).join(", ")})`);
+      } else {
+        await must(admin.from(T.pl).update({ is_star: false }).eq("id", star.id));
+        await log(`Personne n'a fait d'offre valable : ${star.name} rejoint les agents libres.`);
+      }
+    }
+    game.state.starId = null;
+    return await startSeason(game);
+  }
+  fail("Phase non résoluble.");
+}
+
+// ---------- Draft ----------
+async function afterDraft(game: any) {
+  await addLog(game.id, "La draft est terminée. Place à l'intersaison (saison 1) !", "phase");
+  await enterPhase(game, "training");
+}
+async function draftPick(game: any, uid: string, playerId: string | null, auto = false) {
+  const order: string[] = game.state.draft.order;
+  const idx = game.state.draft.pick;
+  const cur = order[idx];
+  if (!auto && cur !== uid) fail("Ce n'est pas ton tour de choisir.");
+  const pl = await getPlayers(game.id);
+  const mine = pl.filter((p) => p.owner_id === cur);
+  const room = (pos: string) => mine.filter((p) => p.position === pos).length < SQUAD_QUOTA[pos];
+  let p = playerId ? pl.find((x) => x.id === playerId) : null;
+  if (!p) {
+    if (!auto) fail("Joueur introuvable.");
+    p = pl.filter((x) => !x.owner_id && !x.is_star && room(x.position)).sort((a, b) => b.rating - a.rating)[0];
+  }
+  if (!p || p.owner_id || p.is_star) fail("Ce joueur n'est plus disponible.");
+  if (!room(p.position)) fail(`Ton effectif compte déjà tous ses ${p.position} (quota ${SQUAD_QUOTA[p.position]}).`);
+  await must(admin.from(T.pl).update({ owner_id: cur }).eq("id", p.id));
+  const gp = (await getGps(game.id)).find((g) => g.user_id === cur)!;
+  await addLog(game.id, `Draft #${idx + 1} : ${gp.club_name} choisit ${p.name} (${p.position}, ${p.rating}).`, "draft");
+  game.state.draft.pick = idx + 1;
+  if (game.state.draft.pick >= order.length) { await saveGame(game); await afterDraft(game); }
+  else await saveGame(game);
+}
+
+// ---------- Validation des soumissions ----------
+function validate(game: any, g: any, pl: any[], payload: any) {
+  const mine = pl.filter((p) => p.owner_id === g.user_id);
+  switch (game.phase) {
+    case "training": {
+      const ids = payload?.ids ?? [];
+      if (!Array.isArray(ids) || ids.length > 1 + g.lvl_training) fail(`Tu peux entraîner ${1 + g.lvl_training} joueur(s) au maximum.`);
+      if (ids.some((i: string) => !mine.find((p) => p.id === i))) fail("Joueur inconnu.");
+      return { ids };
+    }
+    case "scouting": {
+      const sign = payload?.sign ?? [], sell = payload?.sell ?? [];
+      if (sign.length > 1 + g.lvl_scouting) fail(`Ton réseau de recruteurs te permet ${1 + g.lvl_scouting} signature(s).`);
+      if (sell.some((i: string) => !mine.find((p) => p.id === i))) fail("Joueur à vendre inconnu.");
+      if (sign.some((i: string) => !pl.find((p) => p.id === i && !p.owner_id && !p.is_star))) fail("Agent libre inconnu.");
+      return { sign, sell };
+    }
+    case "invest": {
+      const build = (payload?.build ?? []).filter((b: string) => BUILDINGS[b]);
+      return { build };
+    }
+    case "deadline": {
+      const bid = Math.floor(Number(payload?.bid ?? 0));
+      if (bid < 0 || bid > Number(g.budget)) fail("Offre invalide : elle dépasse ton budget.");
+      return { bid };
+    }
+    case "match": {
+      const formation = payload?.formation;
+      if (!FORMS[formation]) fail("Formation inconnue.");
+      if (!TACTICS[payload?.tactic]) fail("Tactique inconnue.");
+      buildLineup(mine, formation, payload.lineup); // lève une erreur si invalide
+      return { formation, tactic: payload.tactic, lineup: payload.lineup };
+    }
+  }
+  return fail("Aucune action à faire dans cette phase.");
+}
+
+// ---------- Actions ----------
+function newCode() {
+  const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  return Array.from({ length: 5 }, () => A[rnd(A.length)]).join("");
+}
+const clubName = (n?: string) => (n && n.trim() ? n.trim().slice(0, 28) : `${pickOne(CLUB_A)} ${pickOne(CLUB_B)}`);
+const cleanName = (n: any, fb: string) => String(n || fb).trim().slice(0, 24) || fb;
+
+async function handle(user: any, b: any) {
+  const fallbackName = (user.email ?? "Manager").split("@")[0];
+  switch (b.action) {
+    case "create_game": {
+      const s = b.settings ?? {};
+      const settings = {
+        maxPlayers: Math.min(6, Math.max(2, Number(s.maxPlayers) || 6)),
+        startBudget: Math.min(300, Math.max(60, Number(s.startBudget) || 120)),
+        targetGloire: Math.min(100, Math.max(20, Number(s.targetGloire) || 40)),
+      };
+      let game: any = null;
+      for (let i = 0; i < 6 && !game; i++) {
+        const { data } = await admin.from(T.games).insert({ code: newCode(), host_id: user.id, settings }).select().maybeSingle();
+        game = data;
+      }
+      if (!game) fail("Impossible de créer la partie, réessaie.");
+      await must(admin.from(T.gp).insert({
+        game_id: game.id, user_id: user.id, seat: 0, display_name: cleanName(b.displayName, fallbackName),
+        club_name: clubName(b.clubName), color: COLORS[0],
+      }));
+      await addLog(game.id, `Salon créé. Code d'invitation : ${game.code}`, "info");
+      return { gameId: game.id, code: game.code };
+    }
+    case "join_game": {
+      const game = await must(admin.from(T.games).select("*").eq("code", String(b.code || "").toUpperCase().trim()).maybeSingle()) as any;
+      if (!game) fail("Aucune partie avec ce code.");
+      const gps = await getGps(game.id);
+      if (gps.find((g) => g.user_id === user.id)) return { gameId: game.id };
+      if (game.status !== "lobby") fail("Cette partie a déjà commencé.");
+      if (gps.length >= game.settings.maxPlayers) fail("La partie est complète.");
+      const seat = [0, 1, 2, 3, 4, 5].find((s) => !gps.some((g) => g.seat === s))!;
+      await must(admin.from(T.gp).insert({
+        game_id: game.id, user_id: user.id, seat, display_name: cleanName(b.displayName, fallbackName),
+        club_name: clubName(b.clubName), color: COLORS[seat],
+      }));
+      await addLog(game.id, `${cleanName(b.displayName, fallbackName)} rejoint le salon.`, "info");
+      return { gameId: game.id };
+    }
+  }
+
+  // Actions sur une partie existante
+  const gameId = b.gameId ?? fail("gameId manquant.");
+  const me = (await getGps(gameId)).find((g) => g.user_id === user.id) ?? fail("Tu ne fais pas partie de cette partie.");
+  let game = await claim(gameId);
+
+  switch (b.action) {
+    case "leave_lobby": {
+      if (game.status !== "lobby") fail("La partie a commencé.");
+      if (game.host_id === user.id) fail("L'hôte ne peut pas quitter le salon.");
+      await must(admin.from(T.gp).delete().eq("game_id", gameId).eq("user_id", user.id));
+      return { ok: true };
+    }
+    case "update_club": {
+      if (game.status !== "lobby") fail("La partie a commencé.");
+      await must(admin.from(T.gp).update({ club_name: clubName(b.clubName), display_name: cleanName(b.displayName, me.display_name) }).eq("game_id", gameId).eq("user_id", user.id));
+      return { ok: true };
+    }
+    case "start_game": {
+      if (game.host_id !== user.id) fail("Seul l'hôte peut lancer la partie.");
+      if (game.status !== "lobby") fail("La partie a déjà commencé.");
+      const gps = await getGps(gameId);
+      if (gps.length < 2) fail("Il faut au moins 2 joueurs.");
+      await must(admin.from(T.pl).insert(genPool(gameId, gps.length)));
+      for (const g of gps) { g.budget = game.settings.startBudget; await saveGp(g); }
+      const seats = shuffle(gps.map((g) => g.user_id));
+      const order: string[] = [];
+      for (let r = 0; r < 16; r++) order.push(...(r % 2 ? [...seats].reverse() : seats));
+      game.status = "active"; game.phase = "draft"; game.season = 1; game.round = 0;
+      game.state = { draft: { order, pick: 0 }, lastRanks: null };
+      await saveGame(game);
+      await addLog(gameId, "La partie commence ! Draft en serpent : 16 joueurs chacun (2 GK, 5 DEF, 5 MID, 4 ATT).", "phase");
+      return { ok: true };
+    }
+    case "draft_pick": {
+      if (game.phase !== "draft") fail("La draft n'est pas en cours.");
+      await draftPick(game, user.id, b.playerId);
+      return { ok: true };
+    }
+    case "submit": {
+      if (!["training", "scouting", "invest", "deadline", "match"].includes(game.phase)) fail("Rien à soumettre maintenant.");
+      const pl = await getPlayers(gameId);
+      const payload = validate(game, me, pl, b.payload);
+      const key = `${game.phase}:${game.season}:${game.round}`;
+      await must(admin.from(T.ch).upsert({ game_id: gameId, user_id: user.id, key, payload, updated_at: new Date().toISOString() }));
+      if (game.phase === "match") await must(admin.from(T.gp).update({ formation: payload.formation, ready: true }).eq("game_id", gameId).eq("user_id", user.id));
+      else await must(admin.from(T.gp).update({ ready: true }).eq("game_id", gameId).eq("user_id", user.id));
+      const fresh = await getGps(gameId);
+      if (fresh.every((g) => g.ready)) await resolvePhase(game);
+      return { ok: true };
+    }
+    case "unready": {
+      await must(admin.from(T.gp).update({ ready: false }).eq("game_id", gameId).eq("user_id", user.id));
+      return { ok: true };
+    }
+    case "force_advance": {
+      if (game.host_id !== user.id) fail("Seul l'hôte peut forcer la suite.");
+      if (game.phase === "draft") { await draftPick(game, user.id, null, true); return { ok: true }; }
+      if (game.status !== "active") fail("Rien à faire avancer.");
+      await resolvePhase(game);
+      return { ok: true };
+    }
+  }
+  return fail("Action inconnue.");
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  try {
+    const jwt = (req.headers.get("Authorization") ?? "").replace("Bearer ", "");
+    const { data: { user }, error } = await admin.auth.getUser(jwt);
+    if (error || !user) return new Response(JSON.stringify({ error: "Non connecté." }), { status: 401, headers: { ...CORS, "Content-Type": "application/json" } });
+    const body = await req.json();
+    const out = await handle(user, body);
+    return new Response(JSON.stringify({ ok: true, ...out }), { headers: { ...CORS, "Content-Type": "application/json" } });
+  } catch (e) {
+    return new Response(JSON.stringify({ error: (e as Error).message }), { status: 400, headers: { ...CORS, "Content-Type": "application/json" } });
+  }
+});
