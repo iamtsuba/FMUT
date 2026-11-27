@@ -216,7 +216,7 @@ async function resetReady(gameId: string) {
 }
 async function enterPhase(game: any, phase: string) {
   game.phase = phase;
-  if (phase === "training" || phase === "scouting" || phase === "invest" || phase === "deadline") game.round = 0;
+  if (["finance", "training", "scouting", "invest", "deadline"].includes(phase)) game.round = 0;
   if (phase === "deadline") {
     const rating = 9 + (d(6) > 3 ? 1 : 0);
     const star = genPlayer(game.id, pickOne(["ATT", "ATT", "MID", "MID", "DEF"]), new Set<string>(), rating, true);
@@ -232,13 +232,16 @@ async function enterPhase(game: any, phase: string) {
 async function doFinance(game: any) {
   const gps = await getGps(game.id), pl = await getPlayers(game.id);
   const lr = game.state.lastRanks ?? {};
+  game.state.finance = {};
   for (const g of gps) {
     const squad = pl.filter((p) => p.owner_id === g.user_id);
     const wages = Math.round(squad.reduce((s, p) => s + p.rating, 0) / 5);
     const rank = lr[g.user_id];
     const bonus = rank ? PLACE_BONUS[Math.min(rank - 1, PLACE_BONUS.length - 1)] : 0;
     const income = 20 + 5 * g.lvl_stadium + bonus;
-    g.budget = Number(g.budget) + income - wages;
+    const before = Number(g.budget);
+    g.budget = before + income - wages;
+    game.state.finance[g.user_id] = { before, base: 20, stadium: 5 * g.lvl_stadium, placement: bonus, wages, squadSize: squad.length, after: g.budget };
     await saveGp(g);
     await addLog(game.id, `Finances ${g.club_name} : +${income} M€ (billetterie/primes) − ${wages} M€ (salaires) → ${g.budget} M€`, "finance");
   }
@@ -261,10 +264,13 @@ async function endSeason(game: any) {
     b.season_pts - a.season_pts || (b.season_gf - b.season_ga) - (a.season_gf - a.season_ga) || b.season_gf - a.season_gf
   );
   game.state.lastRanks = {};
+  game.state.lastSeason = { season: game.season, ranking: [] as any[] };
   for (let i = 0; i < ranked.length; i++) {
     const g = ranked[i];
     game.state.lastRanks[g.user_id] = i + 1;
-    g.gloire += PLACE_POINTS[Math.min(i, PLACE_POINTS.length - 1)];
+    const gain = PLACE_POINTS[Math.min(i, PLACE_POINTS.length - 1)];
+    game.state.lastSeason.ranking.push({ uid: g.user_id, rank: i + 1, pts: g.season_pts, gf: g.season_gf, ga: g.season_ga, gloireGain: gain });
+    g.gloire += gain;
     if (i === 0) g.titles += 1;
     g.ready = false;
     await saveGp(g);
@@ -284,7 +290,7 @@ async function endSeason(game: any) {
   game.season += 1; game.round = 0;
   await must(admin.from(T.pl).update({ injured: 0 }).eq("game_id", game.id));
   await doFinance(game);
-  await enterPhase(game, "training");
+  await enterPhase(game, "finance");
 }
 
 // ---------- Résolution des phases ----------
@@ -309,8 +315,8 @@ async function resolveMatchRound(game: any, chs: Record<string, any>) {
     return { sim: false, name: g.club_name, uid, formation, tactic: TACTICS[c.tactic] ? c.tactic : "balance", pow: powers(L), card, lineup: L };
   };
   const roll = (S: any, line: "mid" | "att" | "def", role: "mid" | "att" | "def") => {
-    const tm = TACTICS[S.tactic][role], cm = (S.card?.mods?.[line] ?? 0), r = roll2d6();
-    return { power: Math.round(S.pow[line] * 10) / 10, mod: tm + cm, roll: r, total: Math.round((S.pow[line] + tm + cm + r) * 10) / 10 };
+    const tm = TACTICS[S.tactic][role], cm = (S.card?.mods?.[line] ?? 0), d1 = d(6), d2 = d(6), r = d1 + d2;
+    return { power: Math.round(S.pow[line] * 10) / 10, tactic: tm, card: cm, mod: tm + cm, roll: r, dice: [d1, d2], total: Math.round((S.pow[line] + tm + cm + r) * 10) / 10 };
   };
 
   for (const [ua, ub] of pairs) {
@@ -326,28 +332,35 @@ async function resolveMatchRound(game: any, chs: Record<string, any>) {
       if (w === "A") ga++; if (w === "B") gb++;
       return { ...t, winner: w };
     });
-    const detail = {
-      thirds,
-      a: { name: A.name, formation: A.formation, tactic: A.tactic, card: A.card?.name ?? null, lineup: A.lineup ? lineIds(A.lineup) : null },
-      b: { name: B.name, formation: B.formation, tactic: B.tactic, card: B.card?.name ?? null, lineup: B.lineup ? lineIds(B.lineup) : null },
-    };
-    await must(admin.from(T.ma).insert({ game_id: game.id, season: game.season, round: game.round, home_id: ua, away_id: ub, goals_home: ga, goals_away: gb, detail }));
-    await addLog(game.id, `Journée ${game.round} : ${A.name} ${ga}-${gb} ${B.name}${A.card || B.card ? ` (cartes : ${A.card?.name ?? "—"} / ${B.card?.name ?? "—"})` : ""}`, "match");
-
-    for (const [S, uid, gf, gaa] of [[A, ua, ga, gb], [B, ub, gb, ga]] as any[]) {
+    const sp = (p: any, line: string) => ({ id: p.id, name: p.name, position: p.position, rating: p.rating, eff: eff(p, line) });
+    const snap = (L: any) => L ? { gk: sp(L.gk, "GK"), def: L.def.map((p: any) => sp(p, "DEF")), mid: L.mid.map((p: any) => sp(p, "MID")), att: L.att.map((p: any) => sp(p, "ATT")) } : null;
+    const injuries: any[] = [null, null];
+    const pts: number[] = [0, 0];
+    for (const [i, S, uid, gf, gaa] of [[0, A, ua, ga, gb], [1, B, ub, gb, ga]] as any[]) {
+      pts[i] = gf > gaa ? 3 : gf === gaa ? 1 : 0;
       if (!uid) continue;
       const g = byUid(uid);
-      g.season_pts += gf > gaa ? 3 : gf === gaa ? 1 : 0;
+      g.season_pts += pts[i];
       g.season_gf += gf; g.season_ga += gaa;
-      // Blessure éventuelle (roulée après le match, cartes médicales = moins de risque)
+      // Blessure éventuelle (roulée après le match, centre médical = moins de risque)
       if (d(12) <= 4 - g.lvl_medical && S.lineup) {
         const starters = [S.lineup.gk, ...S.lineup.def, ...S.lineup.mid, ...S.lineup.att];
         const v = pickOne(starters), dur = d(3);
         injuredNow.push(v.id);
+        injuries[i] = { id: v.id, name: v.name, duration: dur };
         await must(admin.from(T.pl).update({ injured: dur }).eq("id", v.id));
         await addLog(game.id, `🩹 ${v.name} (${S.name}) se blesse pour ${dur} match(s).`, "injury");
       }
     }
+    const side = (S: any, uid: string | null, i: number) => ({
+      name: S.name, uid: uid ?? null, sim: !!S.sim, formation: S.formation, tactic: S.tactic,
+      card: S.card ? { name: S.card.name, mods: S.card.mods } : null, lineup: snap(S.lineup),
+      power: { mid: Math.round(S.pow.mid * 10) / 10, att: Math.round(S.pow.att * 10) / 10, def: Math.round(S.pow.def * 10) / 10 },
+      points: pts[i], injury: injuries[i],
+    });
+    const detail = { thirds, a: side(A, ua, 0), b: side(B, ub, 1) };
+    await must(admin.from(T.ma).insert({ game_id: game.id, season: game.season, round: game.round, home_id: ua, away_id: ub, goals_home: ga, goals_away: gb, detail }));
+    await addLog(game.id, `Journée ${game.round} : ${A.name} ${ga}-${gb} ${B.name}${A.card || B.card ? ` (cartes : ${A.card?.name ?? "—"} / ${B.card?.name ?? "—"})` : ""}`, "match");
   }
   // Décrément des blessures existantes (hors nouvelles)
   for (const p of pl) if (p.injured > 0 && !injuredNow.includes(p.id)) {
@@ -364,10 +377,13 @@ async function resolvePhase(game: any) {
   const rows: any[] = await must(admin.from(T.ch).select("*").eq("game_id", game.id).eq("key", key));
   const ch: Record<string, any> = Object.fromEntries(rows.map((r) => [r.user_id, r.payload]));
   if (game.phase === "match") return await resolveMatchRound(game, ch);
+  if (game.phase === "finance") { game.state.recap = null; return await enterPhase(game, "training"); }
 
   const gps = await getGps(game.id), pl = await getPlayers(game.id);
   const ordered = orderGps(game, gps);
-  const log = (t: string) => addLog(game.id, t, "phase");
+  const recap: string[] = [];
+  const log = (t: string) => { recap.push(t); return addLog(game.id, t, "phase"); };
+  const done = () => { game.state.recap = { from: game.phase, lines: recap }; };
 
   if (game.phase === "training") {
     for (const g of ordered) {
@@ -382,7 +398,7 @@ async function resolvePhase(game: any) {
       }
       await saveGp(g);
     }
-    return await enterPhase(game, "scouting");
+    done(); return await enterPhase(game, "scouting");
   }
   if (game.phase === "scouting") {
     for (const g of ordered) {
@@ -405,7 +421,7 @@ async function resolvePhase(game: any) {
       }
       await saveGp(g);
     }
-    return await enterPhase(game, "invest");
+    done(); return await enterPhase(game, "invest");
   }
   if (game.phase === "invest") {
     for (const g of ordered) {
@@ -419,7 +435,7 @@ async function resolvePhase(game: any) {
       }
       await saveGp(g);
     }
-    return await enterPhase(game, "deadline");
+    done(); return await enterPhase(game, "deadline");
   }
   if (game.phase === "deadline") {
     const star = pl.find((p) => p.id === game.state.starId) ?? (await must(admin.from(T.pl).select("*").eq("id", game.state.starId).maybeSingle())) as any;
@@ -440,7 +456,7 @@ async function resolvePhase(game: any) {
       }
     }
     game.state.starId = null;
-    return await startSeason(game);
+    done(); return await startSeason(game);
   }
   fail("Phase non résoluble.");
 }
@@ -477,6 +493,7 @@ async function draftPick(game: any, uid: string, playerId: string | null, auto =
 function validate(game: any, g: any, pl: any[], payload: any) {
   const mine = pl.filter((p) => p.owner_id === g.user_id);
   switch (game.phase) {
+    case "finance": return {};
     case "training": {
       const ids = payload?.ids ?? [];
       if (!Array.isArray(ids) || ids.length > 1 + g.lvl_training) fail(`Tu peux entraîner ${1 + g.lvl_training} joueur(s) au maximum.`);
@@ -597,7 +614,7 @@ async function handle(user: any, b: any) {
       return { ok: true };
     }
     case "submit": {
-      if (!["training", "scouting", "invest", "deadline", "match"].includes(game.phase)) fail("Rien à soumettre maintenant.");
+      if (!["finance", "training", "scouting", "invest", "deadline", "match"].includes(game.phase)) fail("Rien à soumettre maintenant.");
       const pl = await getPlayers(gameId);
       const payload = validate(game, me, pl, b.payload);
       const key = `${game.phase}:${game.season}:${game.round}`;

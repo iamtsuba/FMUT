@@ -6,7 +6,7 @@ Jeu web de gestion de club de football, **2 à 6 joueurs**, tour par tour (async
 
 | Couche | Détail |
 |---|---|
-| Front | HTML / CSS / JS statique (aucun build) — `index.html`, `css/`, `js/` |
+| Front | HTML / CSS / JS statique (aucun build), conçu pour grand écran (PC) — cartes de joueurs, terrain, replay de match |
 | Base | Supabase (projet TsubaGames), tables préfixées `supermanager_` |
 | Moteur | Fonction Edge `supabase/functions/supermanager-engine/index.ts` (dés, tirages, résolution des phases) |
 | Sécurité | RLS : les clients lisent leur partie, aucune écriture directe ; tactiques secrètes |

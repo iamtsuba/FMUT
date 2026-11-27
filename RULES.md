@@ -29,7 +29,7 @@ Chaque phase est **simultanée** : tout le monde fait ses choix en parallèle, p
 
 ### 2. Intersaison (5 étapes)
 
-1. **Finances** (automatique, sauf avant la saison 1) : revenus = 20 M€ + 5 M€ par niveau de stade + prime de classement (12 / 9 / 7 / 5 / 3 / 2 M€) ; salaires = somme des notes de l'effectif ÷ 5.
+1. **Bilan et finances** (un écran récapitulatif, sauf avant la saison 1 ; il affiche le classement de la saison et le détail de tes comptes) : revenus = 20 M€ + 5 M€ par niveau de stade + prime de classement (12 / 9 / 7 / 5 / 3 / 2 M€) ; salaires = somme des notes de l'effectif ÷ 5.
 2. **Entraînement** : fais progresser de +1 un nombre de joueurs égal à 1 + niveau du centre d'entraînement. Coût : 1,5 M€ × nouvelle note. Note max : 10.
 3. **Recrutement** : signe jusqu'à 1 + niveau des recruteurs agents libres, au prix de leur valeur (note² ÷ 4 M€). Tu peux aussi vendre des joueurs (moitié de leur valeur). Effectif max : 22. Les managers les moins bien classés la saison précédente sont servis en premier.
 4. **Investissements** : une amélioration par bâtiment (niveau 3 max) — coût 20, 35 puis 50 M€.
@@ -58,7 +58,9 @@ Avant chaque match, chaque manager choisit **en secret** :
 
 Chaque manager tire aussi une **carte événement** (bonus ou malus sur une ligne : « Coup de génie », « Gaffe du gardien », etc.).
 
-### Le match : trois tiers
+### Le match : trois tiers (rejoué étape par étape)
+
+Une fois que tous les managers ont validé, chacun voit un **replay** du match en 9 étapes : compositions sur le terrain, tactiques et cartes dévoilées, puis chaque confrontation en deux temps (calcul, puis lancer des dés), et enfin le score, les blessures et les autres matchs de la journée. Les matchs restent consultables ensuite dans l'onglet « Résultats & replays ».
 
 Un match se joue en trois confrontations. Dans chacune, chaque camp obtient :
 
