@@ -33,13 +33,13 @@ Chaque phase est **simultanée** : tout le monde fait ses choix en parallèle, p
 ### 2. Intersaison (5 étapes)
 
 1. **Bilan et finances** (un écran récapitulatif, sauf avant la saison 1 ; il affiche le classement de la saison et le détail de tes comptes) : revenus = 20 M€ + 5 M€ par niveau de stade + prime de classement (12 / 9 / 7 / 5 / 3 / 2 M€) ; salaires = somme des notes de l'effectif ÷ 5.
-2. **Entraînement** : fais progresser de +1 un nombre de joueurs égal à 1 + niveau du centre d'entraînement. Coût : 1,5 M€ × nouvelle note. Note max : 10.
-3. **Recrutement** : signe jusqu'à 1 + niveau des recruteurs agents libres, au prix de leur valeur (note² ÷ 4 M€). Tu peux aussi vendre des joueurs (moitié de leur valeur). Effectif max : 22. Les managers les moins bien classés la saison précédente sont servis en premier.
-4. **Investissements** : une amélioration par bâtiment (niveau 3 max) — coût 20, 35 puis 50 M€.
+2. **Entraînement** : tu entraînes 1 + niveau du centre d'entraînement joueurs (coût : 1,5 M€ × nouvelle note, payé quoi qu'il arrive). Pour chaque joueur, **2 dés** sont lancés : total ≤ note du joueur → **+0** ; total au-dessus de sa note et jusqu'à 10 → **+1** ; total de 11 → **−1** ; total de 12 → **+2**. Note max : 10.
+3. **Recrutement** : tes recruteurs te proposent des joueurs **aléatoires** : tu as 1 tirage + 1 par niveau de recruteurs. Pour chaque tirage, tu **choisis le poste** (GK, DEF, MID ou ATT), tu découvres la note, puis tu peux l'acheter (note² ÷ 4 M€) ou non. Chaque manager reçoit des joueurs différents. Tu peux aussi vendre des joueurs (moitié de leur valeur). Effectif max : 22.
+4. **Investissements** : **2 améliorations au maximum parmi 4** par intersaison (niveau 3 max) — coût 20, 35 puis 50 M€.
    - *Stade* : +5 M€ de revenus par niveau.
    - *Centre d'entraînement* : +1 joueur entraîné.
-   - *Recruteurs* : +1 signature.
-   - *Centre médical* : moins de blessures.
+   - *Recruteurs* : +1 tirage de joueur.
+   - *Coaching* : avant chaque match, tu te vois proposer des **cartes Staff** (2 au niveau 1, 3 au niveau 2, 4 au niveau 3).
 5. **Deadline day** : un joueur exceptionnel (note 9 ou 10) est mis aux enchères. Offres secrètes, la plus haute gagne ; en cas d'égalité, le moins bien classé l'emporte.
 
 ### 3. Saison
@@ -87,3 +87,8 @@ Après chaque match, un dé à 12 faces : sur un résultat ≤ 4 − niveau méd
 
 - Toute la logique à hasard et toutes les écritures sont dans la fonction Edge `supermanager-engine` (le client ne peut pas tricher avec les dés).
 - Les tactiques et compositions restent privées jusqu'à la résolution (table `supermanager_choices`, lisible uniquement par son auteur).
+
+
+### Cartes Staff (Coaching)
+
+Avant chaque match, un manager qui a investi dans le Coaching voit des cartes Staff tirées au hasard parmi 20. Il peut en **acheter** (coût payé au moment du match, de 10 à 30 M€) : leur effet ne vaut que pour ce match. Effets : bonus/malus sur le milieu, l'attaque ou la défense (de +1 à +4), relance d'une ou deux confrontations perdues, victoire en cas d'égalité, ou aucune blessure après le match. Les blessures arrivent désormais sur un 1-3 d'un dé à 12 (25 %) pour tout le monde.

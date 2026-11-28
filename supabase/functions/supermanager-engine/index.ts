@@ -28,7 +28,7 @@ const SQUAD_SIZE = 16; // effectif à l'issue de la draft
 const POOL_SIZE = 16; // cartes par pool
 const POOL_SPEC: Record<string, number> = { GK: 2, DEF: 5, MID: 5, ATT: 4 }; // composition de chaque pool (16 cartes)
 const MINS: Record<string, number> = { GK: 1, DEF: 3, MID: 3, ATT: 3 }; // minimum obligatoire par poste
-const FREE_AGENTS = 8; // agents libres créés après la draft pour le recrutement
+const MAX_BUILDS = 2; // améliorations possibles par intersaison (2 sur 4)
 const MAX_SQUAD = 22;
 const FORMS: Record<string, number[]> = {
   "4-3-3": [4, 3, 3], "4-4-2": [4, 4, 2], "3-5-2": [3, 5, 2],
@@ -54,8 +54,32 @@ const CARDS = [
   { name: "Jambes lourdes", mods: { mid: -1, att: -1, def: -1 } },
   { name: "Match tranquille", mods: {} },
 ];
+// Cartes « Staff » : proposées par le Coaching, achetées au moment d'un match, valables pour ce match seulement.
+type Staff = { k: string; name: string; role: string; text: string; cost: number; mods: Record<string, number>; reroll?: number; tie?: boolean; noInjury?: boolean };
+const STAFF: Staff[] = [
+  { k: "coach_att", name: "Rémi Castaldi", role: "Coach offensif", text: "+3 en attaque", cost: 18, mods: { att: 3 } },
+  { k: "coach_def", name: "Anselm Brecht", role: "Coach défensif", text: "+3 en défense", cost: 18, mods: { def: 3 } },
+  { k: "coach_mid", name: "Dolores Vidal", role: "Coach du milieu", text: "+3 au milieu", cost: 18, mods: { mid: 3 } },
+  { k: "psy", name: "Inès Marchetti", role: "Psychologue du sport", text: "+2 au milieu", cost: 12, mods: { mid: 2 } },
+  { k: "prepa", name: "Gaspard Lunel", role: "Préparateur physique", text: "+1 à chaque confrontation", cost: 15, mods: { mid: 1, att: 1, def: 1 } },
+  { k: "nutri", name: "Odile Brandão", role: "Nutritionniste", text: "+1 milieu, +1 défense", cost: 12, mods: { mid: 1, def: 1 } },
+  { k: "video", name: "Tomasz Wirth", role: "Analyste vidéo", text: "+2 en attaque", cost: 12, mods: { att: 2 } },
+  { k: "gkcoach", name: "Hanae Mizuno", role: "Entraîneur des gardiens", text: "+2 en défense", cost: 12, mods: { def: 2 } },
+  { k: "kine", name: "Basile Ferrand", role: "Kinésithérapeute", text: "Aucune blessure à l'issue du match", cost: 10, mods: {}, noInjury: true },
+  { k: "medecin", name: "Ilaria Costa", role: "Médecin du sport", text: "Aucune blessure, +1 au milieu", cost: 14, mods: { mid: 1 }, noInjury: true },
+  { k: "tacticien", name: "Mikael Sorensen", role: "Tacticien", text: "Relance les dés d'une confrontation perdue", cost: 16, mods: {}, reroll: 1 },
+  { k: "stratege", name: "Léonie Gauthier", role: "Stratège", text: "Relance les dés de deux confrontations perdues", cost: 28, mods: {}, reroll: 2 },
+  { k: "delegue", name: "Hector Daval", role: "Délégué du club", text: "Tu gagnes les confrontations à égalité", cost: 12, mods: {}, tie: true },
+  { k: "fou", name: "Dario Kessler", role: "Entraîneur fou", text: "+4 en attaque, −2 en défense", cost: 12, mods: { att: 4, def: -2 } },
+  { k: "bunker", name: "Pavel Novak", role: "Maître du bunker", text: "+4 en défense, −2 en attaque", cost: 12, mods: { def: 4, att: -2 } },
+  { k: "maestro", name: "Luca Verdi", role: "Maestro du milieu", text: "+4 au milieu, −1 en attaque", cost: 13, mods: { mid: 4, att: -1 } },
+  { k: "dirsport", name: "Amara Diallo", role: "Directeur sportif", text: "+1 à chaque confrontation et 1 relance", cost: 30, mods: { mid: 1, att: 1, def: 1 }, reroll: 1 },
+  { k: "ancien", name: "Joao Pessoa", role: "Ancien international", text: "+2 en attaque, +1 au milieu", cost: 18, mods: { att: 2, mid: 1 } },
+  { k: "capitaine", name: "Stefan Holm", role: "Capitaine historique", text: "+2 en défense, +1 au milieu", cost: 16, mods: { def: 2, mid: 1 } },
+  { k: "supporters", name: "Rosa Benítez", role: "Cheffe des supporters", text: "+3 au milieu, −1 en défense", cost: 10, mods: { mid: 3, def: -1 } },
+];
 const BUILDINGS: Record<string, string> = {
-  stadium: "lvl_stadium", training: "lvl_training", scouting: "lvl_scouting", medical: "lvl_medical",
+  stadium: "lvl_stadium", training: "lvl_training", scouting: "lvl_scouting", medical: "lvl_medical", // « medical » = Coaching (colonne conservée)
 };
 const FIRST = ["Luc", "Mattéo", "Ravi", "Téo", "Iker", "Nolan", "Bruno", "Dario", "Kofi", "Yann", "Joao", "Elias", "Marco", "Sven", "Idris", "Malo", "Hugo", "Zeno", "Omar", "Axel"];
 const LAST = ["Valdès", "Morel", "Okafor", "Brandt", "Carvalho", "Lemoine", "Santoro", "Kovac", "Duarte", "Nakamura", "Haddad", "Petrov", "Lindqvist", "Moreau", "Bianchi", "Abara", "Fontaine", "Rossi", "Keller", "Varga"];
@@ -70,7 +94,6 @@ const rnd = (n: number) => {
   return a[0] % n;
 };
 const d = (n: number) => 1 + rnd(n);
-const roll2d6 = () => d(6) + d(6);
 const shuffle = <A>(arr: A[]): A[] => {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
@@ -193,7 +216,6 @@ function powers(L: any) {
     def: avg(df) * 1.5 + gk * 0.5 + (L.def.length - 3),
   };
 }
-const lineIds = (L: any) => ({ gk: L.gk.id, def: L.def.map((p: any) => p.id), mid: L.mid.map((p: any) => p.id), att: L.att.map((p: any) => p.id) });
 
 // ---------- Calendrier ----------
 function makeSchedule(uids: string[]) {
@@ -222,6 +244,7 @@ async function resetReady(gameId: string) {
 async function enterPhase(game: any, phase: string) {
   game.phase = phase;
   if (["finance", "training", "scouting", "invest", "deadline"].includes(phase)) game.round = 0;
+  if (phase === "scouting") game.state.offers = {};
   if (phase === "deadline") {
     const rating = 9 + (d(6) > 3 ? 1 : 0);
     const star = genPlayer(game.id, pickOne(["ATT", "ATT", "MID", "MID", "DEF"]), new Set<string>(), rating, true);
@@ -252,6 +275,11 @@ async function doFinance(game: any) {
   }
 }
 
+async function dealStaff(game: any) {
+  const gps = await getGps(game.id);
+  game.state.staffOffers = {};
+  for (const g of gps) if (g.lvl_medical > 0) game.state.staffOffers[g.user_id] = shuffle(STAFF).slice(0, g.lvl_medical + 1);
+}
 async function startSeason(game: any) {
   const gps = await getGps(game.id);
   game.state.schedule = makeSchedule(gps.map((g) => g.user_id));
@@ -259,6 +287,7 @@ async function startSeason(game: any) {
   for (const g of gps) { g.season_pts = 0; g.season_gf = 0; g.season_ga = 0; g.ready = false; await saveGp(g); }
   await must(admin.from(T.pl).update({ injured: 0 }).eq("game_id", game.id));
   game.phase = "match";
+  await dealStaff(game);
   await saveGame(game);
   await addLog(game.id, `Saison ${game.season} : coup d'envoi ! ${ROUNDS_PER_SEASON} matchs au programme.`, "phase");
 }
@@ -304,11 +333,25 @@ async function resolveMatchRound(game: any, chs: Record<string, any>) {
   const byUid = (u: string) => gps.find((g) => g.user_id === u)!;
   const pairs: any[] = game.state.schedule[game.round - 1];
   const injuredNow: string[] = [];
+  // Achat des cartes Staff choisies (payées maintenant, valables pour ce match)
+  const staffBy: Record<string, Staff[]> = {};
+  for (const g of gps) {
+    const offered: Staff[] = game.state.staffOffers?.[g.user_id] ?? [];
+    staffBy[g.user_id] = [];
+    for (const k of (chs[g.user_id]?.staff ?? []) as string[]) {
+      const c = offered.find((x) => x.k === k);
+      if (!c || staffBy[g.user_id].some((x) => x.k === k) || Number(g.budget) < c.cost) continue;
+      g.budget = Number(g.budget) - c.cost;
+      staffBy[g.user_id].push(c);
+      await addLog(game.id, `🧢 ${g.club_name} recrute ${c.name} (${c.role}) pour ce match : −${c.cost} M€.`, "match");
+    }
+  }
+  const staffMods = (list: Staff[]) => list.reduce((m: any, c) => { for (const [l, v] of Object.entries(c.mods)) m[l] = (m[l] ?? 0) + v; return m; }, { mid: 0, att: 0, def: 0 });
 
   const sideOf = (uid: string | null) => {
     if (!uid) {
       const base = 12 + (game.season - 1);
-      return { sim: true, name: "Équipe fantôme", formation: "4-4-2", tactic: pickOne(Object.keys(TACTICS)), pow: { mid: base, att: base, def: base }, card: null as any, lineup: null as any };
+      return { sim: true, name: "Équipe fantôme", formation: "4-4-2", tactic: pickOne(Object.keys(TACTICS)), pow: { mid: base, att: base, def: base }, card: null as any, lineup: null as any, staff: [] as Staff[], sm: { mid: 0, att: 0, def: 0 } as any, tie: false, rr: 0, noInj: false };
     }
     const g = byUid(uid);
     const roster = pl.filter((p) => p.owner_id === uid);
@@ -317,25 +360,41 @@ async function resolveMatchRound(game: any, chs: Record<string, any>) {
     let L: any;
     try { L = buildLineup(roster, formation, c.lineup); } catch { L = buildLineup(roster, formation); }
     const card = pickOne(CARDS);
-    return { sim: false, name: g.club_name, uid, formation, tactic: TACTICS[c.tactic] ? c.tactic : "balance", pow: powers(L), card, lineup: L };
+    const staff = staffBy[uid] ?? [];
+    return { sim: false, name: g.club_name, uid, formation, tactic: TACTICS[c.tactic] ? c.tactic : "balance", pow: powers(L), card, lineup: L, staff, sm: staffMods(staff), tie: staff.some((x) => x.tie), rr: staff.reduce((n, x) => n + (x.reroll ?? 0), 0), noInj: staff.some((x) => x.noInjury) };
   };
   const roll = (S: any, line: "mid" | "att" | "def", role: "mid" | "att" | "def") => {
-    const tm = TACTICS[S.tactic][role], cm = (S.card?.mods?.[line] ?? 0), d1 = d(6), d2 = d(6), r = d1 + d2;
-    return { power: Math.round(S.pow[line] * 10) / 10, tactic: tm, card: cm, mod: tm + cm, roll: r, dice: [d1, d2], total: Math.round((S.pow[line] + tm + cm + r) * 10) / 10 };
+    const tm = TACTICS[S.tactic][role], cm = (S.card?.mods?.[line] ?? 0), sm = (S.sm?.[line] ?? 0), d1 = d(6), d2 = d(6), r = d1 + d2;
+    return { power: Math.round(S.pow[line] * 10) / 10, tactic: tm, card: cm, staff: sm, mod: tm + cm + sm, roll: r, dice: [d1, d2], total: Math.round((S.pow[line] + tm + cm + sm + r) * 10) / 10 };
   };
 
   for (const [ua, ub] of pairs) {
     const A = sideOf(ua), B = sideOf(ub);
-    const defs = [
-      { label: "Milieu de terrain", a: roll(A, "mid", "mid"), b: roll(B, "mid", "mid") },
-      { label: `Attaque ${A.name} contre défense ${B.name}`, a: roll(A, "att", "att"), b: roll(B, "def", "def") },
-      { label: `Attaque ${B.name} contre défense ${A.name}`, a: roll(A, "def", "def"), b: roll(B, "att", "att") },
+    const defs: any[] = [
+      { label: "Milieu de terrain", la: ["mid", "mid"], lb: ["mid", "mid"] },
+      { label: `Attaque ${A.name} contre défense ${B.name}`, la: ["att", "att"], lb: ["def", "def"] },
+      { label: `Attaque ${B.name} contre défense ${A.name}`, la: ["def", "def"], lb: ["att", "att"] },
     ];
+    for (const t of defs) { t.a = roll(A, t.la[0], t.la[1]); t.b = roll(B, t.lb[0], t.lb[1]); }
+    const decide = (t: any) => t.a.total > t.b.total ? "A" : t.a.total < t.b.total ? "B" : A.tie && !B.tie ? "A" : B.tie && !A.tie ? "B" : null;
+    // Relances (cartes Staff) : sur la confrontation perdue avec le plus petit écart
+    for (const [S, me, other] of [[A, "a", "b"], [B, "b", "a"]] as any[]) {
+      let left = S.rr ?? 0;
+      while (left > 0) {
+        const lost = defs.filter((t) => !t[me].reroll && decide(t) === (me === "a" ? "B" : "A"));
+        const t = lost.sort((x, y) => Math.abs(x[me].total - x[other].total) - Math.abs(y[me].total - y[other].total))[0];
+        if (!t) break;
+        const old = t[me].roll;
+        const line = me === "a" ? t.la : t.lb;
+        t[me] = { ...roll(S, line[0], line[1]), reroll: { old } };
+        left--;
+      }
+    }
     let ga = 0, gb = 0;
     const thirds = defs.map((t) => {
-      const w = t.a.total > t.b.total ? "A" : t.a.total < t.b.total ? "B" : null;
+      const w = decide(t);
       if (w === "A") ga++; if (w === "B") gb++;
-      return { ...t, winner: w };
+      return { label: t.label, a: t.a, b: t.b, winner: w };
     });
     const sp = (p: any, line: string) => ({ id: p.id, name: p.name, position: p.position, rating: p.rating, eff: eff(p, line) });
     const snap = (L: any) => L ? { gk: sp(L.gk, "GK"), def: L.def.map((p: any) => sp(p, "DEF")), mid: L.mid.map((p: any) => sp(p, "MID")), att: L.att.map((p: any) => sp(p, "ATT")) } : null;
@@ -347,8 +406,8 @@ async function resolveMatchRound(game: any, chs: Record<string, any>) {
       const g = byUid(uid);
       g.season_pts += pts[i];
       g.season_gf += gf; g.season_ga += gaa;
-      // Blessure éventuelle (roulée après le match, centre médical = moins de risque)
-      if (d(12) <= 4 - g.lvl_medical && S.lineup) {
+      // Blessure éventuelle (roulée après le match ; un kiné/médecin Staff l'empêche)
+      if (!S.noInj && d(12) <= 3 && S.lineup) {
         const starters = [S.lineup.gk, ...S.lineup.def, ...S.lineup.mid, ...S.lineup.att];
         const v = pickOne(starters), dur = d(3);
         injuredNow.push(v.id);
@@ -359,7 +418,7 @@ async function resolveMatchRound(game: any, chs: Record<string, any>) {
     }
     const side = (S: any, uid: string | null, i: number) => ({
       name: S.name, uid: uid ?? null, sim: !!S.sim, formation: S.formation, tactic: S.tactic,
-      card: S.card ? { name: S.card.name, mods: S.card.mods } : null, lineup: snap(S.lineup),
+      card: S.card ? { name: S.card.name, mods: S.card.mods } : null, staff: (S.staff ?? []).map((c: Staff) => ({ name: c.name, role: c.role, text: c.text, cost: c.cost })), lineup: snap(S.lineup),
       power: { mid: Math.round(S.pow.mid * 10) / 10, att: Math.round(S.pow.att * 10) / 10, def: Math.round(S.pow.def * 10) / 10 },
       points: pts[i], injury: injuries[i],
     });
@@ -374,6 +433,7 @@ async function resolveMatchRound(game: any, chs: Record<string, any>) {
   for (const g of gps) { g.ready = false; await saveGp(g); }
   game.round += 1;
   if (game.round > ROUNDS_PER_SEASON) { await endSeason(game); return; }
+  await dealStaff(game);
   await saveGame(game);
 }
 
@@ -397,9 +457,14 @@ async function resolvePhase(game: any) {
         if (!p || p.rating >= 10) continue;
         const cost = Math.ceil((p.rating + 1) * 1.5);
         if (Number(g.budget) < cost) continue;
-        g.budget = Number(g.budget) - cost; p.rating += 1;
-        await must(admin.from(T.pl).update({ rating: p.rating }).eq("id", p.id));
-        await log(`Entraînement : ${p.name} (${g.club_name}) passe à ${p.rating} (−${cost} M€).`);
+        g.budget = Number(g.budget) - cost;
+        // 2 dés : total ≤ note → +0 ; au-dessus jusqu'à 10 → +1 ; 11 → −1 ; 12 → +2
+        const d1 = d(6), d2 = d(6), t = d1 + d2;
+        const delta = t <= p.rating ? 0 : t <= 10 ? 1 : t === 11 ? -1 : 2;
+        const nr = Math.min(10, Math.max(1, p.rating + delta));
+        const before = p.rating; p.rating = nr;
+        await must(admin.from(T.pl).update({ rating: nr }).eq("id", p.id));
+        await log(`Entraînement : ${p.name} (${g.club_name}) 🎲 ${d1}+${d2} = ${t} → ${delta === 0 ? "aucun progrès" : (delta > 0 ? "+" : "") + delta} (note ${before} → ${nr}, −${cost} M€).`);
       }
       await saveGp(g);
     }
@@ -416,27 +481,30 @@ async function resolvePhase(game: any) {
         await must(admin.from(T.pl).update({ owner_id: null }).eq("id", p.id));
         await log(`Vente : ${g.club_name} cède ${p.name} (+${price} M€).`);
       }
-      for (const id of (c.sign ?? []).slice(0, 1 + g.lvl_scouting)) {
-        const p = pl.find((x) => x.id === id && x.owner_id === null && !x.is_star);
+      const offers: any[] = game.state.offers?.[g.user_id] ?? [];
+      for (const id of (c.sign ?? []) as string[]) {
+        const o = offers.find((x) => x.id === id);
         const size = pl.filter((x) => x.owner_id === g.user_id).length;
-        if (!p || size >= MAX_SQUAD || Number(g.budget) < value(p.rating)) continue;
-        g.budget = Number(g.budget) - value(p.rating); p.owner_id = g.user_id;
-        await must(admin.from(T.pl).update({ owner_id: g.user_id }).eq("id", p.id));
-        await log(`Recrutement : ${g.club_name} signe ${p.name} (${p.position}, ${p.rating}) pour ${value(p.rating)} M€.`);
+        if (!o || size >= MAX_SQUAD || Number(g.budget) < value(o.rating)) continue;
+        g.budget = Number(g.budget) - value(o.rating);
+        const ins = await must(admin.from(T.pl).insert({ game_id: game.id, owner_id: g.user_id, name: o.name, position: o.position, rating: o.rating, injured: 0, is_star: false }).select().single()) as any;
+        pl.push(ins);
+        await log(`Recrutement : ${g.club_name} signe ${o.name} (${o.position}, ${o.rating}) pour ${value(o.rating)} M€.`);
       }
       await saveGp(g);
     }
+    game.state.offers = {};
     done(); return await enterPhase(game, "invest");
   }
   if (game.phase === "invest") {
     for (const g of ordered) {
-      for (const b of [...new Set<string>(ch[g.user_id]?.build ?? [])]) {
+      for (const b of [...new Set<string>(ch[g.user_id]?.build ?? [])].slice(0, MAX_BUILDS)) {
         const col = BUILDINGS[b]; if (!col) continue;
         const lvl = g[col]; if (lvl >= 3) continue;
         const cost = 5 + 15 * (lvl + 1);
         if (Number(g.budget) < cost) continue;
         g.budget = Number(g.budget) - cost; g[col] = lvl + 1;
-        await log(`Investissement : ${g.club_name} améliore ${b} au niveau ${lvl + 1} (−${cost} M€).`);
+        await log(`Investissement : ${g.club_name} améliore ${b === "medical" ? "coaching" : b} au niveau ${lvl + 1} (−${cost} M€).`);
       }
       await saveGp(g);
     }
@@ -543,10 +611,6 @@ async function repairSquads(game: any) {
 }
 async function endDraft(game: any) {
   await repairSquads(game);
-  const used = new Set<string>((await getPlayers(game.id)).map((p) => p.name));
-  const extra: any[] = [];
-  for (let i = 0; i < FREE_AGENTS; i++) extra.push(genPlayer(game.id, pickOne(["GK", "DEF", "DEF", "MID", "MID", "ATT", "ATT"]), used));
-  await must(admin.from(T.pl).insert(extra));
   await addLog(game.id, "La draft est terminée : chaque club a 16 joueurs. Place à l'intersaison (saison 1) !", "phase");
   await enterPhase(game, "training");
 }
@@ -594,13 +658,14 @@ function validate(game: any, g: any, pl: any[], payload: any) {
     }
     case "scouting": {
       const sign = payload?.sign ?? [], sell = payload?.sell ?? [];
-      if (sign.length > 1 + g.lvl_scouting) fail(`Ton réseau de recruteurs te permet ${1 + g.lvl_scouting} signature(s).`);
+      const offers: any[] = game.state.offers?.[g.user_id] ?? [];
       if (sell.some((i: string) => !mine.find((p) => p.id === i))) fail("Joueur à vendre inconnu.");
-      if (sign.some((i: string) => !pl.find((p) => p.id === i && !p.owner_id && !p.is_star))) fail("Agent libre inconnu.");
+      if (sign.some((i: string) => !offers.find((o) => o.id === i))) fail("Joueur proposé inconnu.");
       return { sign, sell };
     }
     case "invest": {
-      const build = (payload?.build ?? []).filter((b: string) => BUILDINGS[b]);
+      const build = [...new Set<string>((payload?.build ?? []).filter((b: string) => BUILDINGS[b]))];
+      if (build.length > MAX_BUILDS) fail(`Tu ne peux améliorer que ${MAX_BUILDS} bâtiments par intersaison.`);
       return { build };
     }
     case "deadline": {
@@ -613,7 +678,11 @@ function validate(game: any, g: any, pl: any[], payload: any) {
       if (!FORMS[formation]) fail("Formation inconnue.");
       if (!TACTICS[payload?.tactic]) fail("Tactique inconnue.");
       buildLineup(mine, formation, payload.lineup); // lève une erreur si invalide
-      return { formation, tactic: payload.tactic, lineup: payload.lineup };
+      const offered: Staff[] = game.state.staffOffers?.[g.user_id] ?? [];
+      const staff = [...new Set<string>(payload?.staff ?? [])];
+      const cards = staff.map((k) => offered.find((c) => c.k === k) ?? fail("Carte Staff non proposée."));
+      if (cards.reduce((n, c) => n + c.cost, 0) > Number(g.budget)) fail("Ton budget ne permet pas d'acheter ces cartes Staff.");
+      return { formation, tactic: payload.tactic, lineup: payload.lineup, staff };
     }
   }
   return fail("Aucune action à faire dans cette phase.");
@@ -698,6 +767,19 @@ async function handle(user: any, b: any) {
     }
     case "roll_order": {
       await rollOrder(game, user.id);
+      return { ok: true };
+    }
+    case "scout_draw": {
+      if (game.phase !== "scouting") fail("Ce n'est pas la phase de recrutement.");
+      const gp = (await getGps(gameId)).find((g) => g.user_id === user.id)!;
+      if (gp.ready) fail("Tu as déjà validé ta phase.");
+      if (!POOL_SPEC[b.position]) fail("Poste inconnu.");
+      const offers: any[] = (game.state.offers ??= {})[user.id] ??= [];
+      if (offers.length >= 1 + gp.lvl_scouting) fail("Tu as utilisé tous tes tirages de recruteurs.");
+      const used = new Set<string>([...(await getPlayers(gameId)).map((p) => p.name), ...Object.values(game.state.offers).flat().map((o: any) => o.name)]);
+      const pl0 = genPlayer(gameId, b.position, used);
+      offers.push({ id: crypto.randomUUID(), name: pl0.name, position: pl0.position, rating: pl0.rating });
+      await saveGame(game);
       return { ok: true };
     }
     case "draft_pick": {
