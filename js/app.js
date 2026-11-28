@@ -141,7 +141,7 @@ function autoLineup(roster, f) {
 // ======================================================================
 async function loadHome() {
   const { data } = await sb.from("supermanager_game_players")
-    .select("club_name, supermanager_games(id, code, status, phase, season, round, settings)").eq("user_id", UID());
+    .select("club_name, supermanager_games(id, code, host_id, status, phase, season, round, settings)").eq("user_id", UID());
   S.home = (data || []).filter((r) => r.supermanager_games);
   render();
 }
@@ -222,7 +222,7 @@ function homeView() {
   return `<div class="grid g2">
     <div class="card"><h2>Mes parties</h2>
       ${S.home === null ? `<p class="muted">Chargement…</p>` : S.home.length ? `<table><tr><th>Code</th><th>Club</th><th>État</th><th></th></tr>
-        ${S.home.map((r) => { const g = r.supermanager_games; return `<tr><td><b>${esc(g.code)}</b></td><td>${esc(r.club_name)}</td><td>${esc(GUIDE[g.phase]?.title.split(" — ")[0].split(" : ")[0] || g.phase)}${g.season ? ` · saison ${g.season}` : ""}</td><td class="right"><a href="#/game/${g.id}"><button>Ouvrir</button></a></td></tr>`; }).join("")}</table>` : `<p class="muted">Aucune partie pour l'instant.</p>`}
+        ${S.home.map((r) => { const g = r.supermanager_games; return `<tr><td><b>${esc(g.code)}</b></td><td>${esc(r.club_name)}</td><td>${esc(GUIDE[g.phase]?.title.split(" — ")[0].split(" : ")[0] || g.phase)}${g.season ? ` · saison ${g.season}` : ""}</td><td class="right"><a href="#/game/${g.id}"><button>Ouvrir</button></a>${g.host_id === UID() ? ` <button class="danger" data-act="delgame" data-id="${g.id}" data-code="${esc(g.code)}">🗑 Supprimer</button>` : ""}</td></tr>`; }).join("")}</table>` : `<p class="muted">Aucune partie pour l'instant.</p>`}
     </div>
     <div>
       <div class="card"><h2>Créer une partie</h2>
@@ -293,7 +293,7 @@ function myClubBox() {
 
 function gameView() {
   const { game } = S.G, tab = S.view.tab, early = ["lobby", "order", "draft"].includes(game.phase);
-  return `<div class="row sp" style="margin-bottom:12px"><div><a href="#/">← Mes parties</a></div><div><span class="muted">Code de la partie</span> <b style="font-size:18px;letter-spacing:.15em">${esc(game.code)}</b></div></div>
+  return `<div class="row sp" style="margin-bottom:12px"><div><a href="#/">← Mes parties</a></div><div>${game.host_id === UID() ? `<button class="danger" data-act="delgame" data-id="${game.id}" data-code="${esc(game.code)}">🗑 Supprimer la partie</button> &nbsp; ` : ""}<span class="muted">Code de la partie</span> <b style="font-size:18px;letter-spacing:.15em">${esc(game.code)}</b></div></div>
     ${game.phase === "lobby" ? "" : stepper()}
     <div class="layout"><div>
       ${early ? "" : `<div class="tabs"><button data-act="tab" data-tab="play" class="${tab === "play" ? "on" : ""}">▶ Jouer</button><button data-act="tab" data-tab="squad" class="${tab === "squad" ? "on" : ""}">🧑‍🤝‍🧑 Mon effectif</button><button data-act="tab" data-tab="results" class="${tab === "results" ? "on" : ""}">📊 Résultats & replays</button></div>`}
@@ -728,6 +728,16 @@ const A = {
     location.hash = "#/game/" + r.gameId;
   }),
   join: () => run(async () => { const r = await api({ action: "join_game", code: val("j-code"), displayName: val("j-name"), clubName: val("j-club") }); location.hash = "#/game/" + r.gameId; }),
+  delgame: (el) => run(async () => {
+    if (!confirm(`Supprimer définitivement la partie ${el.dataset.code} ?\n\nLes clubs, joueurs, matchs et le journal seront effacés pour tous les managers. Cette action est irréversible.`)) return;
+    const { data, error } = await sb.from("supermanager_games").delete().eq("id", el.dataset.id).select("id");
+    if (error) throw new Error(error.message);
+    if (!data?.length) throw new Error("Suppression refusée : seul le créateur de la partie peut la supprimer.");
+    if (S.G?.game.id === el.dataset.id) { unsubscribe(); S.G = null; }
+    toast("Partie supprimée.");
+    location.hash = "#/";
+    await route();
+  }),
   start: () => run(async () => { await api({ action: "start_game", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   leave: () => run(async () => { await api({ action: "leave_lobby", gameId: S.G.game.id }); location.hash = "#/"; }),
   tab: (el) => { S.view.tab = el.dataset.tab; render(); },
@@ -783,6 +793,7 @@ function onClick(e) {
 }
 $app.addEventListener("click", onClick);
 $viewer.addEventListener("click", onClick);
+document.getElementById("drafter").addEventListener("click", onClick);
 $app.addEventListener("change", (e) => { if (e.target.dataset.act === "toggle") A.toggle(e.target); });
 $app.addEventListener("input", (e) => { if (e.target.id === "bid") S.ui.bid = +e.target.value || 0; });
 document.addEventListener("keydown", (e) => {

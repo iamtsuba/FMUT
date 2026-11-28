@@ -201,3 +201,5 @@ tr.me td{background:rgba(79,140,255,.12)}
 .cards.stack>*+*{margin-left:calc(-1 * var(--ov,0px) + 4px)}
 .empty.nano{width:64px;height:86px;border-radius:9px}
 .mdl .confirm{padding:6px 16px;flex:none}
+
+button.danger{background:#5a1620;border-color:#a3303f;color:#ffd7dc}button.danger:hover{background:#7a1d2b}
