@@ -24,7 +24,11 @@ const T = {
 };
 
 // ---------- Constantes de règles ----------
-const SQUAD_QUOTA: Record<string, number> = { GK: 2, DEF: 5, MID: 5, ATT: 4 }; // 16 joueurs
+const SQUAD_SIZE = 16; // effectif à l'issue de la draft
+const POOL_SIZE = 16; // cartes par pool
+const POOL_SPEC: Record<string, number> = { GK: 2, DEF: 5, MID: 5, ATT: 4 }; // composition de chaque pool (16 cartes)
+const MINS: Record<string, number> = { GK: 1, DEF: 3, MID: 3, ATT: 3 }; // minimum obligatoire par poste
+const FREE_AGENTS = 8; // agents libres créés après la draft pour le recrutement
 const MAX_SQUAD = 22;
 const FORMS: Record<string, number[]> = {
   "4-3-3": [4, 3, 3], "4-4-2": [4, 4, 2], "3-5-2": [3, 5, 2],
@@ -130,12 +134,13 @@ const genPlayer = (gameId: string, position: string, used: Set<string>, rating?:
   game_id: gameId, owner_id: null, name: genName(used), position,
   rating: rating ?? (d(4) + d(4) + 1), injured: 0, is_star: star,
 });
-function genPool(gameId: string, n: number) {
-  const used = new Set<string>();
-  const spec: [string, number][] = [["GK", 2 * n + 1], ["DEF", 5 * n + 2], ["MID", 5 * n + 3], ["ATT", 4 * n + 2]];
+// Un pool = 16 nouvelles cartes, créées au moment où le pool s'ouvre.
+async function makePool(gameId: string) {
+  const existing = await getPlayers(gameId);
+  const used = new Set<string>(existing.map((p) => p.name));
   const out: any[] = [];
-  for (const [pos, c] of spec) for (let i = 0; i < c; i++) out.push(genPlayer(gameId, pos, used));
-  return out;
+  for (const [pos, c] of Object.entries(POOL_SPEC)) for (let i = 0; i < c; i++) out.push(genPlayer(gameId, pos, used));
+  await must(admin.from(T.pl).insert(out));
 }
 
 // ---------- Ordre de passage (les moins bien classés passent d'abord) ----------
@@ -461,32 +466,119 @@ async function resolvePhase(game: any) {
   fail("Phase non résoluble.");
 }
 
-// ---------- Draft ----------
-async function afterDraft(game: any) {
-  await addLog(game.id, "La draft est terminée. Place à l'intersaison (saison 1) !", "phase");
+// ---------- Tirage de l'ordre ----------
+const pendingRollers = (o: any): string[] => o.groups.filter((g: string[]) => g.length > 1).flat();
+const clubOf = (gps: any[], uid: string) => gps.find((g) => g.user_id === uid)?.club_name ?? "?";
+
+async function rollOrder(game: any, uid: string) {
+  const o = game.state.order;
+  if (game.phase !== "order") fail("Le tirage de l'ordre est terminé.");
+  if (!pendingRollers(o).includes(uid)) fail("Tu n'as pas à lancer le dé maintenant.");
+  if (o.rolls[uid] !== undefined) fail("Tu as déjà lancé ton dé.");
+  o.rolls[uid] = d(6);
+  const gps = await getGps(game.id);
+  await addLog(game.id, `🎲 ${clubOf(gps, uid)} lance le dé : ${o.rolls[uid]}`, "phase");
+  if (pendingRollers(o).every((u) => o.rolls[u] !== undefined)) await resolveOrder(game, gps);
+  else await saveGame(game);
+}
+async function resolveOrder(game: any, gps: any[]) {
+  const o = game.state.order, next: string[][] = [];
+  for (const g of o.groups as string[][]) {
+    if (g.length === 1) { next.push(g); continue; }
+    const sorted = [...g].sort((a, b) => o.rolls[b] - o.rolls[a]);
+    let i = 0;
+    while (i < sorted.length) {
+      let j = i;
+      while (j < sorted.length && o.rolls[sorted[j]] === o.rolls[sorted[i]]) j++;
+      next.push(sorted.slice(i, j));
+      i = j;
+    }
+  }
+  o.history.push({ rolls: { ...o.rolls } });
+  o.rolls = {};
+  o.groups = next;
+  if (next.every((g) => g.length === 1)) {
+    o.final = next.flat();
+    await addLog(game.id, `Ordre de la draft : ${o.final.map((u: string, i: number) => `Joueur ${i + 1} = ${clubOf(gps, u)}`).join(" · ")}`, "phase");
+    await startDraft(game, o.final);
+  } else {
+    const tied = next.filter((g) => g.length > 1).map((g) => g.map((u) => clubOf(gps, u)).join(" et "));
+    await addLog(game.id, `Égalité ! ${tied.join(" ; ")} relancent le dé.`, "phase");
+    await saveGame(game);
+  }
+}
+
+// ---------- Draft par pools ----------
+async function startDraft(game: any, order: string[]) {
+  game.state.draft = { order, pool: 0, pick: 0 };
+  game.phase = "draft";
+  await makePool(game.id);
+  await saveGame(game);
+  await addLog(game.id, `Draft — pool 1/${order.length} : ${POOL_SIZE} cartes, Joueur 1 commence. Chacun doit finir avec ${SQUAD_SIZE} joueurs (minimum 1 gardien, 3 défenseurs, 3 milieux, 3 attaquants).`, "phase");
+}
+const missingCount = (mine: any[]) =>
+  Object.entries(MINS).reduce((s, [pos, m]) => s + Math.max(0, m - mine.filter((x) => x.position === pos).length), 0);
+// Un choix est légal s'il laisse assez de choix pour remplir les minimums.
+const canTake = (mine: any[], card: any) => missingCount([...mine, card]) <= SQUAD_SIZE - (mine.length + 1);
+
+async function repairSquads(game: any) {
+  const gps = await getGps(game.id);
+  const pl = await getPlayers(game.id);
+  const used = new Set<string>(pl.map((p) => p.name));
+  for (const g of gps) {
+    let mine = pl.filter((p) => p.owner_id === g.user_id);
+    for (const [pos, min] of Object.entries(MINS)) {
+      while (mine.filter((p) => p.position === pos).length < min) {
+        const surplus = mine.filter((p) => mine.filter((x) => x.position === p.position).length > MINS[p.position]).sort((a, b) => a.rating - b.rating)[0];
+        if (!surplus) break;
+        await must(admin.from(T.pl).update({ owner_id: null }).eq("id", surplus.id));
+        mine = mine.filter((p) => p.id !== surplus.id);
+        const card = { ...genPlayer(game.id, pos, used), owner_id: g.user_id };
+        const ins = await must(admin.from(T.pl).insert(card).select().single()) as any;
+        mine.push(ins); pl.push(ins);
+        await addLog(game.id, `Ajustement : ${g.club_name} reçoit ${ins.name} (${pos}) à la place de ${surplus.name} pour respecter les postes minimum.`, "draft");
+      }
+    }
+  }
+}
+async function endDraft(game: any) {
+  await repairSquads(game);
+  const used = new Set<string>((await getPlayers(game.id)).map((p) => p.name));
+  const extra: any[] = [];
+  for (let i = 0; i < FREE_AGENTS; i++) extra.push(genPlayer(game.id, pickOne(["GK", "DEF", "DEF", "MID", "MID", "ATT", "ATT"]), used));
+  await must(admin.from(T.pl).insert(extra));
+  await addLog(game.id, "La draft est terminée : chaque club a 16 joueurs. Place à l'intersaison (saison 1) !", "phase");
   await enterPhase(game, "training");
 }
 async function draftPick(game: any, uid: string, playerId: string | null, auto = false) {
-  const order: string[] = game.state.draft.order;
-  const idx = game.state.draft.pick;
-  const cur = order[idx];
+  const dr = game.state.draft, n = dr.order.length;
+  const cur: string = dr.order[(dr.pool + dr.pick) % n];
   if (!auto && cur !== uid) fail("Ce n'est pas ton tour de choisir.");
   const pl = await getPlayers(game.id);
   const mine = pl.filter((p) => p.owner_id === cur);
-  const room = (pos: string) => mine.filter((p) => p.position === pos).length < SQUAD_QUOTA[pos];
-  let p = playerId ? pl.find((x) => x.id === playerId) : null;
+  const avail = pl.filter((x) => !x.owner_id && !x.is_star);
+  const legal = avail.filter((c) => canTake(mine, c));
+  let p = playerId ? avail.find((x) => x.id === playerId) : null;
   if (!p) {
-    if (!auto) fail("Joueur introuvable.");
-    p = pl.filter((x) => !x.owner_id && !x.is_star && room(x.position)).sort((a, b) => b.rating - a.rating)[0];
+    if (!auto) fail("Ce joueur n'est plus disponible.");
+    p = [...(legal.length ? legal : avail)].sort((a, b) => b.rating - a.rating)[0];
   }
-  if (!p || p.owner_id || p.is_star) fail("Ce joueur n'est plus disponible.");
-  if (!room(p.position)) fail(`Ton effectif compte déjà tous ses ${p.position} (quota ${SQUAD_QUOTA[p.position]}).`);
+  if (!p) fail("Plus aucun joueur disponible dans ce pool.");
+  if (legal.length && !canTake(mine, p)) {
+    fail("Il te reste peu de choix : tu dois encore prendre des postes obligatoires (minimum 1 gardien, 3 défenseurs, 3 milieux, 3 attaquants).");
+  }
   await must(admin.from(T.pl).update({ owner_id: cur }).eq("id", p.id));
   const gp = (await getGps(game.id)).find((g) => g.user_id === cur)!;
-  await addLog(game.id, `Draft #${idx + 1} : ${gp.club_name} choisit ${p.name} (${p.position}, ${p.rating}).`, "draft");
-  game.state.draft.pick = idx + 1;
-  if (game.state.draft.pick >= order.length) { await saveGame(game); await afterDraft(game); }
-  else await saveGame(game);
+  await addLog(game.id, `Pool ${dr.pool + 1} · choix ${dr.pick + 1} : ${gp.club_name} prend ${p.name} (${p.position}, ${p.rating}).`, "draft");
+  dr.pick += 1;
+  if (dr.pick >= POOL_SIZE) {
+    dr.pool += 1; dr.pick = 0;
+    if (dr.pool >= n) { await saveGame(game); await endDraft(game); return; }
+    await makePool(game.id);
+    const starter = (await getGps(game.id)).find((g) => g.user_id === dr.order[dr.pool % n])!;
+    await addLog(game.id, `Pool ${dr.pool + 1}/${n} : ${POOL_SIZE} nouvelles cartes. Joueur ${(dr.pool % n) + 1} (${starter.club_name}) commence.`, "phase");
+  }
+  await saveGame(game);
 }
 
 // ---------- Validation des soumissions ----------
@@ -597,15 +689,15 @@ async function handle(user: any, b: any) {
       if (game.status !== "lobby") fail("La partie a déjà commencé.");
       const gps = await getGps(gameId);
       if (gps.length < 2) fail("Il faut au moins 2 joueurs.");
-      await must(admin.from(T.pl).insert(genPool(gameId, gps.length)));
       for (const g of gps) { g.budget = game.settings.startBudget; await saveGp(g); }
-      const seats = shuffle(gps.map((g) => g.user_id));
-      const order: string[] = [];
-      for (let r = 0; r < 16; r++) order.push(...(r % 2 ? [...seats].reverse() : seats));
-      game.status = "active"; game.phase = "draft"; game.season = 1; game.round = 0;
-      game.state = { draft: { order, pick: 0 }, lastRanks: null };
+      game.status = "active"; game.phase = "order"; game.season = 1; game.round = 0;
+      game.state = { order: { groups: [gps.map((g) => g.user_id)], rolls: {}, history: [], final: null }, draft: null, lastRanks: null };
       await saveGame(game);
-      await addLog(gameId, "La partie commence ! Draft en serpent : 16 joueurs chacun (2 GK, 5 DEF, 5 MID, 4 ATT).", "phase");
+      await addLog(gameId, "La partie commence ! Chaque manager lance un dé pour déterminer l'ordre (Joueur 1, Joueur 2…).", "phase");
+      return { ok: true };
+    }
+    case "roll_order": {
+      await rollOrder(game, user.id);
       return { ok: true };
     }
     case "draft_pick": {
@@ -631,6 +723,14 @@ async function handle(user: any, b: any) {
     }
     case "force_advance": {
       if (game.host_id !== user.id) fail("Seul l'hôte peut forcer la suite.");
+      if (game.phase === "order") {
+        for (let i = 0; i < 60 && game.phase === "order"; i++) {
+          const u = pendingRollers(game.state.order).find((x) => game.state.order.rolls[x] === undefined);
+          if (!u) break;
+          await rollOrder(game, u);
+        }
+        return { ok: true };
+      }
       if (game.phase === "draft") { await draftPick(game, user.id, null, true); return { ok: true }; }
       if (game.status !== "active") fail("Rien à faire avancer.");
       await resolvePhase(game);

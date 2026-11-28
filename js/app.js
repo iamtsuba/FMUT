@@ -9,7 +9,8 @@ const $viewer = document.getElementById("viewer");
 //  Constantes (miroir des règles du moteur)
 // ======================================================================
 const FORMS = { "4-3-3": [4, 3, 3], "4-4-2": [4, 4, 2], "3-5-2": [3, 5, 2], "4-5-1": [4, 5, 1], "3-4-3": [3, 4, 3], "5-3-2": [5, 3, 2] };
-const QUOTA = { GK: 2, DEF: 5, MID: 5, ATT: 4 };
+const MINS = { GK: 1, DEF: 3, MID: 3, ATT: 3 };
+const SQUAD_SIZE = 16;
 const POS_ORDER = ["GK", "DEF", "MID", "ATT"];
 const POS_LABEL = { GK: "Gardiens", DEF: "Défenseurs", MID: "Milieux", ATT: "Attaquants" };
 const LINE_POS = { gk: "GK", def: "DEF", mid: "MID", att: "ATT" };
@@ -30,11 +31,12 @@ const value = (r) => Math.round((r * r) / 4);
 const trainCost = (r) => Math.ceil((r + 1) * 1.5);
 const buildCost = (lvl) => 5 + 15 * (lvl + 1);
 
-const STEPS = [["draft", "Draft"], ["finance", "Bilan"], ["training", "Entraînement"], ["scouting", "Recrutement"], ["invest", "Investissements"], ["deadline", "Deadline day"], ["match", "Saison"]];
+const STEPS = [["order", "Tirage"], ["draft", "Draft"], ["finance", "Bilan"], ["training", "Entraînement"], ["scouting", "Recrutement"], ["invest", "Investissements"], ["deadline", "Deadline day"], ["match", "Saison"]];
 
 const GUIDE = {
   lobby: { ico: "🚪", title: "Le salon : on attend les managers", what: "Partage le code d'invitation. Chaque manager choisit son club. Quand tout le monde est là, l'hôte lance la partie.", todo: "Envoie le code (ou le lien) à tes amis, puis clique sur « Lancer la partie » (2 managers minimum).", more: ["Le jeu se joue de 2 à 6 managers.", "Une partie = plusieurs saisons. Le but est d'accumuler de la gloire ou de gagner 3 titres de champion.", "Tout est sauvegardé : vous pouvez jouer en direct ou chacun à votre rythme."] },
-  draft: { ico: "📋", title: "La draft : construis ton effectif", what: "Tous les joueurs sont dans un pool commun. À tour de rôle, chaque manager en choisit un. L'ordre s'inverse à chaque tour (système « serpent »), donc celui qui passe en dernier rejoue tout de suite après.", todo: "Quand c'est ton tour, clique sur une carte puis sur « Confirmer ». Il te faut 2 gardiens, 5 défenseurs, 5 milieux et 4 attaquants (16 joueurs).", more: ["La note (de 3 à 9) mesure la force d'un joueur : plus elle est haute, plus ton équipe sera forte.", "Bronze = 3-4, argent = 5-6, or = 7-8, bleu = 9.", "Un joueur ne peut appartenir qu'à un seul club.", "Les postes sont limités : tu ne peux pas prendre 8 attaquants. Garde de la place pour chaque ligne."] },
+  order: { ico: "🎲", title: "Tirage de l'ordre : qui sera Joueur 1 ?", what: "Chaque manager lance un dé. Le plus grand chiffre devient Joueur 1, le deuxième Joueur 2, etc. En cas d'égalité, les managers à égalité relancent le dé.", todo: "Clique sur « Lancer mon dé ».", more: ["L'ordre détermine qui commence chaque pool de la draft.", "Les égalités sont départagées par de nouveaux lancers, uniquement entre les managers concernés."] },
+  draft: { ico: "📋", title: "La draft : construis ton effectif de 16 joueurs", what: "La draft se joue en plusieurs pools de 16 cartes (un pool par manager). Dans le pool 1, Joueur 1 choisit en premier, puis Joueur 2, etc. Au pool 2, c'est Joueur 2 qui commence, puis Joueur 3…", todo: "Une fenêtre s'ouvre : le pool est à gauche, tes joueurs choisis par poste à droite. Clique une carte puis « Confirmer ».", more: ["Objectif : 16 joueurs chacun. Pas de limite par poste, mais au minimum 1 gardien, 3 défenseurs, 3 milieux et 3 attaquants.", "Le jeu t'empêche de te mettre dans l'impossibilité de remplir ces minimums.", "La note (de 3 à 9) mesure la force d'un joueur. Bronze = 3-4, argent = 5-6, or = 7-8, bleu = 9.", "Chaque pool contient 16 cartes qui sont toutes distribuées ; un nouveau pool de 16 cartes est ensuite généré."] },
   finance: { ico: "💶", title: "Bilan de la saison et finances", what: "La saison est finie. Le classement rapporte des points de gloire (10, 6, 4, 2, 1, 0). Ton club encaisse ses revenus et paie ses salaires.", todo: "Lis le bilan, puis clique sur « Continuer vers l'intersaison ».", more: ["Revenus = 20 M€ de base + 5 M€ par niveau de stade + une prime selon ton classement (12, 9, 7, 5, 3, 2 M€).", "Salaires = somme des notes de tous tes joueurs ÷ 5. Un gros effectif coûte cher !", "La partie se termine quand un manager atteint la gloire cible ou gagne 3 titres."] },
   training: { ico: "🏋️", title: "Intersaison · étape 1/4 — Entraînement", what: "Tes joueurs travaillent leurs points faibles : chaque joueur entraîné gagne +1 de note (maximum 10). Cela renforce directement la puissance de ton équipe.", todo: "Clique sur les cartes des joueurs à entraîner (dans la limite de tes places), puis valide.", more: ["Coût d'un entraînement : 1,5 M€ × la nouvelle note (arrondi au-dessus).", "Tu as 1 place d'entraînement, +1 par niveau du centre d'entraînement.", "Astuce : progresser à 7 → 8 coûte plus cher que de 4 → 5, mais un titulaire compte plus qu'un remplaçant."] },
   scouting: { ico: "🔎", title: "Intersaison · étape 2/4 — Recrutement", what: "Tu peux signer des agents libres (les joueurs que personne n'a choisis) et vendre des joueurs dont tu n'as plus besoin.", todo: "Coche les agents libres que tu veux signer (dans la limite de tes recruteurs) et/ou les joueurs à vendre, puis valide.", more: ["Un agent libre coûte sa valeur (note² ÷ 4 M€). Un joueur vendu rapporte la moitié de sa valeur.", "Tu as 1 signature, +1 par niveau de recruteurs. Effectif maximum : 22 joueurs.", "Si plusieurs managers veulent le même joueur, le moins bien classé de la saison passée est servi en premier.", "Pense à garder au moins 1 gardien en bonne santé !"] },
@@ -161,7 +163,7 @@ async function loadGame(id) {
 }
 async function resetUi(key, gameId) {
   S.ui = { key, gameId, sel: new Set(), sign: new Set(), sell: new Set(), build: new Set(), bid: 0, lineup: null, formation: me()?.formation || "4-3-3", tactic: "balance", selSlot: null, selCard: null };
-  S.view.draftSel = null;
+  S.view.draftSel = null; S.view.draftOpen = true;
   const { data } = await sb.from("supermanager_choices").select("payload").eq("game_id", gameId).eq("key", key).maybeSingle();
   const p = data?.payload, ph = S.G.game.phase;
   if (p) {
@@ -202,6 +204,7 @@ function render() {
   if (m && S.G && S.G.game.id === m[1]) $app.innerHTML = gameView();
   else if (m) $app.innerHTML = `<p class="muted">Chargement de la partie…</p>`;
   else $app.innerHTML = homeView();
+  renderDrafter();
 }
 
 function authView() {
@@ -273,10 +276,10 @@ function standings() {
   const { game, gps } = S.G;
   const inSeason = game.phase === "match";
   const sorted = [...gps].sort((a, b) => inSeason ? b.season_pts - a.season_pts || (b.season_gf - b.season_ga) - (a.season_gf - a.season_ga) || b.season_gf - a.season_gf : b.gloire - a.gloire || b.titles - a.titles);
-  const waiting = ["finance", "training", "scouting", "invest", "deadline", "match"].includes(game.phase);
+  const waiting = ["order", "finance", "training", "scouting", "invest", "deadline", "match"].includes(game.phase);
   return `<div class="card"><h3>${inSeason ? `Classement saison ${game.season}` : "Classement général"}</h3>
     <table><tr><th>Club</th>${inSeason ? "<th>Pts</th><th>Diff</th>" : ""}<th>Gloire</th><th>Titres</th><th>Budget</th>${waiting ? "<th></th>" : ""}</tr>
-    ${sorted.map((g) => `<tr class="${g.user_id === UID() ? "me" : ""}"><td><span class="dot" style="background:${esc(g.color)}"></span><b>${esc(g.club_name)}</b><br><span class="muted small">${esc(g.display_name)}</span></td>
+    ${sorted.map((g) => `<tr class="${g.user_id === UID() ? "me" : ""}"><td><span class="dot" style="background:${esc(g.color)}"></span><b>${esc(g.club_name)}</b> <span class="pill">${jLabel(g.user_id)}</span><br><span class="muted small">${esc(g.display_name)}</span></td>
       ${inSeason ? `<td><b>${g.season_pts}</b></td><td>${sign(g.season_gf - g.season_ga)}</td>` : ""}<td>${g.gloire}</td><td>${g.titles}</td><td>${Number(g.budget)} M€</td>
       ${waiting ? `<td>${g.ready ? `<span class="pill ok">prêt</span>` : `<span class="pill wait">…</span>`}</td>` : ""}</tr>`).join("")}</table>
     <p class="muted small">Victoire : ${game.settings.targetGloire} points de gloire ou 3 titres.</p></div>`;
@@ -289,7 +292,7 @@ function myClubBox() {
 }
 
 function gameView() {
-  const { game } = S.G, tab = S.view.tab, early = ["lobby", "draft"].includes(game.phase);
+  const { game } = S.G, tab = S.view.tab, early = ["lobby", "order", "draft"].includes(game.phase);
   return `<div class="row sp" style="margin-bottom:12px"><div><a href="#/">← Mes parties</a></div><div><span class="muted">Code de la partie</span> <b style="font-size:18px;letter-spacing:.15em">${esc(game.code)}</b></div></div>
     ${game.phase === "lobby" ? "" : stepper()}
     <div class="layout"><div>
@@ -304,8 +307,8 @@ function gameView() {
 function squadBoard(roster, opts = {}) {
   return `<div class="squadboard">${POS_ORDER.map((pos) => {
     const list = roster.filter((p) => p.position === pos).sort((a, b) => b.rating - a.rating);
-    const empties = opts.quota ? Math.max(0, QUOTA[pos] - list.length) : 0;
-    return `<div class="line"><div class="lbl">${POS_LABEL[pos]}<br><span style="color:#fff">${list.length}${opts.quota ? "/" + QUOTA[pos] : ""}</span></div>
+    const empties = 0;
+    return `<div class="line"><div class="lbl">${POS_LABEL[pos]}<br><span style="color:#fff">${list.length}</span></div>
       <div class="cards">${list.map((p) => pcard(p, opts.card ? opts.card(p) : {})).join("")}${Array.from({ length: empties }, () => `<div class="empty">à choisir</div>`).join("")}</div></div>`;
   }).join("")}</div>`;
 }
@@ -329,7 +332,7 @@ function resultsPanel() {
 // ======================================================================
 function phasePanel() {
   const { game } = S.G;
-  return ({ lobby: lobbyPanel, draft: draftPanel, finance: financePanel, training: trainingPanel, scouting: scoutingPanel, invest: investPanel, deadline: deadlinePanel, match: matchPanel, finished: finishedPanel }[game.phase] || (() => ""))();
+  return ({ lobby: lobbyPanel, order: orderPanel, draft: draftPanel, finance: financePanel, training: trainingPanel, scouting: scoutingPanel, invest: investPanel, deadline: deadlinePanel, match: matchPanel, finished: finishedPanel }[game.phase] || (() => ""))();
 }
 const hostForce = () => (S.G.game.host_id === UID() ? `<button data-act="force" title="Résout la phase avec les choix déjà enregistrés (composition auto pour les absents)">⏩ Forcer la suite (hôte)</button>` : "");
 function waitBox(extra = "") {
@@ -353,22 +356,66 @@ function lobbyPanel() {
       <div class="row">${host ? `<button class="ok" data-act="start" ${gps.length < 2 ? "disabled" : ""}>Lancer la partie</button>` : `<span class="muted">En attente du lancement par l'hôte…</span><button data-act="leave">Quitter</button>`}</div></div>`;
 }
 
+const jLabel = (uid) => { const o = S.G.game.state.draft?.order || S.G.game.state.order?.final; const k = o ? o.indexOf(uid) : -1; return k >= 0 ? `J${k + 1}` : ""; };
+
+function orderPanel() {
+  const { game, gps } = S.G, o = game.state.order, g = me();
+  const pend = o.groups.filter((x) => x.length > 1).flat();
+  const mustRoll = pend.includes(UID()) && o.rolls[UID()] === undefined;
+  const rows = [...o.groups].flatMap((grp, gi) => grp.map((u) => ({ u, gi })));
+  const prev = o.history[o.history.length - 1];
+  return `<div class="card"><h2>🎲 Qui sera Joueur 1 ?</h2>
+    <table><tr><th>Rang</th><th>Club</th><th>Dé</th><th></th></tr>
+    ${rows.map(({ u, gi }) => { const c = gpOf(u), tied = o.groups[gi].length > 1; const pos = o.groups.slice(0, gi).reduce((a, x) => a + x.length, 0) + 1;
+      const r = o.rolls[u]; const pr = prev?.rolls?.[u];
+      return `<tr class="${u === UID() ? "me" : ""}"><td><b>${tied ? `${pos}-${pos + o.groups[gi].length - 1}` : "J" + pos}</b></td><td><span class="dot" style="background:${esc(c?.color)}"></span>${esc(c?.club_name)}</td>
+        <td style="font-size:30px">${tied ? (r ? DICE[r] : `<span class="muted small">à lancer…</span>`) : DICE[pr] || ""}</td><td>${tied ? "" : `<span class="pill ok">placé</span>`}${tied && prev ? ` <span class="muted small">égalité (précédent : ${pr ?? "-"})</span>` : ""}</td></tr>`; }).join("")}</table>
+    <div class="row" style="margin-top:12px">${mustRoll ? `<button class="ok" data-act="roll" style="font-size:18px;padding:12px 24px">🎲 Lancer mon dé</button>` : `<span class="muted">${pend.includes(UID()) ? "Dé lancé, en attente des autres…" : "Ton rang est fixé, en attente des autres…"}</span>`}</div>
+    ${hostForce() ? `<p class="muted small" style="margin-top:12px">Si un manager est absent : ${hostForce()} (lance les dés manquants).</p>` : ""}</div>
+    ${o.history.length ? `<div class="card"><h3>Tours précédents</h3>${o.history.map((h, i) => `<div class="small">Tour ${i + 1} : ${Object.entries(h.rolls).map(([u, v]) => `${esc(gpOf(u)?.club_name)} ${DICE[v]}`).join(" · ")}</div>`).join("")}</div>` : ""}`;
+}
+
 function draftPanel() {
-  const { game, pl } = S.G, d = game.state.draft;
-  const cur = d.order[d.pick], myTurn = cur === UID(), mine = myRoster();
-  const cnt = (p) => mine.filter((x) => x.position === p).length;
-  const pool = pl.filter((p) => !p.owner_id && !p.is_star && (S.view.filter === "ALL" || p.position === S.view.filter)).sort((a, b) => b.rating - a.rating);
-  const selP = S.view.draftSel ? pl.find((p) => p.id === S.view.draftSel) : null;
-  const upcoming = d.order.slice(d.pick, d.pick + 10);
-  return `<div class="card"><div class="row sp"><h2>Choix n°${d.pick + 1} sur ${d.order.length}</h2>
-      <div>${myTurn ? `<b class="ok" style="font-size:20px">👉 À toi de choisir !</b>` : `Au tour de <b>${esc(gpOf(cur)?.club_name)}</b>`}</div></div>
-    <div class="orderstrip">${upcoming.map((u, i) => `<span class="${i === 0 ? "cur" : ""}" style="${i ? `border-color:${esc(gpOf(u)?.color)}` : ""}">${esc(gpOf(u)?.club_name)}</span>`).join("")}</div></div>
-    <div class="card"><h3>Ton effectif</h3>${squadBoard(mine, { quota: true, card: () => ({ size: "tiny" }) })}</div>
-    <div class="card"><div class="row sp"><h3>Joueurs disponibles (${pool.length})</h3>${posFilter()}</div><div class="cards" style="margin-top:12px">
-      ${pool.map((p) => pcard(p, { click: myTurn && cnt(p.position) < QUOTA[p.position], act: "draftsel", data: { id: p.id }, sel: S.view.draftSel === p.id, dim: !(cnt(p.position) < QUOTA[p.position]) || (!myTurn && false), sub: `valeur ${value(p.rating)} M€` })).join("")}</div>
+  const { game } = S.G, d = game.state.draft, n = d.order.length, cur = d.order[(d.pool + d.pick) % n];
+  return `<div class="card"><div class="row sp"><h2>Pool ${d.pool + 1}/${n} · choix ${d.pick + 1}/16</h2>
+    <div>${cur === UID() ? `<b class="ok" style="font-size:20px">👉 À toi de choisir !</b>` : `Au tour de <b>${esc(gpOf(cur)?.club_name)}</b>`}</div></div>
+    <p class="muted">La draft se déroule dans une fenêtre dédiée.</p>
+    <div class="row"><button class="ok" data-act="draftopen">📋 Ouvrir la fenêtre de draft</button></div></div>`;
+}
+
+function renderDrafter() {
+  const el = document.getElementById("drafter");
+  const G = S.G;
+  const m = location.hash.match(/^#\/game\/(.+)$/);
+  if (!el) return;
+  if (!G || !m || G.game.id !== m[1] || G.game.phase !== "draft" || !S.view.draftOpen || V.open) { el.className = ""; el.innerHTML = ""; return; }
+  const { game, pl } = G, d = game.state.draft, n = d.order.length;
+  const cur = d.order[(d.pool + d.pick) % n], myTurn = cur === UID();
+  const mine = myRoster();
+  const cnt = (pos) => mine.filter((x) => x.position === pos).length;
+  const missing = Object.entries(MINS).reduce((a, [pos, k]) => a + Math.max(0, k - cnt(pos)), 0);
+  const okCard = (c) => { const after = Object.entries(MINS).reduce((a, [pos, k]) => a + Math.max(0, k - (cnt(pos) + (c.position === pos ? 1 : 0))), 0); return after <= SQUAD_SIZE - (mine.length + 1); };
+  const poolAll = pl.filter((p) => !p.owner_id && !p.is_star).sort((a, b) => b.rating - a.rating);
+  const anyLegal = poolAll.some(okCard);
+  const pool = poolAll.filter((p) => S.view.filter === "ALL" || p.position === S.view.filter);
+  const selP = S.view.draftSel ? pl.find((p) => p.id === S.view.draftSel && !p.owner_id) : null;
+  const starter = d.order[d.pool % n];
+  const strip = d.order.map((u, i) => `<span class="${u === cur ? "cur" : ""}" style="${u === starter ? "outline:1px dashed var(--gold)" : ""}" title="${u === starter ? "Commence ce pool" : ""}">J${i + 1} ${esc(gpOf(u)?.club_name)} <b>${pl.filter((x) => x.owner_id === u).length}/16</b></span>`).join("");
+  const lastLogs = G.log.filter((l) => l.kind === "draft").slice(-4).reverse();
+  el.className = "on";
+  el.innerHTML = `<div class="mdl"><div class="mdl-head"><div><h2>📋 Draft — Pool ${d.pool + 1}/${n} · choix ${d.pick + 1}/16</h2>
+      <div class="orderstrip">${strip}</div></div>
+      <div style="text-align:right">${myTurn ? `<b class="ok" style="font-size:22px">👉 À toi de choisir !</b>` : `Au tour de <b>${esc(gpOf(cur)?.club_name)}</b> (${jLabel(cur)})`}<br>
+      <button class="ghost" data-act="draftclose">Réduire</button> ${hostForce() ? hostForce() : ""}</div></div>
+    <div class="mdl-body"><div class="mdl-left"><div class="row sp"><h3>Pool ${d.pool + 1} — ${poolAll.length} carte(s) restante(s)</h3>${posFilter()}</div>
+      <div class="cards" style="margin-top:10px">${pool.map((p) => { const legal = okCard(p) || !anyLegal; return pcard(p, { click: myTurn && legal, act: "draftsel", data: { id: p.id }, sel: S.view.draftSel === p.id, dim: !legal || !myTurn, sub: `valeur ${value(p.rating)} M€` }); }).join("") || `<p class="muted">Aucune carte.</p>`}</div></div>
+      <div class="mdl-right"><h3>Mon effectif <span class="${mine.length >= SQUAD_SIZE ? "ok" : ""}">${mine.length}/${SQUAD_SIZE}</span></h3>
+        ${missing ? `<p class="small" style="color:var(--gold)">Il te manque encore ${missing} joueur(s) pour respecter les minimums.</p>` : `<p class="small ok">Minimums respectés ✔</p>`}
+        ${["GK", "DEF", "MID", "ATT"].map((pos) => { const list = mine.filter((x) => x.position === pos).sort((a, b) => b.rating - a.rating); const k = MINS[pos]; return `<div class="mline"><div class="lbl">${POS_LABEL[pos]} <span class="pill ${list.length >= k ? "ok" : "wait"}">${list.length} / min ${k}</span></div>
+          <div class="cards">${list.map((p) => pcard(p, { size: "tiny" })).join("")}${Array.from({ length: Math.max(0, k - list.length) }, () => `<div class="empty">à choisir</div>`).join("")}</div></div>`; }).join("")}
+        <h3 style="margin-top:12px">Derniers choix</h3><div class="small muted">${lastLogs.map((l) => `<div>${esc(l.text)}</div>`).join("")}</div></div></div>
     ${selP ? `<div class="confirm"><div style="display:flex;gap:16px;align-items:center">${pcard(selP, { size: "tiny" })}<div><b style="font-size:18px">${esc(selP.name)}</b><br><span class="muted">${POS_LABEL[selP.position].slice(0, -1)} · note ${selP.rating}</span></div></div>
-      <div class="row"><button class="ghost" data-act="draftcancel">Annuler</button><button class="ok" data-act="pick" data-id="${selP.id}">Confirmer le choix</button></div></div>` : ""}
-    ${hostForce() ? `<p class="muted small" style="margin-top:12px">Si un manager est absent : ${hostForce()} (choisit automatiquement le meilleur joueur disponible pour lui).</p>` : ""}</div>`;
+      <div class="row"><button class="ghost" data-act="draftcancel">Annuler</button><button class="ok" data-act="pick" data-id="${selP.id}">Confirmer le choix</button></div></div>` : ""}</div>`;
 }
 
 function financePanel() {
@@ -684,6 +731,9 @@ const A = {
   leave: () => run(async () => { await api({ action: "leave_lobby", gameId: S.G.game.id }); location.hash = "#/"; }),
   tab: (el) => { S.view.tab = el.dataset.tab; render(); },
   filter: (el) => { S.view.filter = el.dataset.f; render(); },
+  roll: () => run(async () => { await api({ action: "roll_order", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
+  draftopen: () => { S.view.draftOpen = true; render(); },
+  draftclose: () => { S.view.draftOpen = false; render(); },
   draftsel: (el) => { S.view.draftSel = el.dataset.id; render(); },
   draftcancel: () => { S.view.draftSel = null; render(); },
   pick: (el) => run(async () => { S.view.draftSel = null; await api({ action: "draft_pick", gameId: S.G.game.id, playerId: el.dataset.id }); await loadGame(S.G.game.id); }),

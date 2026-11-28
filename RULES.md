@@ -15,16 +15,19 @@ Si personne n'y arrive, la partie s'arrête après 8 saisons. Le plus de gloire 
 ## Déroulé
 
 ```
-Draft  →  [ Intersaison → Saison ] × N
+Tirage → Draft  →  [ Intersaison → Saison ] × N
 ```
 
 Chaque phase est **simultanée** : tout le monde fait ses choix en parallèle, puis clique sur « Prêt ». Dès que tous les managers sont prêts, la phase est résolue. On peut jouer en direct ou chacun à son rythme (l'état est sauvegardé) ; l'hôte peut forcer la suite si quelqu'un tarde.
 
-### 1. Draft
+### 1. Tirage de l'ordre puis draft
 
-- Le pool contient 16 × (nombre de managers) + 8 joueurs fictifs, notés de 3 à 9.
-- Draft « en serpent » : l'ordre s'inverse à chaque tour.
-- Chaque manager constitue un effectif de **16 joueurs : 2 gardiens, 5 défenseurs, 5 milieux, 4 attaquants**.
+- **Tirage** : chaque manager lance un dé. Le plus grand chiffre devient **Joueur 1**, le deuxième **Joueur 2**, etc. En cas d'égalité, seuls les managers à égalité relancent le dé, jusqu'à départage complet.
+- **Pools** : la draft est découpée en **autant de pools que de managers**, chacun de **16 cartes** (2 GK, 5 DEF, 5 MID, 4 ATT), notées de 3 à 9. On pioche à tour de rôle jusqu'à épuisement du pool.
+- **Qui commence** : Joueur 1 ouvre le pool 1, Joueur 2 ouvre le pool 2, Joueur 3 le pool 3, etc. ; chaque pool se joue dans l'ordre Joueur 1 → 2 → 3… à partir du joueur qui l'ouvre. Chacun obtient ainsi exactement **16 joueurs**.
+- **Postes** : aucune limite par poste, mais au minimum **1 gardien, 3 défenseurs, 3 milieux et 3 attaquants**. Le jeu refuse les choix qui rendraient ces minimums impossibles à atteindre.
+- La draft se joue dans une **fenêtre** : le pool à gauche, tes joueurs choisis par poste à droite.
+- À la fin, 8 agents libres sont créés pour l'intersaison.
 - Budget de départ : 120 M€ (réglable de 60 à 300).
 
 ### 2. Intersaison (5 étapes)
