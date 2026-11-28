@@ -633,6 +633,14 @@ async function draftPick(game: any, uid: string, playerId: string | null, auto =
   await saveGame(game);
 }
 
+// UUID déterministe (SHA-1) pour rendre certaines écritures idempotentes
+async function detId(seed: string): Promise<string> {
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-1", new TextEncoder().encode(seed))).slice(0, 16);
+  h[6] = (h[6] & 0x0f) | 0x50; h[8] = (h[8] & 0x3f) | 0x80;
+  const x = [...h].map((v) => v.toString(16).padStart(2, "0")).join("");
+  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20, 32)}`;
+}
+
 // ---------- Dernier jour du mercato (enchères en direct) ----------
 async function mercatoPick(game: any, uid: string, position: string, auto = false) {
   const m = game.state.mercato;
@@ -674,9 +682,13 @@ async function mercatoClose(game: any, force: boolean) {
   let line: string;
   if (c.leader) {
     const w = gps.find((g) => g.user_id === c.leader)!;
-    w.budget = Number(w.budget) - c.bid;
-    await saveGp(w);
-    await must(admin.from(T.pl).insert({ game_id: game.id, owner_id: w.user_id, name: c.name, position: c.position, rating: c.rating, injured: 0, is_star: false }));
+    // Porte d'idempotence : id déterministe, donc une seule requête parmi celles qui clôturent en parallèle crée le joueur
+    const pid = await detId(`${game.id}:${game.season}:mercato:${m.turn}`);
+    const ins = await must(admin.from(T.pl).upsert({ id: pid, game_id: game.id, owner_id: w.user_id, name: c.name, position: c.position, rating: c.rating, injured: 0, is_star: false }, { onConflict: "id", ignoreDuplicates: true }).select()) as any[];
+    if (!ins.length) return;
+    const fresh = (await getGps(game.id)).find((g) => g.user_id === c.leader)!;
+    fresh.budget = Number(fresh.budget) - c.bid;
+    await saveGp(fresh);
     line = `Mercato : ${w.club_name} remporte ${c.name} (${c.position}, ${c.rating}) pour ${c.bid} M€.`;
   } else {
     line = `Mercato : personne n'enchérit, ${c.name} (${c.position}, ${c.rating}) repart sans club.`;

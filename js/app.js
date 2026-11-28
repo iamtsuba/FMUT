@@ -197,7 +197,7 @@ setInterval(() => {
   if (!m || m.status !== "auction" || !m.cur) return;
   const left = (m.cur.endsAt - mNow()) / 1000, el = document.getElementById("mtimer");
   if (el) { el.textContent = Math.max(0, Math.ceil(left)); el.className = "mtimer" + (left <= 10 ? " hot" : ""); }
-  if (left <= -0.4 && !mClosing) { mClosing = true; api({ action: "mercato_close", gameId: G.game.id }).catch(() => {}).finally(() => setTimeout(async () => { mClosing = false; if (S.G) await loadGame(S.G.game.id); }, 700)); }
+  if (left <= -0.4 && !mClosing) { mClosing = true; new Promise((r) => setTimeout(r, Math.random() * 700)).then(() => api({ action: "mercato_close", gameId: G.game.id })).catch(() => {}).finally(() => setTimeout(async () => { mClosing = false; if (S.G) await loadGame(S.G.game.id); }, 700)); }
 }, 250);
 setInterval(() => { if (S.chId && !V.open && document.visibilityState === "visible") loadGame(S.chId); }, 20000);
 
