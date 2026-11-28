@@ -503,8 +503,32 @@ function maybeOpenReplay() {
   if (seen === 0 && fresh.length > 1) { /* première ouverture sur ce navigateur : on ne rejoue que le dernier match */ }
   openViewer(fresh[fresh.length - 1], true);
 }
+// Les matchs joués avec l'ancienne version du moteur n'ont pas tous les champs : on les complète.
+function normalizeDetail(m) {
+  const d = m.detail, T = d.thirds.map((t) => ({ ...t, a: { ...t.a }, b: { ...t.b } }));
+  const lineMap = [{ a: ["mid", "mid"], b: ["mid", "mid"] }, { a: ["att", "att"], b: ["def", "def"] }, { a: ["def", "def"], b: ["att", "att"] }];
+  const snapOne = (id) => { const p = S.G.pl.find((x) => x.id === id); return p ? { id, name: p.name, position: p.position, rating: p.rating, eff: p.rating } : { id, name: "?", position: "MID", rating: 5, eff: 5 }; };
+  const side = (key) => {
+    const o = { ...d[key] }, uid = key === "a" ? m.home_id : m.away_id;
+    o.uid = o.uid ?? uid ?? null; o.sim = o.sim ?? !o.uid;
+    o.tactic = TACTICS[o.tactic] ? o.tactic : "balance";
+    if (typeof o.card === "string") o.card = { name: o.card, mods: {} };
+    if (!o.power) o.power = { mid: T[0]?.[key]?.power ?? 0, att: key === "a" ? T[1]?.a?.power ?? 0 : T[2]?.b?.power ?? 0, def: key === "a" ? T[2]?.a?.power ?? 0 : T[1]?.b?.power ?? 0 };
+    if (o.lineup && typeof o.lineup.gk === "string") o.lineup = { gk: snapOne(o.lineup.gk), def: o.lineup.def.map(snapOne), mid: o.lineup.mid.map(snapOne), att: o.lineup.att.map(snapOne) };
+    const gf = key === "a" ? m.goals_home : m.goals_away, ga = key === "a" ? m.goals_away : m.goals_home;
+    o.points = o.points ?? (gf > ga ? 3 : gf === ga ? 1 : 0);
+    T.forEach((t, i) => {
+      const x = t[key], role = lineMap[i][key][1], tm = TACTICS[o.tactic].mod[role] ?? 0;
+      x.power = x.power ?? 0; x.roll = x.roll ?? 0; x.total = x.total ?? 0;
+      if (x.tactic === undefined) { x.tactic = tm; x.card = (x.mod ?? 0) - tm; }
+    });
+    return o;
+  };
+  const a = side("a"), b = side("b");
+  return { thirds: T, a, b };
+}
 function orient(m) {
-  const d = m.detail, flip = m.away_id === UID();
+  const d = normalizeDetail(m), flip = m.away_id === UID();
   const L = flip ? d.b : d.a, R = flip ? d.a : d.b;
   const thirds = d.thirds.map((t, i) => {
     const l = flip ? t.b : t.a, r = flip ? t.a : t.b;
@@ -517,9 +541,16 @@ function orient(m) {
 }
 function openViewer(m) {
   clearTimers();
-  V.open = true; V.m = m; V.view = orient(m); V.stage = 0; V.rolling = false;
-  $viewer.classList.add("on");
-  renderViewer();
+  try {
+    V.m = m; V.view = orient(m); V.stage = 0; V.rolling = false; V.open = true;
+    $viewer.classList.add("on");
+    renderViewer();
+  } catch (e) {
+    console.error(e);
+    V.open = false; $viewer.classList.remove("on"); $viewer.innerHTML = "";
+    if (S.G && (m.home_id === UID() || m.away_id === UID())) localStorage.setItem(`sm_seen_${S.G.game.id}`, String(m.id));
+    toast("Impossible d'afficher le replay de ce match.", true);
+  }
 }
 function closeViewer() {
   clearTimers(); V.open = false; $viewer.classList.remove("on"); $viewer.innerHTML = "";
