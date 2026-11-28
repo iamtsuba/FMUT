@@ -490,6 +490,18 @@ function investPanel() {
     <p style="margin-top:16px">${readyBtn()}</p></div>`;
 }
 
+function mercatoTeam(cur) {
+  const mine = myRoster(), avgOf = (l) => (l.length ? l.reduce((a, p) => a + p.rating, 0) / l.length : 0);
+  const rows = POS_ORDER.map((pos) => {
+    const list = mine.filter((p) => p.position === pos).sort((a, b) => b.rating - a.rating);
+    const min = MINS[pos], need = Math.max(0, min - list.length);
+    const rank = cur && cur.position === pos ? list.filter((p) => p.rating >= cur.rating).length + 1 : null;
+    const note = rank ? `<span class="pill ok">Ce joueur serait ton n°${rank} (${cur.rating} ${cur.rating > avgOf(list) ? "> ta moyenne" : "≤ ta moyenne"})</span>` : "";
+    return `<div class="line"><div class="lbl">${POS_LABEL[pos]}<br><b style="color:#fff">${list.length}</b><br><span class="small">moy. ${list.length ? avgOf(list).toFixed(1) : "—"}</span>${need ? `<br><span class="pill wait">il en manque ${need}</span>` : ""}</div>
+      <div class="cards">${list.map((p) => pcard(p, { size: "tiny", sub: "" })).join("") || `<span class="muted small">Aucun joueur à ce poste</span>`} ${note}</div></div>`;
+  }).join("");
+  return `<div class="card"><div class="row sp"><h3>👥 Mon équipe — pour choisir le bon poste</h3><span class="muted small">${mine.length}/22 joueurs · budget ${Number(me().budget)} M€</span></div><div class="squadboard">${rows}</div></div>`;
+}
 const mNow = () => Date.now() + (S.skew || 0);
 function deadlinePanel() {
   const { game } = S.G, m = game.state.mercato, g = me();
@@ -517,6 +529,7 @@ function deadlinePanel() {
   } else main = `<h2>Mercato terminé</h2>`;
   return `<div class="card"><div class="row sp"><h2>⚡ Dernier jour du mercato</h2><div class="muted small">Tour ${Math.min(m.turn + 1, m.order.length)}/${m.order.length}</div></div><div class="orderstrip">${strip}</div></div>
     <div class="card">${main}${hostForce() ? `<p class="muted small" style="margin-top:12px">Si un manager est absent : ${hostForce()}</p>` : ""}</div>
+    ${mercatoTeam(cur)}
     ${m.history.length ? `<div class="card"><h3>Transferts réalisés</h3>${m.history.map((h) => `<div class="small">${h.turn + 1}. ${esc(h.name)} (${h.position}, ${h.rating}) → ${h.winner ? `<b>${esc(gpOf(h.winner)?.club_name)}</b> pour ${h.price} M€` : "<span class=\"muted\">sans club</span>"}</div>`).join("")}</div>` : ""}`;
 }
 
