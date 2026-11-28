@@ -203,3 +203,10 @@ tr.me td{background:rgba(79,140,255,.12)}
 .mdl .confirm{padding:6px 16px;flex:none}
 
 button.danger{background:#5a1620;border-color:#a3303f;color:#ffd7dc}button.danger:hover{background:#7a1d2b}
+
+/* Couleur de carte selon le poste */
+.pcard.pos-GK{--c1:#aeb4bd;--c2:#4a4f58}
+.pcard.pos-DEF{--c1:#ef5350;--c2:#6e1416}
+.pcard.pos-MID{--c1:#f6d33c;--c2:#7d6205}
+.pcard.pos-ATT{--c1:#3fcf6b;--c2:#0f5a2a}
+.pcard.ghost{--c1:#6b7490;--c2:#2c3350}
