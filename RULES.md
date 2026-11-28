@@ -40,7 +40,7 @@ Chaque phase est **simultanée** : tout le monde fait ses choix en parallèle, p
    - *Centre d'entraînement* : +1 joueur entraîné.
    - *Recruteurs* : +1 tirage de joueur.
    - *Coaching* : avant chaque match, tu te vois proposer des **cartes Staff** (2 au niveau 1, 3 au niveau 2, 4 au niveau 3).
-5. **Deadline day** : un joueur exceptionnel (note 9 ou 10) est mis aux enchères. Offres secrètes, la plus haute gagne ; en cas d'égalité, le moins bien classé l'emporte.
+5. **Dernier jour du mercato** : enchères en direct. Chaque manager choisit à son tour un poste ; un joueur de ce poste (note de **1 à 10**, au hasard) est mis aux enchères pendant **30 secondes**. Dans les 10 dernières secondes, chaque nouvelle enchère remet le chrono à 10 secondes, jusqu'à ce qu'il y ait un gagnant, qui paie son offre. Sans enchère, le joueur repart sans club. L'ordre des tours est Joueur 1, 2, 3… puis **Joueur 1 rejoue** : lui seul a 2 tours. À chaque nouvelle saison, l'ordre tourne (le Joueur 1 devient le dernier, le Joueur 2 devient Joueur 1…).
 
 ### 3. Saison
 

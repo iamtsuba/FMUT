@@ -30,6 +30,8 @@ const POOL_SPEC: Record<string, number> = { GK: 2, DEF: 5, MID: 5, ATT: 4 }; // 
 const MINS: Record<string, number> = { GK: 1, DEF: 3, MID: 3, ATT: 3 }; // minimum obligatoire par poste
 const MAX_BUILDS = 2; // améliorations possibles par intersaison (2 sur 4)
 const MAX_SQUAD = 22;
+const AUCTION_MS = 30000; // durée d'une enchère du mercato
+const EXTEND_MS = 10000; // une enchère dans les 10 dernières secondes remet le chrono à 10 s
 const FORMS: Record<string, number[]> = {
   "4-3-3": [4, 3, 3], "4-4-2": [4, 4, 2], "3-5-2": [3, 5, 2],
   "4-5-1": [4, 5, 1], "3-4-3": [3, 4, 3], "5-3-2": [5, 3, 2],
@@ -238,6 +240,12 @@ function makeSchedule(uids: string[]) {
 }
 
 // ---------- Transitions de phase ----------
+// Ordre des managers pour la saison (Joueur 1, 2, 3…) : tourne d'un cran à chaque saison.
+function seasonOrderOf(game: any, gps: any[]): string[] {
+  const base: string[] = game.state.seasonOrder ?? game.state.draft?.order ?? gps.map((g) => g.user_id);
+  const ids = new Set(gps.map((g) => g.user_id));
+  return [...base.filter((u) => ids.has(u)), ...gps.map((g) => g.user_id).filter((u) => !base.includes(u))];
+}
 async function resetReady(gameId: string) {
   await must(admin.from(T.gp).update({ ready: false }).eq("game_id", gameId));
 }
@@ -246,12 +254,9 @@ async function enterPhase(game: any, phase: string) {
   if (["finance", "training", "scouting", "invest", "deadline"].includes(phase)) game.round = 0;
   if (phase === "scouting") game.state.offers = {};
   if (phase === "deadline") {
-    const rating = 9 + (d(6) > 3 ? 1 : 0);
-    const star = genPlayer(game.id, pickOne(["ATT", "ATT", "MID", "MID", "DEF"]), new Set<string>(), rating, true);
-    star.name = `${pickOne(FIRST)} ${pickOne(LAST)} ★`;
-    const ins = await must(admin.from(T.pl).insert(star).select().single()) as any;
-    game.state.starId = ins.id;
-    await addLog(game.id, `Deadline day : ${ins.name} (${ins.position}, ${ins.rating}) est mis aux enchères. Offres secrètes !`, "phase");
+    const gps = await getGps(game.id), so = seasonOrderOf(game, gps);
+    game.state.mercato = { order: [...so, so[0]], turn: 0, status: "choose", cur: null, history: [] };
+    await addLog(game.id, `Dernier jour du mercato ! Chaque manager choisit à son tour un poste, un joueur (note de 1 à 10) est mis aux enchères. ${clubOf(gps, so[0])} (Joueur 1) joue deux fois.`, "phase");
   }
   await resetReady(game.id);
   await saveGame(game);
@@ -321,6 +326,9 @@ async function endSeason(game: any) {
     await addLog(game.id, `🎉 ${w.club_name} (${w.display_name}) gagne la partie avec ${w.gloire} points de gloire et ${w.titles} titre(s) !`, "end");
     return;
   }
+  const so = seasonOrderOf(game, gps);
+  game.state.seasonOrder = [...so.slice(1), so[0]];
+  await addLog(game.id, `Nouvel ordre : ${game.state.seasonOrder.map((u: string, i: number) => `Joueur ${i + 1} = ${clubOf(gps, u)}`).join(" · ")}`, "phase");
   game.season += 1; game.round = 0;
   await must(admin.from(T.pl).update({ injured: 0 }).eq("game_id", game.id));
   await doFinance(game);
@@ -510,27 +518,6 @@ async function resolvePhase(game: any) {
     }
     done(); return await enterPhase(game, "deadline");
   }
-  if (game.phase === "deadline") {
-    const star = pl.find((p) => p.id === game.state.starId) ?? (await must(admin.from(T.pl).select("*").eq("id", game.state.starId).maybeSingle())) as any;
-    const bids = ordered
-      .map((g) => ({ g, bid: Math.floor(Number(ch[g.user_id]?.bid ?? 0)) }))
-      .filter((x) => x.bid >= 1 && x.bid <= Number(x.g.budget));
-    if (star) {
-      const best = bids.length ? Math.max(...bids.map((x) => x.bid)) : 0;
-      const win = bids.find((x) => x.bid === best); // ordered : le moins bien classé gagne l'égalité
-      if (win) {
-        win.g.budget = Number(win.g.budget) - win.bid;
-        await saveGp(win.g);
-        await must(admin.from(T.pl).update({ owner_id: win.g.user_id, is_star: false }).eq("id", star.id));
-        await log(`${star.name} signe à ${win.g.club_name} pour ${win.bid} M€ ! (offres : ${bids.map((x) => `${x.g.club_name} ${x.bid}`).join(", ")})`);
-      } else {
-        await must(admin.from(T.pl).update({ is_star: false }).eq("id", star.id));
-        await log(`Personne n'a fait d'offre valable : ${star.name} rejoint les agents libres.`);
-      }
-    }
-    game.state.starId = null;
-    done(); return await startSeason(game);
-  }
   fail("Phase non résoluble.");
 }
 
@@ -610,6 +597,7 @@ async function repairSquads(game: any) {
   }
 }
 async function endDraft(game: any) {
+  game.state.seasonOrder = [...game.state.draft.order];
   await repairSquads(game);
   await addLog(game.id, "La draft est terminée : chaque club a 16 joueurs. Place à l'intersaison (saison 1) !", "phase");
   await enterPhase(game, "training");
@@ -645,6 +633,68 @@ async function draftPick(game: any, uid: string, playerId: string | null, auto =
   await saveGame(game);
 }
 
+// ---------- Dernier jour du mercato (enchères en direct) ----------
+async function mercatoPick(game: any, uid: string, position: string, auto = false) {
+  const m = game.state.mercato;
+  if (game.phase !== "deadline" || !m || m.status !== "choose") fail("Aucun poste à choisir maintenant.");
+  if (!auto && m.order[m.turn] !== uid) fail("Ce n'est pas ton tour de choisir un poste.");
+  if (!POOL_SPEC[position]) fail("Poste inconnu.");
+  const used = new Set<string>((await getPlayers(game.id)).map((p) => p.name));
+  const p = genPlayer(game.id, position, used, d(10));
+  const now = Date.now();
+  m.status = "auction";
+  m.cur = { name: p.name, position, rating: p.rating, bid: 0, leader: null, bids: [], by: m.order[m.turn], startedAt: now, endsAt: now + AUCTION_MS };
+  await saveGame(game);
+  const gps = await getGps(game.id);
+  await addLog(game.id, `Mercato — tour ${m.turn + 1}/${m.order.length} : ${clubOf(gps, m.order[m.turn])} choisit un ${position}. ${p.name} (note ${p.rating}) est aux enchères pendant 30 s !`, "phase");
+}
+async function mercatoBid(game: any, uid: string, amount: number) {
+  const m = game.state.mercato, now = Date.now();
+  if (game.phase !== "deadline" || !m || m.status !== "auction") fail("Aucune enchère en cours.");
+  if (now >= m.cur.endsAt) { await mercatoClose(game, false); fail("Trop tard : l'enchère est terminée."); }
+  const gp = (await getGps(game.id)).find((g) => g.user_id === uid)!;
+  const amt = Math.floor(Number(amount));
+  if (!(amt >= 1)) fail("Offre invalide.");
+  if (amt <= m.cur.bid) fail(`Il faut dépasser l'offre actuelle (${m.cur.bid} M€).`);
+  if (amt > Number(gp.budget)) fail("Ton budget ne permet pas cette offre.");
+  if (m.cur.leader === uid) fail("Tu mènes déjà cette enchère.");
+  const size = (await getPlayers(game.id)).filter((p) => p.owner_id === uid).length;
+  if (size >= MAX_SQUAD) fail("Ton effectif est complet (22 joueurs).");
+  m.cur.bid = amt; m.cur.leader = uid;
+  m.cur.bids.unshift({ uid, amount: amt });
+  m.cur.bids = m.cur.bids.slice(0, 8);
+  if (m.cur.endsAt - now <= EXTEND_MS) m.cur.endsAt = now + EXTEND_MS;
+  await saveGame(game);
+}
+async function mercatoClose(game: any, force: boolean) {
+  const m = game.state.mercato;
+  if (game.phase !== "deadline" || !m || m.status !== "auction") return;
+  if (!force && Date.now() < m.cur.endsAt) return;
+  const gps = await getGps(game.id), c = m.cur;
+  let line: string;
+  if (c.leader) {
+    const w = gps.find((g) => g.user_id === c.leader)!;
+    w.budget = Number(w.budget) - c.bid;
+    await saveGp(w);
+    await must(admin.from(T.pl).insert({ game_id: game.id, owner_id: w.user_id, name: c.name, position: c.position, rating: c.rating, injured: 0, is_star: false }));
+    line = `Mercato : ${w.club_name} remporte ${c.name} (${c.position}, ${c.rating}) pour ${c.bid} M€.`;
+  } else {
+    line = `Mercato : personne n'enchérit, ${c.name} (${c.position}, ${c.rating}) repart sans club.`;
+  }
+  await addLog(game.id, line, "phase");
+  m.history.push({ turn: m.turn, by: c.by, name: c.name, position: c.position, rating: c.rating, winner: c.leader, price: c.leader ? c.bid : 0 });
+  m.cur = null;
+  m.turn += 1;
+  if (m.turn >= m.order.length) {
+    m.status = "done";
+    game.state.recap = { from: "deadline", lines: m.history.map((h: any) => h.winner ? `${h.name} (${h.position}, ${h.rating}) → ${clubOf(gps, h.winner)} pour ${h.price} M€` : `${h.name} (${h.position}, ${h.rating}) → sans club`) };
+    await startSeason(game);
+  } else {
+    m.status = "choose";
+    await saveGame(game);
+  }
+}
+
 // ---------- Validation des soumissions ----------
 function validate(game: any, g: any, pl: any[], payload: any) {
   const mine = pl.filter((p) => p.owner_id === g.user_id);
@@ -667,11 +717,6 @@ function validate(game: any, g: any, pl: any[], payload: any) {
       const build = [...new Set<string>((payload?.build ?? []).filter((b: string) => BUILDINGS[b]))];
       if (build.length > MAX_BUILDS) fail(`Tu ne peux améliorer que ${MAX_BUILDS} bâtiments par intersaison.`);
       return { build };
-    }
-    case "deadline": {
-      const bid = Math.floor(Number(payload?.bid ?? 0));
-      if (bid < 0 || bid > Number(g.budget)) fail("Offre invalide : elle dépasse ton budget.");
-      return { bid };
     }
     case "match": {
       const formation = payload?.formation;
@@ -699,6 +744,7 @@ const cleanName = (n: any, fb: string) => String(n || fb).trim().slice(0, 24) ||
 async function handle(user: any, b: any) {
   const fallbackName = (user.email ?? "Manager").split("@")[0];
   switch (b.action) {
+    case "time": return { now: Date.now() };
     case "create_game": {
       const s = b.settings ?? {};
       const settings = {
@@ -782,13 +828,25 @@ async function handle(user: any, b: any) {
       await saveGame(game);
       return { ok: true };
     }
+    case "mercato_pick": {
+      await mercatoPick(game, user.id, String(b.position));
+      return { ok: true };
+    }
+    case "mercato_bid": {
+      await mercatoBid(game, user.id, b.amount);
+      return { ok: true, now: Date.now() };
+    }
+    case "mercato_close": {
+      await mercatoClose(game, false);
+      return { ok: true };
+    }
     case "draft_pick": {
       if (game.phase !== "draft") fail("La draft n'est pas en cours.");
       await draftPick(game, user.id, b.playerId);
       return { ok: true };
     }
     case "submit": {
-      if (!["finance", "training", "scouting", "invest", "deadline", "match"].includes(game.phase)) fail("Rien à soumettre maintenant.");
+      if (!["finance", "training", "scouting", "invest", "match"].includes(game.phase)) fail("Rien à soumettre maintenant.");
       const pl = await getPlayers(gameId);
       const payload = validate(game, me, pl, b.payload);
       const key = `${game.phase}:${game.season}:${game.round}`;
@@ -814,6 +872,12 @@ async function handle(user: any, b: any) {
         return { ok: true };
       }
       if (game.phase === "draft") { await draftPick(game, user.id, null, true); return { ok: true }; }
+      if (game.phase === "deadline") {
+        const m = game.state.mercato;
+        if (m?.status === "auction") await mercatoClose(game, true);
+        else if (m?.status === "choose") await mercatoPick(game, user.id, pickOne(["GK", "DEF", "MID", "ATT"]), true);
+        return { ok: true };
+      }
       if (game.status !== "active") fail("Rien à faire avancer.");
       await resolvePhase(game);
       return { ok: true };
