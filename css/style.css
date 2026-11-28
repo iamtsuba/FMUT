@@ -184,3 +184,20 @@ tr.me td{background:rgba(79,140,255,.12)}
 .mdl-right{overflow:auto;padding:16px 20px;border-left:1px solid var(--line);background:#0a0f20}
 .mline{margin:8px 0}
 .mdl .confirm{position:static;margin:0;border-radius:0 0 14px 14px}
+
+/* Draft : tout tient dans l'écran, sans défilement */
+#drafter{padding:10px}
+.mdl{overflow:hidden}
+.mdl-head{padding:8px 16px;align-items:center}
+.mdl-head .orderstrip{margin:4px 0 0}
+.mdl-body{overflow:hidden;grid-template-columns:1fr 520px}
+.mdl-left,.mdl-right{overflow:hidden;padding:10px 16px;display:flex;flex-direction:column;min-height:0}
+.mdl-left h3,.mdl-right h3{margin:0}
+.mdl .cards.pool{gap:8px;align-content:flex-start}
+.mdl-right{justify-content:space-between}
+.mline{margin:0}.mline .lbl{margin-bottom:4px}
+.cards.stack{gap:0;flex-wrap:nowrap;min-height:86px}
+.cards.stack>*{flex:none}
+.cards.stack>*+*{margin-left:calc(-1 * var(--ov,0px) + 4px)}
+.empty.nano{width:64px;height:86px;border-radius:9px}
+.mdl .confirm{padding:6px 16px;flex:none}

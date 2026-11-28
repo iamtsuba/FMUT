@@ -400,20 +400,21 @@ function renderDrafter() {
   const pool = poolAll.filter((p) => S.view.filter === "ALL" || p.position === S.view.filter);
   const selP = S.view.draftSel ? pl.find((p) => p.id === S.view.draftSel && !p.owner_id) : null;
   const starter = d.order[d.pool % n];
+  const big = window.innerHeight >= 900 && window.innerWidth >= 1650, psize = big ? "mini" : "tiny";
   const strip = d.order.map((u, i) => `<span class="${u === cur ? "cur" : ""}" style="${u === starter ? "outline:1px dashed var(--gold)" : ""}" title="${u === starter ? "Commence ce pool" : ""}">J${i + 1} ${esc(gpOf(u)?.club_name)} <b>${pl.filter((x) => x.owner_id === u).length}/16</b></span>`).join("");
   const lastLogs = G.log.filter((l) => l.kind === "draft").slice(-4).reverse();
   el.className = "on";
-  el.innerHTML = `<div class="mdl"><div class="mdl-head"><div><h2>📋 Draft — Pool ${d.pool + 1}/${n} · choix ${d.pick + 1}/16</h2>
+  el.innerHTML = `<div class="mdl"><div class="mdl-head"><div><h2 style="margin:0">📋 Draft — Pool ${d.pool + 1}/${n} · choix ${d.pick + 1}/16</h2>
       <div class="orderstrip">${strip}</div></div>
       <div style="text-align:right">${myTurn ? `<b class="ok" style="font-size:22px">👉 À toi de choisir !</b>` : `Au tour de <b>${esc(gpOf(cur)?.club_name)}</b> (${jLabel(cur)})`}<br>
       <button class="ghost" data-act="draftclose">Réduire</button> ${hostForce() ? hostForce() : ""}</div></div>
     <div class="mdl-body"><div class="mdl-left"><div class="row sp"><h3>Pool ${d.pool + 1} — ${poolAll.length} carte(s) restante(s)</h3>${posFilter()}</div>
-      <div class="cards" style="margin-top:10px">${pool.map((p) => { const legal = okCard(p) || !anyLegal; return pcard(p, { click: myTurn && legal, act: "draftsel", data: { id: p.id }, sel: S.view.draftSel === p.id, dim: !legal || !myTurn, sub: `valeur ${value(p.rating)} M€` }); }).join("") || `<p class="muted">Aucune carte.</p>`}</div></div>
-      <div class="mdl-right"><h3>Mon effectif <span class="${mine.length >= SQUAD_SIZE ? "ok" : ""}">${mine.length}/${SQUAD_SIZE}</span></h3>
+      <div class="cards pool" style="margin-top:10px">${pool.map((p) => { const legal = okCard(p) || !anyLegal; return pcard(p, { size: psize, click: myTurn && legal, act: "draftsel", data: { id: p.id }, sel: S.view.draftSel === p.id, dim: !legal || !myTurn, sub: `${value(p.rating)} M€` }); }).join("") || `<p class="muted">Aucune carte.</p>`}</div></div>
+      <div class="mdl-right"><h3 style="margin:0 0 4px">Mon effectif <span class="${mine.length >= SQUAD_SIZE ? "ok" : ""}">${mine.length}/${SQUAD_SIZE}</span></h3>
         ${missing ? `<p class="small" style="color:var(--gold)">Il te manque encore ${missing} joueur(s) pour respecter les minimums.</p>` : `<p class="small ok">Minimums respectés ✔</p>`}
-        ${["GK", "DEF", "MID", "ATT"].map((pos) => { const list = mine.filter((x) => x.position === pos).sort((a, b) => b.rating - a.rating); const k = MINS[pos]; return `<div class="mline"><div class="lbl">${POS_LABEL[pos]} <span class="pill ${list.length >= k ? "ok" : "wait"}">${list.length} / min ${k}</span></div>
-          <div class="cards">${list.map((p) => pcard(p, { size: "tiny" })).join("")}${Array.from({ length: Math.max(0, k - list.length) }, () => `<div class="empty">à choisir</div>`).join("")}</div></div>`; }).join("")}
-        <h3 style="margin-top:12px">Derniers choix</h3><div class="small muted">${lastLogs.map((l) => `<div>${esc(l.text)}</div>`).join("")}</div></div></div>
+        ${["GK", "DEF", "MID", "ATT"].map((pos) => { const list = mine.filter((x) => x.position === pos).sort((a, b) => b.rating - a.rating); const k = MINS[pos]; const cn = list.length + Math.max(0, k - list.length); const ov = cn > 6 ? Math.ceil((64 * cn - 480) / (cn - 1)) : 0; return `<div class="mline"><div class="lbl">${POS_LABEL[pos]} <span class="pill ${list.length >= k ? "ok" : "wait"}">${list.length} / min ${k}</span></div>
+          <div class="cards stack" style="--ov:${ov}px">${list.map((p) => pcard(p, { size: "nano" })).join("")}${Array.from({ length: Math.max(0, k - list.length) }, () => `<div class="empty nano">?</div>`).join("")}</div></div>`; }).join("")}
+      </div></div>
     ${selP ? `<div class="confirm"><div style="display:flex;gap:16px;align-items:center">${pcard(selP, { size: "tiny" })}<div><b style="font-size:18px">${esc(selP.name)}</b><br><span class="muted">${POS_LABEL[selP.position].slice(0, -1)} · note ${selP.rating}</span></div></div>
       <div class="row"><button class="ghost" data-act="draftcancel">Annuler</button><button class="ok" data-act="pick" data-id="${selP.id}">Confirmer le choix</button></div></div>` : ""}</div>`;
 }
