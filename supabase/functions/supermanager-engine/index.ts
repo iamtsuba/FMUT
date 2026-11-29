@@ -87,6 +87,11 @@ const FIRST = ["Luc", "Mattéo", "Ravi", "Téo", "Iker", "Nolan", "Bruno", "Dari
 const LAST = ["Valdès", "Morel", "Okafor", "Brandt", "Carvalho", "Lemoine", "Santoro", "Kovac", "Duarte", "Nakamura", "Haddad", "Petrov", "Lindqvist", "Moreau", "Bianchi", "Abara", "Fontaine", "Rossi", "Keller", "Varga"];
 const CLUB_A = ["FC", "AS", "Sporting", "Olympique", "Athletic", "Real", "Union"];
 const CLUB_B = ["Valmont", "Brumaire", "Kerdal", "Aurelia", "Montclair", "Solaris", "Port-Sainte", "Haute-Roche", "Ostrava Nova", "Belmare"];
+// Couleurs de club (maillot / détail), choisies après le tirage de l'ordre
+const SCHEMES: Record<string, { c1: string; c2: string }> = {
+  ciel: { c1: "#7ec8f5", c2: "#ffffff" }, rouge: { c1: "#d62839", c2: "#ffffff" }, marine: { c1: "#1b2f7a", c2: "#e5484d" },
+  orange: { c1: "#f57c00", c2: "#111111" }, jaune: { c1: "#f6d21b", c2: "#111111" }, blanc: { c1: "#f5f5f5", c2: "#111111" },
+};
 const COLORS = ["#e5484d", "#4f8cff", "#2fb344", "#f5a524", "#a855f7", "#14b8a6"];
 
 // ---------- Utilitaires ----------
@@ -555,12 +560,38 @@ async function resolveOrder(game: any, gps: any[]) {
   if (next.every((g) => g.length === 1)) {
     o.final = next.flat();
     await addLog(game.id, `Ordre de la draft : ${o.final.map((u: string, i: number) => `Joueur ${i + 1} = ${clubOf(gps, u)}`).join(" · ")}`, "phase");
-    await startDraft(game, o.final);
+    await startColors(game, o.final);
   } else {
     const tied = next.filter((g) => g.length > 1).map((g) => g.map((u) => clubOf(gps, u)).join(" et "));
     await addLog(game.id, `Égalité ! ${tied.join(" ; ")} relancent le dé.`, "phase");
     await saveGame(game);
   }
+}
+
+// ---------- Choix des couleurs (dans l'ordre du tirage) ----------
+async function startColors(game: any, order: string[]) {
+  game.state.colors = { order, pick: 0, chosen: {} };
+  game.phase = "colors";
+  await saveGame(game);
+  const gps = await getGps(game.id);
+  await addLog(game.id, `Couleurs : chaque manager choisit ses couleurs dans l'ordre. ${clubOf(gps, order[0])} (Joueur 1) commence.`, "phase");
+}
+async function colorPick(game: any, uid: string, key: string | null, auto = false) {
+  const c = game.state.colors;
+  if (game.phase !== "colors" || !c) fail("Le choix des couleurs n'est pas en cours.");
+  const cur: string = c.order[c.pick];
+  if (!auto && cur !== uid) fail("Ce n'est pas ton tour de choisir tes couleurs.");
+  const taken = new Set(Object.values(c.chosen));
+  let k = key;
+  if (!k || !SCHEMES[k]) { if (!auto) fail("Couleurs inconnues."); k = Object.keys(SCHEMES).find((x) => !taken.has(x))!; }
+  if (taken.has(k)) fail("Ces couleurs sont déjà prises.");
+  c.chosen[cur] = k;
+  await must(admin.from(T.gp).update({ color: SCHEMES[k].c1 }).eq("game_id", game.id).eq("user_id", cur));
+  const gps = await getGps(game.id);
+  await addLog(game.id, `🎨 ${clubOf(gps, cur)} choisit ses couleurs : ${k}.`, "phase");
+  c.pick += 1;
+  if (c.pick >= c.order.length) { await startDraft(game, c.order); return; }
+  await saveGame(game);
 }
 
 // ---------- Draft par pools ----------
@@ -852,6 +883,10 @@ async function handle(user: any, b: any) {
       await mercatoClose(game, false);
       return { ok: true };
     }
+    case "pick_color": {
+      await colorPick(game, user.id, String(b.key));
+      return { ok: true };
+    }
     case "draft_pick": {
       if (game.phase !== "draft") fail("La draft n'est pas en cours.");
       await draftPick(game, user.id, b.playerId);
@@ -883,6 +918,7 @@ async function handle(user: any, b: any) {
         }
         return { ok: true };
       }
+      if (game.phase === "colors") { await colorPick(game, user.id, null, true); return { ok: true }; }
       if (game.phase === "draft") { await draftPick(game, user.id, null, true); return { ok: true }; }
       if (game.phase === "deadline") {
         const m = game.state.mercato;

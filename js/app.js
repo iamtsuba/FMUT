@@ -31,11 +31,12 @@ const value = (r) => Math.round((r * r) / 4);
 const trainCost = (r) => Math.ceil((r + 1) * 1.5);
 const buildCost = (lvl) => 5 + 15 * (lvl + 1);
 
-const STEPS = [["order", "Tirage"], ["draft", "Draft"], ["finance", "Bilan"], ["training", "Entraînement"], ["scouting", "Recrutement"], ["invest", "Investissements"], ["deadline", "Mercato"], ["match", "Saison"]];
+const STEPS = [["order", "Tirage"], ["colors", "Couleurs"], ["draft", "Draft"], ["finance", "Bilan"], ["training", "Entraînement"], ["scouting", "Recrutement"], ["invest", "Investissements"], ["deadline", "Mercato"], ["match", "Saison"]];
 
 const GUIDE = {
   lobby: { ico: "🚪", title: "Le salon : on attend les managers", what: "Partage le code d'invitation. Chaque manager choisit son club. Quand tout le monde est là, l'hôte lance la partie.", todo: "Envoie le code (ou le lien) à tes amis, puis clique sur « Lancer la partie » (2 managers minimum).", more: ["Le jeu se joue de 2 à 6 managers.", "Une partie = plusieurs saisons. Le but est d'accumuler de la gloire ou de gagner 3 titres de champion.", "Tout est sauvegardé : vous pouvez jouer en direct ou chacun à votre rythme."] },
   order: { ico: "🎲", title: "Tirage de l'ordre : qui sera Joueur 1 ?", what: "Chaque manager lance un dé. Le plus grand chiffre devient Joueur 1, le deuxième Joueur 2, etc. En cas d'égalité, les managers à égalité relancent le dé.", todo: "Clique sur « Lancer mon dé ».", more: ["L'ordre détermine qui commence chaque pool de la draft.", "Les égalités sont départagées par de nouveaux lancers, uniquement entre les managers concernés."] },
+  colors: { ico: "🎨", title: "Choisis les couleurs de ton club", what: "Dans l'ordre du tirage, chaque manager choisit une combinaison de couleurs parmi 6. Elle habille tes cartes de club. Chaque combinaison ne peut être prise qu'une fois.", todo: "Quand c'est ton tour, clique sur une combinaison libre.", more: [] },
   draft: { ico: "📋", title: "La draft : construis ton effectif de 16 joueurs", what: "La draft se joue en plusieurs pools de 16 cartes (un pool par manager). Dans le pool 1, Joueur 1 choisit en premier, puis Joueur 2, etc. Au pool 2, c'est Joueur 2 qui commence, puis Joueur 3…", todo: "Une fenêtre s'ouvre : le pool est à gauche, tes joueurs choisis par poste à droite. Clique une carte puis « Confirmer ».", more: ["Objectif : 16 joueurs chacun. Pas de limite par poste, mais au minimum 1 gardien, 3 défenseurs, 3 milieux et 3 attaquants.", "Le jeu t'empêche de te mettre dans l'impossibilité de remplir ces minimums.", "La note (de 3 à 9) mesure la force d'un joueur. Couleur de la carte selon le poste : gris = gardien, rouge = défenseur, jaune = milieu, vert = attaquant.", "Chaque pool contient 16 cartes qui sont toutes distribuées ; un nouveau pool de 16 cartes est ensuite généré."] },
   finance: { ico: "💶", title: "Bilan de la saison et finances", what: "La saison est finie. Le classement rapporte des points de gloire (10, 6, 4, 2, 1, 0). Ton club encaisse ses revenus et paie ses salaires.", todo: "Lis le bilan, puis clique sur « Continuer vers l'intersaison ».", more: ["Revenus = 20 M€ de base + 5 M€ par niveau de stade + une prime selon ton classement (12, 9, 7, 5, 3, 2 M€).", "Salaires = somme des notes de tous tes joueurs ÷ 5. Un gros effectif coûte cher !", "La partie se termine quand un manager atteint la gloire cible ou gagne 3 titres."] },
   training: { ico: "🏋️", title: "Intersaison · étape 2/5 — Entraînement", what: "Tes joueurs travaillent leurs points faibles. Pour chaque joueur entraîné, 2 dés sont lancés : le résultat décide s'il progresse, stagne ou régresse. La note maximale est 10.", todo: "Clique sur les cartes des joueurs à entraîner (dans la limite de tes places), puis valide. Les dés sont lancés quand tout le monde est prêt.", more: ["Total des 2 dés ≤ note du joueur : +0. Total au-dessus de sa note et jusqu'à 10 : +1.", "Total de 11 : −1 (le joueur se blesse à l'entraînement). Total de 12 : +2.", "Plus un joueur est fort, plus il est dur de le faire progresser (exemple : à 4, un total de 5 à 10 donne +1 ; à 9, seul un 10 donne +1).", "Coût : 1,5 M€ × nouvelle note, payé même si le joueur ne progresse pas.", "Le centre d'entraînement permet d'entraîner un joueur de plus par niveau."] },
@@ -301,6 +302,11 @@ function standings() {
     <p class="muted small">Victoire : ${game.settings.targetGloire} points de gloire ou 3 titres.</p></div>`;
 }
 const logBox = () => `<div class="card logcard"><h3>📜 Journal</h3><div class="log">${S.G.log.map((l) => `<div class="${esc(l.kind)}">${esc(l.text)}</div>`).join("")}</div></div>`;
+const SCHEMES = {
+  ciel: { n: "Bleu clair / blanc", c1: "#7ec8f5", c2: "#ffffff" }, rouge: { n: "Rouge / blanc", c1: "#d62839", c2: "#ffffff" }, marine: { n: "Bleu foncé / rouge", c1: "#1b2f7a", c2: "#e5484d" },
+  orange: { n: "Orange / noir", c1: "#f57c00", c2: "#111111" }, jaune: { n: "Jaune / noir", c1: "#f6d21b", c2: "#111111" }, blanc: { n: "Blanc / noir", c1: "#f5f5f5", c2: "#111111" },
+};
+const schemeOf = (uid) => { const k = S.G.game.state?.colors?.chosen?.[uid]; return SCHEMES[k] || { c1: gpOf(uid)?.color || "#4f8cff", c2: "#ffffff" }; };
 const LVL_NAMES = {
   stadium: ["Terrain communal", "Stade municipal", "Grand Stade", "Colisée"],
   training: ["Terrain vague", "Terrain d'entraînement", "Centre d'entraînement", "Complexe d'entraînement"],
@@ -315,18 +321,16 @@ const LVL_FX = {
 };
 function buildCard(k, g) {
   const lvl = g["lvl_" + k], costs = [0, 1, 2, 3].map((n) => (n ? 5 + 15 * n : 0));
-  return `<div class="bcard"><div class="btag">${BUILD[k].name.toUpperCase()} · NIVEAU ${lvl}</div><div class="bname">${esc(LVL_NAMES[k][lvl])}</div>
+  const sc = schemeOf(g.user_id);
+  return `<div class="bcard" style="--c1:${sc.c1};--c2:${sc.c2}"><div class="btag">${BUILD[k].name.toUpperCase()} · NIVEAU ${lvl}</div><div class="bname">${esc(LVL_NAMES[k][lvl])}</div>
     <div class="bcost">${costs.map((c, n) => `<span class="${n === lvl ? "cur" : ""}">${n === 0 ? "GRATUIT" : c + "M"}</span>`).join("")}</div>
     <div class="bico">${BUILD[k].ico}</div><div class="bfx">${LVL_FX[k](lvl)}</div></div>`;
 }
 function leftPanel() {
-  const g = me(), tab = S.view.tab, early = ["lobby", "order", "draft"].includes(S.G.game.phase);
-  const tb = (t, l) => `<button data-act="tab" data-tab="${t}" class="${tab === t ? "on" : ""}">${l}</button>`;
+  const g = me();
   return `<div class="card clubcard"><div class="row sp"><b class="cname"><span class="dot" style="background:${esc(g.color)}"></span>${esc(g.club_name)}</b><span class="pill">${jLabel(g.user_id)}</span></div>
       <div class="cmoney">${Number(g.budget)} M€</div></div>
-    <div class="bgrid">${buildCard("stadium", g)}${buildCard("training", g)}</div>
-    <div class="bgrid">${buildCard("scouting", g)}${buildCard("medical", g)}</div>
-    ${early ? "" : `<div class="lnav">${tb("squad", "🧑‍🤝‍🧑 Effectif")}${tb("calendar", "📅 Calendrier")}${tb("results", "📊 Résultats")}</div>`}`;
+    ${["stadium", "training", "scouting", "medical"].map((k) => buildCard(k, g)).join("")}`;
 }
 function topActs() {
   const r = recapAvail();
@@ -354,10 +358,11 @@ function popupBox() {
 }
 
 function gameView() {
-  const { game } = S.G, tab = S.view.tab, early = ["lobby", "order", "draft"].includes(game.phase), lobby = game.phase === "lobby";
+  const { game } = S.G, tab = S.view.tab, early = ["lobby", "order", "colors", "draft"].includes(game.phase), lobby = game.phase === "lobby";
   return `<div class="layout3 ${lobby ? "nolobby" : ""}">${lobby ? "" : `<div class="lside">${leftPanel()}</div>`}<div class="mainc">
     <div class="row sp" style="margin-bottom:10px"><div><a href="#/">← Mes parties</a> &nbsp; ${lobby ? "" : topActs()}</div><div>${game.host_id === UID() ? `<button class="danger" data-act="delgame" data-id="${game.id}" data-code="${esc(game.code)}">🗑 Supprimer la partie</button> &nbsp; ` : ""}<span class="muted">Code</span> <b style="font-size:18px;letter-spacing:.15em">${esc(game.code)}</b></div></div>
     ${lobby ? "" : stepper()}
+    ${lobby || early ? "" : `<div class="tabs"><button data-act="tab" data-tab="squad" class="${tab === "squad" ? "on" : ""}">🧑‍🤝‍🧑 Effectif</button><button data-act="tab" data-tab="calendar" class="${tab === "calendar" ? "on" : ""}">📅 Calendrier</button><button data-act="tab" data-tab="results" class="${tab === "results" ? "on" : ""}">📊 Résultats</button></div>`}
     ${!early && tab === "squad" ? squadPanel() : !early && tab === "calendar" ? calendarPanel() : !early && tab === "results" ? resultsPanel() : todoLine() + phasePanel()}
   </div><div class="side">${logBox()}</div></div>${popupBox()}`;
 }
@@ -393,7 +398,7 @@ function resultsPanel() {
 // ======================================================================
 function phasePanel() {
   const { game } = S.G;
-  return ({ lobby: lobbyPanel, order: orderPanel, draft: draftPanel, finance: financePanel, training: trainingPanel, scouting: scoutingPanel, invest: investPanel, deadline: deadlinePanel, match: matchPanel, finished: finishedPanel }[game.phase] || (() => ""))();
+  return ({ lobby: lobbyPanel, order: orderPanel, colors: colorsPanel, draft: draftPanel, finance: financePanel, training: trainingPanel, scouting: scoutingPanel, invest: investPanel, deadline: deadlinePanel, match: matchPanel, finished: finishedPanel }[game.phase] || (() => ""))();
 }
 const hostForce = () => (S.G.game.host_id === UID() ? `<button data-act="force" title="Résout la phase avec les choix déjà enregistrés (composition auto pour les absents)">⏩ Forcer la suite (hôte)</button>` : "");
 function waitBox(extra = "") {
@@ -419,6 +424,13 @@ function lobbyPanel() {
 
 const jLabel = (uid) => { const o = S.G.game.state.seasonOrder || S.G.game.state.draft?.order || S.G.game.state.order?.final; const k = o ? o.indexOf(uid) : -1; return k >= 0 ? `J${k + 1}` : ""; };
 
+function colorsPanel() {
+  const c = S.G.game.state.colors, cur = c.order[c.pick], mine = cur === UID(), taken = Object.fromEntries(Object.entries(c.chosen).map(([u, k]) => [k, u]));
+  const strip = c.order.map((u, i) => `<span class="${i === c.pick ? "cur" : i < c.pick ? "past" : ""}">${i + 1}. ${esc(gpOf(u)?.club_name)}</span>`).join("");
+  return `<div class="card"><h2>🎨 ${mine ? "À toi : choisis tes couleurs" : `${esc(gpOf(cur)?.club_name)} choisit ses couleurs…`}</h2><div class="orderstrip">${strip}</div>
+    <div class="swatches">${Object.entries(SCHEMES).map(([k, v]) => { const by = taken[k]; return `<div class="sw ${by ? "taken" : mine ? "free" : ""}" ${!by && mine ? `data-act="pickcolor" data-k="${k}"` : ""} style="--c1:${v.c1};--c2:${v.c2}"><div class="swb"><i></i></div><b>${v.n}</b>${by ? `<span class="small">${esc(gpOf(by)?.club_name)}</span>` : ""}</div>`; }).join("")}</div>
+    ${hostForce() ? `<p class="muted small">Si un manager est absent : ${hostForce()}</p>` : ""}</div>`;
+}
 function orderPanel() {
   const { game, gps } = S.G, o = game.state.order, g = me();
   const pend = o.groups.filter((x) => x.length > 1).flat();
@@ -861,6 +873,7 @@ const A = {
   noop: () => {},
   tab: (el) => { S.view.tab = S.view.tab === el.dataset.tab ? "play" : el.dataset.tab; render(); },
   filter: (el) => { S.view.filter = el.dataset.f; render(); },
+  pickcolor: (el) => run(async () => { await api({ action: "pick_color", gameId: S.G.game.id, key: el.dataset.k }); await loadGame(S.G.game.id); }),
   roll: () => run(async () => { await api({ action: "roll_order", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   draftopen: () => { S.view.draftOpen = true; render(); },
   draftclose: () => { S.view.draftOpen = false; render(); },
