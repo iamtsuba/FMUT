@@ -13,6 +13,10 @@ h2{font-size:22px}h3{font-size:13px;color:var(--mut);text-transform:uppercase;le
 .card{background:linear-gradient(180deg,var(--card),#131a31);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:18px}
 .grid{display:grid;gap:18px}.grid.g2{grid-template-columns:1fr 1fr}.grid.g3{grid-template-columns:repeat(3,1fr)}.grid.g4{grid-template-columns:repeat(4,1fr)}
 .layout{display:grid;gap:22px;grid-template-columns:minmax(0,1fr) 430px;align-items:start}
+.layout2{display:grid;gap:20px;grid-template-columns:320px minmax(0,1fr);align-items:start}
+.layout2 .side{position:sticky;top:70px;max-height:calc(100vh - 84px);overflow:hidden;display:flex}
+.layout2 .logcard{margin:0;display:flex;flex-direction:column;width:100%;max-height:calc(100vh - 84px)}
+.layout2 .logcard .log{max-height:none;flex:1;overflow:auto}
 .side{position:sticky;top:76px;max-height:calc(100vh - 92px);overflow:auto}
 label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 input,select{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--line);background:var(--card2);color:var(--txt);font:inherit}
@@ -228,3 +232,17 @@ button.danger{background:#5a1620;border-color:#a3303f;color:#ffd7dc}button.dange
 @keyframes pulse{from{transform:scale(1)}to{transform:scale(1.08)}}
 .mbest{text-align:center;font-size:20px}
 .orderstrip span.past{opacity:.45}
+
+.hud{display:flex;align-items:center;gap:20px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 16px;margin-bottom:12px}
+.hud .hbud{font-size:20px;font-weight:800;color:var(--gold)}
+.hud .hlv{display:flex;gap:12px;font-size:13px;color:var(--mut)}
+.hud .hbtn{margin-left:auto;display:flex;gap:8px}
+.hud .hbtn button{padding:6px 12px;font-size:14px}
+button.hot{border-color:var(--ok);color:#8be0a8;background:#12301f}
+.todoline{display:flex;gap:12px;align-items:center;background:#0f1d44;border:1px solid #3a5bb0;border-left:4px solid var(--gold);border-radius:10px;padding:8px 14px;margin-bottom:14px;font-size:15px}
+.todoline>span{font-size:24px}
+.popback{position:fixed;inset:0;background:#02050dd9;z-index:95;display:flex;align-items:center;justify-content:center;padding:24px}
+.pop{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:760px;width:100%;max-height:88vh;overflow:auto;padding:18px 24px}
+.pop .pophead{margin-bottom:8px}.pop .pophead h2{margin:0}
+.pop .rl{padding:4px 0;font-size:15px;border-bottom:1px solid var(--line)}
+.pop .card{border:0;padding:0;margin:0;background:none}

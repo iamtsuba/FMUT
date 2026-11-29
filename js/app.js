@@ -50,7 +50,7 @@ const GUIDE = {
 //  Utilitaires
 // ======================================================================
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const S = { session: null, home: null, G: null, view: { tab: "play", filter: "ALL", draftSel: null }, ui: {}, ch: null, chId: null };
+const S = { session: null, home: null, G: null, view: { popup: null, tab: "play", filter: "ALL", draftSel: null }, ui: {}, ch: null, chId: null };
 const V = { open: false, m: null, view: null, stage: 0, rolling: false, timers: [], faces: [1, 1, 1, 1] };
 let refreshTimer = null;
 const UID = () => S.session.user.id;
@@ -281,12 +281,11 @@ function guideBox() {
     ${g.more.length ? `<details><summary>Comment ça marche ? (règles détaillées)</summary><ul>${g.more.map((m) => `<li>${m}</li>`).join("")}</ul></details>` : ""}</div></div>`;
 }
 
-function recapBox() {
+function recapAvail() {
   const { game } = S.G, r = game.state?.recap;
   const next = { training: "scouting", scouting: "invest", invest: "deadline", deadline: "match" };
-  if (!r || next[r.from] !== game.phase || (game.phase === "match" && game.round > 1)) return "";
-  const lbl = { training: "l'entraînement", scouting: "le recrutement", invest: "les investissements", deadline: "le dernier jour du mercato" }[r.from];
-  return `<div class="recap"><h3>Résultat de ${lbl}</h3>${r.lines.length ? r.lines.map((l) => `<div>• ${esc(l)}</div>`).join("") : `<div class="muted">Aucun changement.</div>`}</div>`;
+  if (!r || next[r.from] !== game.phase || (game.phase === "match" && game.round > 1)) return null;
+  return { lines: r.lines, lbl: { training: "l'entraînement", scouting: "le recrutement", invest: "les investissements", deadline: "le dernier jour du mercato" }[r.from] };
 }
 
 function standings() {
@@ -301,21 +300,44 @@ function standings() {
       ${waiting ? `<td>${g.ready ? `<span class="pill ok">prêt</span>` : `<span class="pill wait">…</span>`}</td>` : ""}</tr>`).join("")}</table>
     <p class="muted small">Victoire : ${game.settings.targetGloire} points de gloire ou 3 titres.</p></div>`;
 }
-const logBox = () => `<div class="card"><h3>Journal</h3><div class="log">${S.G.log.map((l) => `<div class="${esc(l.kind)}">${esc(l.text)}</div>`).join("")}</div></div>`;
-function myClubBox() {
-  const g = me();
-  return `<div class="card"><h3>Mon club</h3><div class="row sp"><b style="font-size:18px"><span class="dot" style="background:${esc(g.color)}"></span>${esc(g.club_name)}</b><b style="font-size:20px">${Number(g.budget)} M€</b></div>
-    <div class="grid g2 small" style="margin-top:8px;gap:4px">${Object.entries(BUILD).map(([k, b]) => `<div>${b.ico} ${b.name} : <b>${g["lvl_" + k]}</b>/3</div>`).join("")}</div></div>`;
+const logBox = () => `<div class="card logcard"><h3>📜 Journal</h3><div class="log">${S.G.log.map((l) => `<div class="${esc(l.kind)}">${esc(l.text)}</div>`).join("")}</div></div>`;
+function hudBar() {
+  const g = me(), r = recapAvail();
+  return `<div class="hud"><div class="hclub"><span class="dot" style="background:${esc(g.color)}"></span><b>${esc(g.club_name)}</b> <span class="pill">${jLabel(g.user_id)}</span></div>
+    <div class="hbud">${Number(g.budget)} M€</div>
+    <div class="hlv">${Object.entries(BUILD).map(([k, b]) => `<span title="${esc(b.name)}">${b.ico} ${g["lvl_" + k]}/3</span>`).join("")}</div>
+    <div class="hbtn"><button class="ghost" data-act="popup" data-p="rules">📖 Règles</button><button class="ghost" data-act="popup" data-p="rank">🏆 Classement</button>${r ? `<button class="hot" data-act="popup" data-p="recap">🧾 Résultat précédent</button>` : ""}</div></div>`;
+}
+function todoLine() {
+  const { game } = S.G, g = GUIDE[game.phase], gp = me();
+  if (!g || ["lobby", "draft", "deadline"].includes(game.phase)) return "";
+  let todo = g.todo;
+  if (game.phase === "training") todo = `Tu peux entraîner <b>${1 + gp.lvl_training}</b> joueur(s). ${g.todo}`;
+  if (game.phase === "scouting") todo = `Tu as <b>${1 + gp.lvl_scouting}</b> tirage(s) de joueur. ${g.todo}`;
+  return `<div class="todoline"><span>${g.ico}</span><div><b>${esc(g.title)}</b> — 👉 ${todo}</div></div>`;
+}
+function popupBox() {
+  const k = S.view.popup;
+  if (!k) return "";
+  let title = "", body = "";
+  if (k === "rules") {
+    const g = GUIDE[S.G.game.phase];
+    title = g ? `${g.ico} ${g.title}` : "Règles";
+    body = g ? `<p>${g.what}</p>${g.more.length ? `<ul>${g.more.map((m) => `<li>${m}</li>`).join("")}</ul>` : ""}` : `<p class="muted">Pas de règle pour cette étape.</p>`;
+  } else if (k === "rank") { title = "🏆 Classement"; body = standings(); }
+  else if (k === "recap") { const r = recapAvail(); title = r ? `🧾 Résultat de ${r.lbl}` : "Résultat"; body = r ? (r.lines.length ? r.lines.map((l) => `<div class="rl">• ${esc(l)}</div>`).join("") : `<div class="muted">Aucun changement.</div>`) : ""; }
+  return `<div class="popback" data-act="popclose"><div class="pop" data-act="noop"><div class="row sp pophead"><h2>${title}</h2><button class="ghost" data-act="popclose">✕ Fermer</button></div><div class="popbody">${body}</div></div></div>`;
 }
 
 function gameView() {
   const { game } = S.G, tab = S.view.tab, early = ["lobby", "order", "draft"].includes(game.phase);
-  return `<div class="row sp" style="margin-bottom:12px"><div><a href="#/">← Mes parties</a></div><div>${game.host_id === UID() ? `<button class="danger" data-act="delgame" data-id="${game.id}" data-code="${esc(game.code)}">🗑 Supprimer la partie</button> &nbsp; ` : ""}<span class="muted">Code de la partie</span> <b style="font-size:18px;letter-spacing:.15em">${esc(game.code)}</b></div></div>
+  return `<div class="layout2"><div class="side">${logBox()}</div><div class="mainc">
+    <div class="row sp" style="margin-bottom:10px"><div><a href="#/">← Mes parties</a></div><div>${game.host_id === UID() ? `<button class="danger" data-act="delgame" data-id="${game.id}" data-code="${esc(game.code)}">🗑 Supprimer la partie</button> &nbsp; ` : ""}<span class="muted">Code</span> <b style="font-size:18px;letter-spacing:.15em">${esc(game.code)}</b></div></div>
     ${game.phase === "lobby" ? "" : stepper()}
-    <div class="layout"><div>
-      ${early ? "" : `<div class="tabs"><button data-act="tab" data-tab="play" class="${tab === "play" ? "on" : ""}">▶ Jouer</button><button data-act="tab" data-tab="squad" class="${tab === "squad" ? "on" : ""}">🧑‍🤝‍🧑 Mon effectif</button><button data-act="tab" data-tab="results" class="${tab === "results" ? "on" : ""}">📊 Résultats & replays</button></div>`}
-      ${!early && tab === "squad" ? squadPanel() : !early && tab === "results" ? resultsPanel() : guideBox() + recapBox() + phasePanel()}
-    </div><div class="side">${myClubBox()}${standings()}${logBox()}</div></div>`;
+    ${game.phase === "lobby" ? "" : hudBar()}
+    ${early ? "" : `<div class="tabs"><button data-act="tab" data-tab="play" class="${tab === "play" ? "on" : ""}">▶ Jouer</button><button data-act="tab" data-tab="squad" class="${tab === "squad" ? "on" : ""}">🧑‍🤝‍🧑 Mon effectif</button><button data-act="tab" data-tab="results" class="${tab === "results" ? "on" : ""}">📊 Résultats & replays</button></div>`}
+    ${!early && tab === "squad" ? squadPanel() : !early && tab === "results" ? resultsPanel() : todoLine() + phasePanel()}
+  </div></div>${popupBox()}`;
 }
 
 // ======================================================================
@@ -527,7 +549,7 @@ function deadlinePanel() {
     const lead = cur.leader ? gpOf(cur.leader) : null, min = cur.bid + 1, canBid = cur.leader !== UID() && Number(g.budget) >= min;
     const secs = Math.max(0, (cur.endsAt - mNow()) / 1000);
     if (!(S.ui.bid >= min)) S.ui.bid = min;
-    main = `<div class="grid g2" style="align-items:center"><div class="center"><div style="zoom:1.6;display:inline-block;margin:30px 0">${pcard({ name: cur.name, position: cur.position, rating: cur.rating, owner_id: null, injured: 0 }, { full: true, sub: `valeur ${value(cur.rating)} M€` })}</div></div>
+    main = `<div class="grid g2" style="align-items:center"><div class="center"><div style="zoom:1.35;display:inline-block;margin:6px 0">${pcard({ name: cur.name, position: cur.position, rating: cur.rating, owner_id: null, injured: 0 }, { full: true, sub: `valeur ${value(cur.rating)} M€` })}</div></div>
       <div><div class="mtimer ${secs <= 10 ? "hot" : ""}" id="mtimer">${Math.ceil(secs)}</div>
       <div class="mbest">${lead ? `<b style="color:${esc(lead.color)}">${esc(lead.club_name)}</b> mène avec <b>${cur.bid} M€</b>` : `<span class="muted">Aucune enchère pour l'instant</span>`}</div>
       <div class="row" style="margin:10px 0;gap:8px"><input id="bid" type="number" min="${min}" max="${Number(g.budget)}" value="${S.ui.bid}" style="width:130px;font-size:22px" ${canBid ? "" : "disabled"}>
@@ -537,9 +559,7 @@ function deadlinePanel() {
       <div class="small">${cur.bids.map((b) => `<div>${esc(gpOf(b.uid)?.club_name)} : <b>${b.amount} M€</b></div>`).join("")}</div></div></div>`;
   } else main = `<h2>Mercato terminé</h2>`;
   return `<div class="card"><div class="row sp"><h2>⚡ Dernier jour du mercato</h2><div class="muted small">Tour ${Math.min(m.turn + 1, m.order.length)}/${m.order.length}</div></div><div class="orderstrip">${strip}</div></div>
-    <div class="card">${main}${hostForce() ? `<p class="muted small" style="margin-top:12px">Si un manager est absent : ${hostForce()}</p>` : ""}</div>
-    ${mercatoTeam(cur)}
-    ${m.history.length ? `<div class="card"><h3>Transferts réalisés</h3>${m.history.map((h) => `<div class="small">${h.turn + 1}. ${esc(h.name)} (${h.position}, ${h.rating}) → ${h.winner ? `<b>${esc(gpOf(h.winner)?.club_name)}</b> pour ${h.price} M€` : "<span class=\"muted\">sans club</span>"}</div>`).join("")}</div>` : ""}`;
+    <div class="grid g2" style="align-items:start"><div class="card">${main}${hostForce() ? `<p class="muted small" style="margin-top:12px">Si un manager est absent : ${hostForce()}</p>` : ""}</div>${mercatoTeam(cur)}</div>`;
 }
 
 // ---------- Match : préparation ----------
@@ -811,6 +831,9 @@ const A = {
   scoutdraw: (el) => run(async () => { await api({ action: "scout_draw", gameId: S.G.game.id, position: el.dataset.pos }); await loadGame(S.G.game.id); }),
   start: () => run(async () => { await api({ action: "start_game", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   leave: () => run(async () => { await api({ action: "leave_lobby", gameId: S.G.game.id }); location.hash = "#/"; }),
+  popup: (el) => { S.view.popup = el.dataset.p; render(); },
+  popclose: () => { S.view.popup = null; render(); },
+  noop: () => {},
   tab: (el) => { S.view.tab = el.dataset.tab; render(); },
   filter: (el) => { S.view.filter = el.dataset.f; render(); },
   roll: () => run(async () => { await api({ action: "roll_order", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
