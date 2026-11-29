@@ -60,11 +60,20 @@ function toast(msg, bad = false) {
   t.textContent = msg; t.className = "toast" + (bad ? " bad" : ""); t.hidden = false;
   clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 4500);
 }
-async function api(body) {
-  const { data, error } = await sb.functions.invoke("supermanager-engine", { body });
+async function api(body, retry = true) {
+  // Jeton frais : s'il est expiré, on le renouvelle avant l'appel
+  let { data: sd } = await sb.auth.getSession();
+  const exp = sd.session?.expires_at ?? 0;
+  if (sd.session && exp * 1000 - Date.now() < 60000) { const r = await sb.auth.refreshSession(); if (r.data?.session) sd = r.data; }
+  const { data, error } = await sb.functions.invoke("supermanager-engine", { body, headers: sd.session ? { Authorization: "Bearer " + sd.session.access_token } : {} });
   if (error) {
     let msg = error.message;
     try { const j = await error.context.json(); msg = j.error || msg; } catch { /* ignore */ }
+    if (/non connect/i.test(msg)) {
+      if (retry) { const r = await sb.auth.refreshSession(); if (r.data?.session) return api(body, false); }
+      await sb.auth.signOut().catch(() => {});
+      throw new Error("Session expirée : reconnecte-toi.");
+    }
     throw new Error(msg);
   }
   if (data?.error) throw new Error(data.error);
