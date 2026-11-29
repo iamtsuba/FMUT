@@ -335,8 +335,8 @@ function gameView() {
     <div class="row sp" style="margin-bottom:10px"><div><a href="#/">← Mes parties</a></div><div>${game.host_id === UID() ? `<button class="danger" data-act="delgame" data-id="${game.id}" data-code="${esc(game.code)}">🗑 Supprimer la partie</button> &nbsp; ` : ""}<span class="muted">Code</span> <b style="font-size:18px;letter-spacing:.15em">${esc(game.code)}</b></div></div>
     ${game.phase === "lobby" ? "" : stepper()}
     ${game.phase === "lobby" ? "" : hudBar()}
-    ${early ? "" : `<div class="tabs"><button data-act="tab" data-tab="play" class="${tab === "play" ? "on" : ""}">▶ Jouer</button><button data-act="tab" data-tab="squad" class="${tab === "squad" ? "on" : ""}">🧑‍🤝‍🧑 Mon effectif</button><button data-act="tab" data-tab="results" class="${tab === "results" ? "on" : ""}">📊 Résultats & replays</button></div>`}
-    ${!early && tab === "squad" ? squadPanel() : !early && tab === "results" ? resultsPanel() : todoLine() + phasePanel()}
+    ${early ? "" : `<div class="tabs"><button data-act="tab" data-tab="play" class="${tab === "play" ? "on" : ""}">▶ Jouer</button><button data-act="tab" data-tab="squad" class="${tab === "squad" ? "on" : ""}">🧑‍🤝‍🧑 Mon effectif</button><button data-act="tab" data-tab="calendar" class="${tab === "calendar" ? "on" : ""}">📅 Calendrier</button><button data-act="tab" data-tab="results" class="${tab === "results" ? "on" : ""}">📊 Résultats & replays</button></div>`}
+    ${!early && tab === "squad" ? squadPanel() : !early && tab === "calendar" ? calendarPanel() : !early && tab === "results" ? resultsPanel() : todoLine() + phasePanel()}
   </div></div>${popupBox()}`;
 }
 
@@ -582,10 +582,14 @@ function staffBox(g) {
     <div class="staffs">${offers.map((c) => `<div class="staff ${S.ui.staff.has(c.k) ? "on" : ""}" data-act="toggle" data-set="staff" data-id="${c.k}" data-max="99">
       <div class="sn">${esc(c.name)}</div><div class="sr">${esc(c.role)}</div><div class="sx">${esc(c.text)}</div><div class="sp">${c.cost} M€</div>${S.ui.staff.has(c.k) ? `<div class="stag">✓ ACHETÉE</div>` : ""}</div>`).join("")}</div></div>`;
 }
+function calendarPanel() {
+  const { game } = S.G;
+  return `<div class="card"><h2>📅 Calendrier de la saison ${game.season}</h2>${game.state.schedule ? seasonTimeline() : `<p class="muted">Le calendrier sera publié au début de la saison.</p>`}</div>`;
+}
 function matchPanel() {
   const { game } = S.G, g = me();
-  const header = `<div class="card"><h3>Calendrier de la saison ${game.season}</h3>${seasonTimeline()}</div>`;
-  if (g.ready) return header + waitBox();
+  const header = "";
+  if (g.ready) return waitBox();
   const roster = myRoster(), L = S.ui.lineup, F = FORMS[S.ui.formation], get = (id) => S.G.pl.find((p) => p.id === id);
   const filled = [L.gk, ...L.def, ...L.mid, ...L.att].filter(Boolean);
   const valid = filled.length === 11 && new Set(filled).size === 11;
@@ -602,20 +606,19 @@ function matchPanel() {
   };
   const toks = [tok("gk", 0, 1), ...L.def.map((_, i) => tok("def", i, F[0])), ...L.mid.map((_, i) => tok("mid", i, F[1])), ...L.att.map((_, i) => tok("att", i, F[2]))].join("");
   const list = roster.filter((p) => S.view.filter === "ALL" || p.position === S.view.filter).sort((a, b) => POS_ORDER.indexOf(a.position) - POS_ORDER.indexOf(b.position) || b.rating - a.rating);
-  return header + `<div class="card"><div class="row sp"><h2>1 · Formation</h2><div class="chips">${Object.keys(FORMS).map((f) => `<span class="chip ${f === S.ui.formation ? "on" : ""}" data-act="formation" data-f="${f}">${f}</span>`).join("")}</div></div>
-    <p class="muted small">Le premier chiffre = défenseurs, puis milieux, puis attaquants. Plus une ligne a de joueurs, plus elle gagne +1 par joueur au-delà de 3.</p></div>
-    <div class="card"><div class="row sp"><h2>2 · Compositions</h2><div class="row"><button data-act="autolineup">✨ Composition auto</button></div></div>
-      <div class="help">Clique sur un emplacement puis sur une carte de ton effectif (ou glisse-dépose). Clique sur deux joueurs placés pour les échanger. Un joueur hors de son poste est pénalisé.</div>
-      <div class="pitch" style="margin:12px 0">${pitchLines()}${toks}</div>
-      <div class="linebar">${["mid", "att", "def"].map((k) => `<div class="bar"><div class="muted small">Puissance ${LINE_NAME[k]}</div><div class="v">${pw[k].toFixed(1)}</div><div class="t"><i style="width:${Math.min(100, (pw[k] / maxP) * 100)}%"></i></div></div>`).join("")}</div>
-      ${injured.length ? `<p class="bad small">🩹 Indisponibles : ${injured.map((p) => `${esc(p.name)} (${p.injured} match)`).join(", ")}</p>` : ""}
-      <h3 style="margin-top:16px">Ton effectif</h3>${posFilter()}
-      <div class="cards" style="margin-top:12px">${list.map((p) => pcard(p, { size: "tiny", click: p.injured <= 0, act: "card", data: { id: p.id, drag: `card:${p.id}` }, drag: p.injured <= 0, dim: placed.has(p.id), sel: S.ui.selCard === p.id, tag: placed.has(p.id) ? "XI" : "" })).join("")}</div></div>
+  const bench = list.filter((p) => !placed.has(p.id));
+  return header + `<div class="card"><div class="row sp"><h2>1 · Formation et composition</h2><div class="row"><div class="chips">${Object.keys(FORMS).map((f) => `<span class="chip ${f === S.ui.formation ? "on" : ""}" data-act="formation" data-f="${f}">${f}</span>`).join("")}</div><button data-act="autolineup">✨ Composition auto</button></div></div>
+      <div class="help">Formation : défenseurs-milieux-attaquants. Clique sur un emplacement puis sur un remplaçant (ou glisse-dépose). Clique sur deux joueurs placés pour les échanger. Hors de son poste : pénalité.</div>
+      <div class="compo"><div><div class="pitch" style="margin:10px 0">${pitchLines()}${toks}</div>
+        <div class="linebar">${["mid", "att", "def"].map((k) => `<div class="bar"><div class="muted small">Puissance ${LINE_NAME[k]}</div><div class="v">${pw[k].toFixed(1)}</div><div class="t"><i style="width:${Math.min(100, (pw[k] / maxP) * 100)}%"></i></div></div>`).join("")}</div>
+        ${injured.length ? `<p class="bad small">🩹 Indisponibles : ${injured.map((p) => `${esc(p.name)} (${p.injured} match)`).join(", ")}</p>` : ""}</div>
+      <div class="bench"><h3>Remplaçants (${bench.length})</h3>${posFilter()}
+        <div class="cards" style="margin-top:10px">${bench.map((p) => pcard(p, { size: "tiny", click: p.injured <= 0, act: "card", data: { id: p.id, drag: `card:${p.id}` }, drag: p.injured <= 0, sel: S.ui.selCard === p.id })).join("") || `<span class="muted small">Tous tes joueurs sont sur le terrain.</span>`}</div></div></div></div>
     ${staffBox(g)}
-    <div class="card"><h2>3 · Tactique <span class="muted small">(secrète jusqu'au coup de sifflet)</span></h2>
+    <div class="card"><h2>2 · Tactique <span class="muted small">(secrète jusqu'au coup de sifflet)</span></h2>
       <div class="tiles">${Object.entries(TACTICS).map(([k, t]) => `<div class="tile ${k === S.ui.tactic ? "on" : ""}" data-act="tactic" data-k="${k}"><div class="ti">${t.ico}</div><b>${t.name}</b><span class="muted small">${t.fx}</span></div>`).join("")}</div>
       <p class="muted small" style="margin-top:10px">🎴 Au coup d'envoi, chaque manager tire une carte événement au hasard (bonus ou malus sur une ligne).</p></div>
-    <p>${readyBtn("4 · Valider ma composition", !valid || staffTotal() > Number(g.budget))} ${valid ? "" : `<span class="bad small"> Il faut 11 joueurs différents sur le terrain.</span>`}</p>`;
+    <p>${readyBtn("3 · Valider ma composition", !valid || staffTotal() > Number(g.budget))} ${valid ? "" : `<span class="bad small"> Il faut 11 joueurs différents sur le terrain.</span>`}</p>`;
 }
 
 function finishedPanel() {

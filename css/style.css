@@ -246,3 +246,14 @@ button.hot{border-color:var(--ok);color:#8be0a8;background:#12301f}
 .pop .pophead{margin-bottom:8px}.pop .pophead h2{margin:0}
 .pop .rl{padding:4px 0;font-size:15px;border-bottom:1px solid var(--line)}
 .pop .card{border:0;padding:0;margin:0;background:none}
+
+.compo{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.bench{background:#0f1730;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px;max-height:560px;overflow:auto}
+.bench h3{margin-top:0}
+*{scrollbar-width:thin;scrollbar-color:#34447a transparent}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#2b3862;border-radius:8px;border:2px solid #131a31}
+::-webkit-scrollbar-thumb:hover{background:var(--acc)}
+::-webkit-scrollbar-corner{background:transparent}
+html{color-scheme:dark}
