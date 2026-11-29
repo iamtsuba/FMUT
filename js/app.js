@@ -780,7 +780,7 @@ const A = {
     if (error) throw new Error(error.message);
     if (!data.session) { const r = await sb.auth.signInWithPassword({ email, password }); if (r.error) throw new Error("Compte créé. Vérifie ta boîte mail pour confirmer l'adresse, puis connecte-toi."); }
   }),
-  logout: () => sb.auth.signOut(),
+  logout: async () => { try { await sb.auth.signOut(); } catch {} S.session = null; S.G = null; S.chId = null; location.hash = "#/"; route(); },
   create: () => run(async () => {
     const r = await api({ action: "create_game", displayName: val("c-name"), clubName: val("c-club"), settings: { maxPlayers: +val("c-max"), startBudget: +val("c-budget"), targetGloire: +val("c-target") } });
     location.hash = "#/game/" + r.gameId;
@@ -855,6 +855,7 @@ function onClick(e) {
 $app.addEventListener("click", onClick);
 $viewer.addEventListener("click", onClick);
 document.getElementById("drafter").addEventListener("click", onClick);
+document.getElementById("topright").addEventListener("click", onClick);
 $app.addEventListener("change", (e) => { if (e.target.dataset.act === "toggle") A.toggle(e.target); });
 $app.addEventListener("input", (e) => { if (e.target.id === "bid") S.ui.bid = +e.target.value || 0; });
 document.addEventListener("keydown", (e) => {
