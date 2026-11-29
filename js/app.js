@@ -331,13 +331,13 @@ function popupBox() {
 
 function gameView() {
   const { game } = S.G, tab = S.view.tab, early = ["lobby", "order", "draft"].includes(game.phase);
-  return `<div class="layout2"><div class="side">${logBox()}</div><div class="mainc">
+  return `<div class="layout2"><div class="mainc">
     <div class="row sp" style="margin-bottom:10px"><div><a href="#/">← Mes parties</a></div><div>${game.host_id === UID() ? `<button class="danger" data-act="delgame" data-id="${game.id}" data-code="${esc(game.code)}">🗑 Supprimer la partie</button> &nbsp; ` : ""}<span class="muted">Code</span> <b style="font-size:18px;letter-spacing:.15em">${esc(game.code)}</b></div></div>
     ${game.phase === "lobby" ? "" : stepper()}
     ${game.phase === "lobby" ? "" : hudBar()}
     ${early ? "" : `<div class="tabs"><button data-act="tab" data-tab="play" class="${tab === "play" ? "on" : ""}">▶ Jouer</button><button data-act="tab" data-tab="squad" class="${tab === "squad" ? "on" : ""}">🧑‍🤝‍🧑 Mon effectif</button><button data-act="tab" data-tab="calendar" class="${tab === "calendar" ? "on" : ""}">📅 Calendrier</button><button data-act="tab" data-tab="results" class="${tab === "results" ? "on" : ""}">📊 Résultats & replays</button></div>`}
     ${!early && tab === "squad" ? squadPanel() : !early && tab === "calendar" ? calendarPanel() : !early && tab === "results" ? resultsPanel() : todoLine() + phasePanel()}
-  </div></div>${popupBox()}`;
+  </div><div class="side">${logBox()}</div></div>${popupBox()}`;
 }
 
 // ======================================================================
