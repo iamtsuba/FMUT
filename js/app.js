@@ -301,12 +301,36 @@ function standings() {
     <p class="muted small">Victoire : ${game.settings.targetGloire} points de gloire ou 3 titres.</p></div>`;
 }
 const logBox = () => `<div class="card logcard"><h3>📜 Journal</h3><div class="log">${S.G.log.map((l) => `<div class="${esc(l.kind)}">${esc(l.text)}</div>`).join("")}</div></div>`;
-function hudBar() {
-  const g = me(), r = recapAvail();
-  return `<div class="hud"><div class="hclub"><span class="dot" style="background:${esc(g.color)}"></span><b>${esc(g.club_name)}</b> <span class="pill">${jLabel(g.user_id)}</span></div>
-    <div class="hbud">${Number(g.budget)} M€</div>
-    <div class="hlv">${Object.entries(BUILD).map(([k, b]) => `<span title="${esc(b.name)}">${b.ico} ${g["lvl_" + k]}/3</span>`).join("")}</div>
-    <div class="hbtn"><button class="ghost" data-act="popup" data-p="rules">📖 Règles</button><button class="ghost" data-act="popup" data-p="rank">🏆 Classement</button>${r ? `<button class="hot" data-act="popup" data-p="recap">🧾 Résultat précédent</button>` : ""}</div></div>`;
+const LVL_NAMES = {
+  stadium: ["Terrain communal", "Stade municipal", "Grand Stade", "Colisée"],
+  training: ["Terrain vague", "Terrain d'entraînement", "Centre d'entraînement", "Complexe d'entraînement"],
+  scouting: ["Réseau local", "Recruteurs régionaux", "Recruteurs nationaux", "Recruteurs internationaux"],
+  medical: ["Staff réduit", "Staff de base", "Staff étoffé", "Staff d'élite"],
+};
+const LVL_FX = {
+  stadium: (l) => `Revenus : +${5 * l} M€ / saison`,
+  training: (l) => `Entraîne ${1 + l} joueur(s)`,
+  scouting: (l) => `${1 + l} tirage(s) de joueur`,
+  medical: (l) => (l ? `${l + 1} cartes Staff / match` : "Aucune carte Staff"),
+};
+function buildCard(k, g) {
+  const lvl = g["lvl_" + k], costs = [0, 1, 2, 3].map((n) => (n ? 5 + 15 * n : 0));
+  return `<div class="bcard"><div class="btag">${BUILD[k].name.toUpperCase()} · NIVEAU ${lvl}</div><div class="bname">${esc(LVL_NAMES[k][lvl])}</div>
+    <div class="bcost">${costs.map((c, n) => `<span class="${n === lvl ? "cur" : ""}">${n === 0 ? "GRATUIT" : c + "M"}</span>`).join("")}</div>
+    <div class="bico">${BUILD[k].ico}</div><div class="bfx">${LVL_FX[k](lvl)}</div></div>`;
+}
+function leftPanel() {
+  const g = me(), tab = S.view.tab, early = ["lobby", "order", "draft"].includes(S.G.game.phase);
+  const tb = (t, l) => `<button data-act="tab" data-tab="${t}" class="${tab === t ? "on" : ""}">${l}</button>`;
+  return `<div class="card clubcard"><div class="row sp"><b class="cname"><span class="dot" style="background:${esc(g.color)}"></span>${esc(g.club_name)}</b><span class="pill">${jLabel(g.user_id)}</span></div>
+      <div class="cmoney">${Number(g.budget)} M€</div></div>
+    <div class="bgrid">${buildCard("stadium", g)}${buildCard("training", g)}</div>
+    <div class="bgrid">${buildCard("scouting", g)}${buildCard("medical", g)}</div>
+    ${early ? "" : `<div class="lnav">${tb("squad", "🧑‍🤝‍🧑 Effectif")}${tb("calendar", "📅 Calendrier")}${tb("results", "📊 Résultats")}</div>`}`;
+}
+function topActs() {
+  const r = recapAvail();
+  return `<div class="hbtn"><button class="ghost" data-act="popup" data-p="rules">📖 Règles</button><button class="ghost" data-act="popup" data-p="rank">🏆 Classement</button>${r ? `<button class="hot" data-act="popup" data-p="recap">🧾 Résultat précédent</button>` : ""}</div>`;
 }
 function todoLine() {
   const { game } = S.G, g = GUIDE[game.phase], gp = me();
@@ -330,12 +354,10 @@ function popupBox() {
 }
 
 function gameView() {
-  const { game } = S.G, tab = S.view.tab, early = ["lobby", "order", "draft"].includes(game.phase);
-  return `<div class="layout2"><div class="mainc">
-    <div class="row sp" style="margin-bottom:10px"><div><a href="#/">← Mes parties</a></div><div>${game.host_id === UID() ? `<button class="danger" data-act="delgame" data-id="${game.id}" data-code="${esc(game.code)}">🗑 Supprimer la partie</button> &nbsp; ` : ""}<span class="muted">Code</span> <b style="font-size:18px;letter-spacing:.15em">${esc(game.code)}</b></div></div>
-    ${game.phase === "lobby" ? "" : stepper()}
-    ${game.phase === "lobby" ? "" : hudBar()}
-    ${early ? "" : `<div class="tabs"><button data-act="tab" data-tab="play" class="${tab === "play" ? "on" : ""}">▶ Jouer</button><button data-act="tab" data-tab="squad" class="${tab === "squad" ? "on" : ""}">🧑‍🤝‍🧑 Mon effectif</button><button data-act="tab" data-tab="calendar" class="${tab === "calendar" ? "on" : ""}">📅 Calendrier</button><button data-act="tab" data-tab="results" class="${tab === "results" ? "on" : ""}">📊 Résultats & replays</button></div>`}
+  const { game } = S.G, tab = S.view.tab, early = ["lobby", "order", "draft"].includes(game.phase), lobby = game.phase === "lobby";
+  return `<div class="layout3 ${lobby ? "nolobby" : ""}">${lobby ? "" : `<div class="lside">${leftPanel()}</div>`}<div class="mainc">
+    <div class="row sp" style="margin-bottom:10px"><div><a href="#/">← Mes parties</a> &nbsp; ${lobby ? "" : topActs()}</div><div>${game.host_id === UID() ? `<button class="danger" data-act="delgame" data-id="${game.id}" data-code="${esc(game.code)}">🗑 Supprimer la partie</button> &nbsp; ` : ""}<span class="muted">Code</span> <b style="font-size:18px;letter-spacing:.15em">${esc(game.code)}</b></div></div>
+    ${lobby ? "" : stepper()}
     ${!early && tab === "squad" ? squadPanel() : !early && tab === "calendar" ? calendarPanel() : !early && tab === "results" ? resultsPanel() : todoLine() + phasePanel()}
   </div><div class="side">${logBox()}</div></div>${popupBox()}`;
 }
@@ -837,7 +859,7 @@ const A = {
   popup: (el) => { S.view.popup = el.dataset.p; render(); },
   popclose: () => { S.view.popup = null; render(); },
   noop: () => {},
-  tab: (el) => { S.view.tab = el.dataset.tab; render(); },
+  tab: (el) => { S.view.tab = S.view.tab === el.dataset.tab ? "play" : el.dataset.tab; render(); },
   filter: (el) => { S.view.filter = el.dataset.f; render(); },
   roll: () => run(async () => { await api({ action: "roll_order", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   draftopen: () => { S.view.draftOpen = true; render(); },

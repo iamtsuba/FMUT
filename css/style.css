@@ -257,3 +257,25 @@ button.hot{border-color:var(--ok);color:#8be0a8;background:#12301f}
 ::-webkit-scrollbar-thumb:hover{background:var(--acc)}
 ::-webkit-scrollbar-corner{background:transparent}
 html{color-scheme:dark}
+
+.layout3{display:grid;gap:16px;grid-template-columns:290px minmax(0,1fr) 280px;align-items:start}
+.layout3.nolobby{grid-template-columns:minmax(0,1fr) 280px}
+.layout3 .side{position:sticky;top:70px;max-height:calc(100vh - 84px);overflow:hidden;display:flex}
+.layout3 .logcard{margin:0;display:flex;flex-direction:column;width:100%;max-height:calc(100vh - 84px)}
+.layout3 .logcard .log{max-height:none;flex:1;overflow:auto}
+.lside{position:sticky;top:70px;max-height:calc(100vh - 84px);overflow:auto;padding-right:2px}
+.clubcard{padding:12px 16px;margin-bottom:10px}
+.cname{font-size:18px}.cmoney{font-size:30px;font-weight:800;color:var(--gold);line-height:1.1;margin-top:4px}
+.bgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.bcard{background:linear-gradient(170deg,#6b3a8c,#4d2569);border:3px solid #f1e9f7;border-radius:16px;padding:9px 9px 8px;color:#f3e9fb;position:relative;min-height:170px;display:flex;flex-direction:column}
+.bcard .btag{align-self:flex-start;background:#f6c453;color:#3b1d52;font-size:8px;font-weight:800;padding:2px 6px;border-radius:4px;letter-spacing:.04em}
+.bcard .bname{font-size:15px;line-height:1.1;margin:7px 0 5px;font-weight:600;color:#f6c453}
+.bcard .bcost{display:flex;flex-wrap:wrap;gap:2px 7px;font-size:10px;color:#d9c3ea}
+.bcard .bcost .cur{font-weight:900;color:#fff;text-decoration:underline;text-underline-offset:3px}
+.bcard .bico{font-size:34px;text-align:center;opacity:.75;margin:auto 0 2px}
+.bcard .bfx{font-size:11px;font-weight:800;color:#f6c453;line-height:1.2}
+.lnav{display:flex;flex-direction:column;gap:8px}
+.lnav button{text-align:left;padding:10px 14px}
+.hbtn{display:inline-flex;gap:8px;vertical-align:middle}
+.hbtn button{padding:6px 12px;font-size:14px}
+.compo{grid-template-columns:minmax(0,1fr) 230px}
