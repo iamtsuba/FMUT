@@ -179,6 +179,7 @@ async function loadGame(id) {
   subscribe(id);
   render();
   maybeOpenReplay();
+  playDiceEvents();
 }
 async function resetUi(key, gameId) {
   S.ui = { key, gameId, sel: new Set(), sign: new Set(), sell: new Set(), build: new Set(), bid: 0, staff: new Set(), lineup: null, formation: me()?.formation || "4-3-3", tactic: "balance", selSlot: null, selCard: null };
@@ -445,7 +446,8 @@ function colorsPanel() {
 function orderPanel() {
   const { game, gps } = S.G, o = game.state.order, g = me();
   const pend = o.groups.filter((x) => x.length > 1).flat();
-  const mustRoll = pend.includes(UID()) && o.rolls[UID()] === undefined;
+  const nextRoller = pend.find((u) => o.rolls[u] === undefined);
+  const mustRoll = nextRoller === UID();
   const rows = [...o.groups].flatMap((grp, gi) => grp.map((u) => ({ u, gi })));
   const prev = o.history[o.history.length - 1];
   return `<div class="card"><h2>🎲 Qui sera Joueur 1 ?</h2>
@@ -454,7 +456,7 @@ function orderPanel() {
       const r = o.rolls[u]; const pr = prev?.rolls?.[u];
       return `<tr class="${u === UID() ? "me" : ""}"><td><b>${tied ? `${pos}-${pos + o.groups[gi].length - 1}` : "J" + pos}</b></td><td><span class="dot" style="background:${esc(c?.color)}"></span>${esc(c?.club_name)}</td>
         <td style="font-size:30px">${tied ? (r ? DICE[r] : `<span class="muted small">à lancer…</span>`) : DICE[pr] || ""}</td><td>${tied ? "" : `<span class="pill ok">placé</span>`}${tied && prev ? ` <span class="muted small">égalité (précédent : ${pr ?? "-"})</span>` : ""}</td></tr>`; }).join("")}</table>
-    <div class="row" style="margin-top:12px">${mustRoll ? `<button class="ok" data-act="roll" style="font-size:18px;padding:12px 24px">🎲 Lancer mon dé</button>` : `<span class="muted">${pend.includes(UID()) ? "Dé lancé, en attente des autres…" : "Ton rang est fixé, en attente des autres…"}</span>`}</div>
+    <div class="row" style="margin-top:12px">${mustRoll ? `<button class="ok" data-act="roll" style="font-size:18px;padding:12px 24px">🎲 Lancer mon dé</button>` : `<span class="muted">${nextRoller ? `C'est à <b>${esc(gpOf(nextRoller)?.club_name)}</b> de lancer le dé…` : "En attente…"}</span>`}</div>
     ${hostForce() ? `<p class="muted small" style="margin-top:12px">Si un manager est absent : ${hostForce()} (lance les dés manquants).</p>` : ""}</div>
     ${o.history.length ? `<div class="card"><h3>Tours précédents</h3>${o.history.map((h, i) => `<div class="small">Tour ${i + 1} : ${Object.entries(h.rolls).map(([u, v]) => `${esc(gpOf(u)?.club_name)} ${DICE[v]}`).join(" · ")}</div>`).join("")}</div>` : ""}`;
 }
@@ -504,12 +506,31 @@ function renderDrafter() {
 }
 
 function dicePanel() {
-  const { game, gps } = S.G, dc = game.state.dice, mine = dc.need[UID()], done = dc.rolls[UID()];
-  const row = (g) => (dc.need[g.user_id] ? `<span class="pill ${dc.rolls[g.user_id] ? "ok" : "wait"}"><span class="dot" style="background:${esc(g.color)}"></span>${esc(g.club_name)} ${dc.rolls[g.user_id] ? "✓ a lancé" : "… à lancer"}</span>` : "");
-  const what = dc.kind === "match" ? "Ton match : 3 confrontations (2 dés chacune) puis 1 dé de blessure." : "Entraînement : 2 dés pour chaque joueur entraîné.";
-  return `<div class="card center"><h2>🎲 Place aux dés !</h2><p class="muted">${what}</p>
-    ${mine && !done ? `<p><button class="ok bigdice" data-act="rolldice">🎲 Lancer mes dés</button></p>` : done ? `<p class="ok">Tes dés sont lancés ✓ — en attente des autres managers.</p>` : `<p class="muted">Tu n'as pas de dés à lancer : en attente des autres managers.</p>`}
-    <div class="row" style="justify-content:center;margin-top:14px">${gps.map(row).join("")}</div>${hostForce() ? `<p class="muted small" style="margin-top:12px">Si un manager est absent : ${hostForce()}</p>` : ""}</div>`;
+  const { game, gps } = S.G, dc = game.state.dice, uid = UID();
+  const cl = (u) => (u ? gps.find((g) => g.user_id === u)?.club_name ?? "?" : "Équipe fantôme");
+  const dot = (u) => `<span class="dot" style="background:${esc(gps.find((g) => g.user_id === u)?.color || "#888")}"></span>`;
+  const sum = (r) => `${r[0]} + ${r[1]} = <b>${r[0] + r[1]}</b>`;
+  let body = "", what = "";
+  if (dc.kind === "match") {
+    const steps = (p) => (p.b ? [p.a, p.b, p.a, p.b, p.a, p.b] : [p.a, p.a, p.a]);
+    const labels = (p) => ["Milieu de terrain", `Attaque de ${cl(p.a)} contre défense de ${cl(p.b)}`, `Attaque de ${cl(p.b)} contre défense de ${cl(p.a)}`];
+    const mine = dc.pairs.find((p) => p.a === uid || p.b === uid);
+    what = "Chaque confrontation se joue avec 2 dés : l'équipe à domicile lance d'abord, son adversaire regarde, puis lance à son tour.";
+    if (mine) {
+      const st = steps(mine), n = mine.rolls.length, i = mine.b ? n >> 1 : n, nx = st[n], lb = labels(mine);
+      body = `<div style="text-align:left;max-width:560px;margin:12px auto">${mine.rolls.map((r, k) => `<div class="small">${dot(st[k])}<b>${esc(cl(st[k]))}</b> · ${esc(lb[mine.b ? k >> 1 : k])} : 🎲 ${sum(r)}</div>`).join("")}</div>
+        ${nx === uid ? `<p><b>Confrontation ${i + 1}/3 — ${esc(lb[i])}</b></p><p><button class="ok bigdice" data-act="rolldice">🎲 Lancer mes dés</button></p>`
+          : nx ? `<p>Confrontation ${i + 1}/3 — ${esc(lb[i])}</p><p class="muted">C'est à <b>${esc(cl(nx))}</b> de lancer ses dés, tu verras le résultat…</p>`
+          : `<p class="ok">Tous les dés de ton match sont lancés ✓ — en attente des autres matchs.</p>`}`;
+    } else body = `<p class="muted">Tu n'as pas de match à jouer : en attente des autres managers.</p>`;
+    body += `<div class="row" style="justify-content:center;margin-top:14px">${dc.pairs.map((p) => { const dn = !steps(p)[p.rolls.length]; return `<span class="pill ${dn ? "ok" : "wait"}">${esc(cl(p.a))} – ${esc(cl(p.b))} ${dn ? "✓" : `${p.rolls.length}/${steps(p).length}`}</span>`; }).join("")}</div>`;
+  } else {
+    const nx = dc.queue.find((u) => !dc.rolls[u]);
+    what = "Entraînement : 2 dés pour chaque joueur entraîné. Les managers lancent à tour de rôle, chacun voit les lancers des autres.";
+    body = `${dc.need[uid] ? (nx === uid ? `<p><button class="ok bigdice" data-act="rolldice">🎲 Lancer mes dés</button></p>` : dc.rolls[uid] ? `<p class="ok">Tes dés sont lancés ✓</p>` : `<p class="muted">C'est à <b>${esc(cl(nx))}</b> de lancer ses dés, puis ce sera ton tour.</p>`) : `<p class="muted">Tu n'as pas de dés à lancer : tu regardes les autres.</p>`}
+      <div class="row" style="justify-content:center;margin-top:14px">${dc.queue.map((u) => `<span class="pill ${dc.rolls[u] ? "ok" : u === nx ? "wait" : ""}">${dot(u)}${esc(cl(u))} ${dc.rolls[u] ? "✓" : u === nx ? "… à lancer" : "en attente"}</span>`).join("")}</div>`;
+  }
+  return `<div class="card center"><h2>🎲 Place aux dés !</h2><p class="muted">${what}</p>${body}${hostForce() ? `<p class="muted small" style="margin-top:12px">Si un manager est absent : ${hostForce()}</p>` : ""}</div>`;
 }
 
 function forcedSellBox() {
@@ -784,26 +805,14 @@ function closeViewer() {
   }
   if (S.chId) loadGame(S.chId);
 }
-function clearTimers() { document.getElementById("dicefx")?.remove?.(); V.timers.forEach((t) => clearInterval(t) || clearTimeout(t)); V.timers = []; }
+function clearTimers() { V.timers.forEach((t) => clearInterval(t) || clearTimeout(t)); V.timers = []; }
 const DICE = ["", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
 function gotoStage(n) {
   clearTimers(); V.stage = n; V.rolling = false;
-  const tok = V.seq = (V.seq || 0) + 1;
-  document.getElementById("dicefx")?.remove?.();
   if (n >= 3 && n <= 7 && n % 2 === 1) {
-    // Chaque camp lance ses 2 dés à son tour (domicile d'abord), animation au centre de l'écran
     V.rolling = true;
-    const t = V.view.thirds[Math.floor((n - 2) / 2)];
-    const dd = (x) => x.dice || [Math.ceil(x.roll / 2), Math.floor(x.roll / 2)];
-    const alive = () => V.open && V.seq === tok && V.stage === n;
-    (async () => {
-      for (const [side, x] of [[V.view.L, t.l], [V.view.R, t.r]]) {
-        if (!alive()) return;
-        await showDice([{ label: x.reroll ? "Relance (Staff)" : "2 dés", dice: dd(x).map((v) => ({ f: 6, v })) }], `🎲 ${side.name} lance ses dés`, 700);
-      }
-      if (!alive()) return;
-      V.rolling = false; renderViewer();
-    })();
+    V.timers.push(setInterval(() => { V.faces = V.faces.map(() => 1 + Math.floor(Math.random() * 6)); const el = document.getElementById("dicezone"); if (el) el.innerHTML = diceHtml(V.faces[0], V.faces[1], V.faces[2], V.faces[3], true); }, 90));
+    V.timers.push(setTimeout(() => { clearTimers(); V.rolling = false; renderViewer(); }, 1500));
   }
   renderViewer();
 }
@@ -903,6 +912,18 @@ function place(id, line, i) {
   if (from && !(from.l === line && from.j === i)) setSlot(from.l, from.j, prev ?? null);
   S.ui.selSlot = null; S.ui.selCard = null;
 }
+const DQ = { seen: {}, queue: [], busy: false };
+async function playDiceEvents() {
+  const G = S.G; if (!G) return;
+  const id = G.game.id, L = G.game.state?.diceLog || [], max = L.length ? L[L.length - 1].n : 0;
+  if (DQ.seen[id] === undefined) { DQ.seen[id] = max; return; }
+  const todo = L.filter((e) => e.n > DQ.seen[id] && (!e.to || e.to.includes(UID())));
+  DQ.seen[id] = Math.max(DQ.seen[id], max);
+  DQ.queue.push(...todo);
+  if (DQ.busy) return;
+  DQ.busy = true;
+  try { while (DQ.queue.length) { const e = DQ.queue.shift(); await showDice(e.groups, e.title, 1100); } } finally { DQ.busy = false; }
+}
 function showDice(groups, title, hold = 1800) {
   return new Promise((resolve) => {
     document.getElementById("dicefx")?.remove();
@@ -960,18 +981,8 @@ const A = {
   tab: (el) => { S.view.tab = S.view.tab === el.dataset.tab ? "play" : el.dataset.tab; render(); },
   filter: (el) => { S.view.filter = el.dataset.f; render(); },
   pickcolor: (el) => run(async () => { await api({ action: "pick_color", gameId: S.G.game.id, key: el.dataset.k }); await loadGame(S.G.game.id); }),
-  roll: () => run(async () => {
-    const r = await api({ action: "roll_order", gameId: S.G.game.id });
-    await showDice([{ label: "Ton dé", dice: [{ f: 6, v: r.value }] }], "🎲 Tirage de l'ordre");
-    await loadGame(S.G.game.id);
-  }),
-  rolldice: () => run(async () => {
-    const r = await api({ action: "roll_dice", gameId: S.G.game.id });
-    const nm = (id) => S.G.pl.find((p) => p.id === id)?.name ?? "";
-    const groups = r.show.groups.map((g) => (g.pid ? { ...g, label: "Entraînement : " + nm(g.pid) } : g));
-    await showDice(groups, S.G.game.phase === "match" ? "🎲 Tes dés de match" : "🎲 Tes dés d'entraînement");
-    await loadGame(S.G.game.id);
-  }),
+  roll: () => run(async () => { await api({ action: "roll_order", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
+  rolldice: () => run(async () => { await api({ action: "roll_dice", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   forcedsell: () => run(async () => { await api({ action: "forced_sell", gameId: S.G.game.id, ids: [...S.ui.sell] }); toast("Joueurs mis sur le marché ✓"); await loadGame(S.G.game.id); }),
   marketbuy: (el) => run(async () => { await api({ action: "market_buy", gameId: S.G.game.id, listingId: el.dataset.id }); toast("Achat effectué ✓"); await loadGame(S.G.game.id); }),
   marketdone: () => run(async () => { await api({ action: "market_done", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),

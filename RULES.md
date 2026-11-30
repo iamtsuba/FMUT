@@ -45,7 +45,7 @@ Chaque phase est **simultanée** : tout le monde fait ses choix en parallèle, p
 
 ### 2 bis. Primes, capitaine, dés
 - **Fin de saison** : 1er +100 M€, 2e +90, 3e +80, 4e +70, 5e +60, 6e à 8e +50. Les 3 premiers reçoivent une carte Staff **Capitaine** (+3 / +2 / +1) : bonus à un joueur de ton choix pour la saison suivante, modifiable avant chaque match (par défaut : ton meilleur titulaire).
-- **Dés manuels** : chaque manager lance ses propres dés (animation au centre de l'écran) pour l'ordre et l'entraînement ; en match, les dés sont lancés à chaque confrontation dans le replay (domicile d'abord).
+- **Dés manuels, tour par tour** : un manager lance, tous les autres voient l'animation au centre de l'écran, puis le suivant lance. Tirage de l'ordre et entraînement : dans l'ordre des managers. Match : confrontation par confrontation, l'équipe à domicile lance ses 2 dés d'abord, puis l'adversaire (jet de blessure automatique).
 - **Couleurs** : après le tirage de l'ordre, chacun choisit ses couleurs (6 possibles) dans l'ordre du tirage.
 
 ### 3. Saison

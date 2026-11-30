@@ -642,50 +642,80 @@ async function resolvePhase(game: any) {
   fail("Phase non résoluble.");
 }
 
-// ---------- Dés manuels (entraînement, match) ----------
+// ---------- Dés manuels, au tour par tour (ordre, entraînement, match) ----------
+// Chaque lancer est publié dans state.diceLog : tous les clients concernés voient l'animation du lancer.
+function pushEvent(game: any, uid: string, title: string, groups: any[], to: string[] | null = null) {
+  const L: any[] = (game.state.diceLog ??= []);
+  const n = (L.length ? L[L.length - 1].n : 0) + 1;
+  L.push({ n, uid, title, groups, to, at: Date.now() });
+  if (L.length > 12) L.splice(0, L.length - 12);
+}
+const stepsOf = (pair: any): string[] => (pair.b ? [pair.a, pair.b, pair.a, pair.b, pair.a, pair.b] : [pair.a, pair.a, pair.a]);
+const nextOfPair = (pair: any): string | undefined => stepsOf(pair)[pair.rolls.length];
+function nextRollers(game: any): string[] {
+  const dc = game.state.dice;
+  if (!dc) return [];
+  if (dc.kind === "match") return dc.pairs.map(nextOfPair).filter((u: any) => !!u);
+  const u = (dc.queue as string[]).find((x) => !dc.rolls[x]);
+  return u ? [u] : [];
+}
 async function startDice(game: any) {
   const key = `${game.phase}:${game.season}:${game.round}`;
+  const gps = await getGps(game.id), pl = await getPlayers(game.id);
+  if (game.phase === "match") {
+    const pairs = (game.state.schedule[game.round - 1] as any[]).map(([a, b]: any) => ({ a, b: b ?? null, rolls: [] as number[][] }));
+    game.state.dice = { kind: "match", pairs, rolls: {} };
+    await saveGame(game);
+    await addLog(game.id, "🎲 Place aux dés ! Dans chaque match, les managers lancent leurs dés à tour de rôle (domicile d'abord), confrontation par confrontation.", "phase");
+    return;
+  }
   const rows: any[] = await must(admin.from(T.ch).select("*").eq("game_id", game.id).eq("key", key));
   const ch: Record<string, any> = Object.fromEntries(rows.map((r) => [r.user_id, r.payload]));
-  const gps = await getGps(game.id), pl = await getPlayers(game.id), need: Record<string, any> = {};
-  for (const g of gps) {
-    if (game.phase === "match") need[g.user_id] = { n: 1 };
-    else {
-      const ids = ((ch[g.user_id]?.ids ?? []) as string[]).slice(0, 1 + g.lvl_training).filter((id) => { const p = pl.find((x) => x.id === id && x.owner_id === g.user_id); return p && p.rating < 10; });
-      if (ids.length) need[g.user_id] = { ids };
-    }
+  const need: Record<string, any> = {};
+  for (const g of orderGps(game, gps)) {
+    const ids = ((ch[g.user_id]?.ids ?? []) as string[]).slice(0, 1 + g.lvl_training).filter((id) => { const p = pl.find((x) => x.id === id && x.owner_id === g.user_id); return p && p.rating < 10; });
+    if (ids.length) need[g.user_id] = { ids };
   }
   if (!Object.keys(need).length) return await resolvePhase(game);
-  game.state.dice = { kind: game.phase, need, rolls: {} };
+  game.state.dice = { kind: "training", need, queue: Object.keys(need), rolls: {} };
   await saveGame(game);
-  await addLog(game.id, game.phase === "match" ? "🎲 Place aux dés ! Chaque manager lance ses dés pour son match." : "🎲 Place aux dés ! Chaque manager lance ses dés d'entraînement.", "phase");
-}
-function makeRolls(game: any, uid: string) {
-  const dc = game.state.dice, need = dc.need[uid];
-  if (dc.kind === "match") {
-    const pair: any = (game.state.schedule[game.round - 1] as any[]).find(([a, b]: any) => a === uid || b === uid);
-    const isA = pair?.[0] === uid;
-    const labels = ["Milieu de terrain", isA ? "Ton attaque" : "Ta défense", isA ? "Ta défense" : "Ton attaque"];
-    const thirds = [0, 1, 2].map(() => [d(6), d(6)]), inj = d(12);
-    return { rolls: { thirds, inj }, show: { groups: [...thirds.map((t, i) => ({ label: labels[i], dice: t.map((v) => ({ f: 6, v })) })), { label: "Blessure (3 ou moins = blessé)", dice: [{ f: 12, v: inj }] }] } };
-  }
-  const byPlayer: Record<string, number[]> = {};
-  for (const id of need.ids as string[]) byPlayer[id] = [d(6), d(6)];
-  return { rolls: { byPlayer }, show: { groups: (need.ids as string[]).map((id) => ({ label: `Entraînement ${id}`, pid: id, dice: byPlayer[id].map((v) => ({ f: 6, v })) })) } };
+  await addLog(game.id, "🎲 Place aux dés d'entraînement ! Les managers lancent leurs dés chacun à son tour.", "phase");
 }
 async function rollDice(game: any, uid: string, auto = false) {
   const dc = game.state.dice;
   if (!dc) fail("Aucun lancer de dés en cours.");
+  const gps = await getGps(game.id), club = clubOf(gps, uid);
+  if (dc.kind === "match") {
+    const pair = dc.pairs.find((p: any) => p.a === uid || p.b === uid) ?? fail("Tu n'as pas de dés à lancer.");
+    const nx = nextOfPair(pair);
+    if (!nx) fail("Tu as déjà lancé tous tes dés.");
+    if (nx !== uid) fail("Ce n'est pas ton tour de lancer : attends ton adversaire.");
+    const v = [d(6), d(6)];
+    const i = pair.b ? pair.rolls.length >> 1 : pair.rolls.length;
+    pair.rolls.push(v);
+    const nmA = clubOf(gps, pair.a), nmB = pair.b ? clubOf(gps, pair.b) : "Équipe fantôme";
+    const label = ["Milieu de terrain", `Attaque de ${nmA} contre défense de ${nmB}`, `Attaque de ${nmB} contre défense de ${nmA}`][i];
+    pushEvent(game, uid, `🎲 ${club} lance ses dés${auto ? " (auto)" : ""}`, [{ label, dice: v.map((x) => ({ f: 6, v: x })) }], [pair.a, pair.b].filter(Boolean));
+    await addLog(game.id, `🎲 ${club} lance ses dés (${label}) : ${v[0]}+${v[1]}`, "phase");
+    if (dc.pairs.every((p: any) => !nextOfPair(p))) {
+      for (const p of dc.pairs) {
+        if (p.b) { dc.rolls[p.a] = { thirds: [p.rolls[0], p.rolls[2], p.rolls[4]] }; dc.rolls[p.b] = { thirds: [p.rolls[1], p.rolls[3], p.rolls[5]] }; }
+        else dc.rolls[p.a] = { thirds: [p.rolls[0], p.rolls[1], p.rolls[2]] };
+      }
+      await resolvePhase(game);
+    } else await saveGame(game);
+    return;
+  }
   if (!dc.need[uid]) fail("Tu n'as pas de dés à lancer.");
   if (dc.rolls[uid]) fail("Tu as déjà lancé tes dés.");
-  const r = makeRolls(game, uid);
-  dc.rolls[uid] = r.rolls;
-  const gps = await getGps(game.id);
-  const txt = dc.kind === "match" ? `${(r.rolls as any).thirds.map((t: number[]) => `${t[0]}+${t[1]}`).join(" · ")}` : Object.values((r.rolls as any).byPlayer).map((t: any) => `${t[0]}+${t[1]}`).join(" · ");
-  await addLog(game.id, `🎲 ${clubOf(gps, uid)} lance ses dés${auto ? " (auto)" : ""} : ${txt}`, "phase");
+  if (nextRollers(game)[0] !== uid) fail("Ce n'est pas ton tour de lancer : attends les managers précédents.");
+  const pl = await getPlayers(game.id), byPlayer: Record<string, number[]> = {};
+  for (const id of dc.need[uid].ids as string[]) byPlayer[id] = [d(6), d(6)];
+  dc.rolls[uid] = { byPlayer };
+  pushEvent(game, uid, `🎲 ${club} lance ses dés d'entraînement${auto ? " (auto)" : ""}`, Object.entries(byPlayer).map(([id, t]) => ({ label: `Entraînement : ${pl.find((x) => x.id === id)?.name ?? ""}`, dice: t.map((x) => ({ f: 6, v: x })) })));
+  await addLog(game.id, `🎲 ${club} lance ses dés : ${Object.values(byPlayer).map((t) => `${t[0]}+${t[1]}`).join(" · ")}`, "phase");
   if (Object.keys(dc.need).every((u) => dc.rolls[u])) await resolvePhase(game);
   else await saveGame(game);
-  return r.show;
 }
 
 // ---------- Tirage de l'ordre ----------
@@ -697,9 +727,12 @@ async function rollOrder(game: any, uid: string) {
   if (game.phase !== "order") fail("Le tirage de l'ordre est terminé.");
   if (!pendingRollers(o).includes(uid)) fail("Tu n'as pas à lancer le dé maintenant.");
   if (o.rolls[uid] !== undefined) fail("Tu as déjà lancé ton dé.");
+  const nextU = pendingRollers(o).find((x) => o.rolls[x] === undefined);
+  if (nextU !== uid) fail("Ce n'est pas ton tour de lancer le dé : attends les managers précédents.");
   o.rolls[uid] = d(6);
   const val = o.rolls[uid];
   const gps = await getGps(game.id);
+  pushEvent(game, uid, `🎲 ${clubOf(gps, uid)} lance le dé pour l'ordre`, [{ label: "Tirage de l'ordre", dice: [{ f: 6, v: val }] }]);
   await addLog(game.id, `🎲 ${clubOf(gps, uid)} lance le dé : ${o.rolls[uid]}`, "phase");
   if (pendingRollers(o).every((u) => o.rolls[u] !== undefined)) await resolveOrder(game, gps);
   else await saveGame(game);
@@ -1036,8 +1069,8 @@ async function handle(user: any, b: any) {
       return { ok: true, value };
     }
     case "roll_dice": {
-      const show = await rollDice(game, user.id);
-      return { ok: true, show };
+      await rollDice(game, user.id);
+      return { ok: true };
     }
     case "forced_sell": {
       await forcedSell(game, user.id, Array.isArray(b.ids) ? b.ids : []);
@@ -1099,7 +1132,7 @@ async function handle(user: any, b: any) {
       else await must(admin.from(T.gp).update({ ready: true }).eq("game_id", gameId).eq("user_id", user.id));
       const fresh = await getGps(gameId);
       if (fresh.every((g) => g.ready)) {
-        if (game.phase === "training") await startDice(game);
+        if (["match", "training"].includes(game.phase)) await startDice(game);
         else await resolvePhase(game);
       }
       return { ok: true };
@@ -1121,7 +1154,11 @@ async function handle(user: any, b: any) {
         return { ok: true };
       }
       if (game.state.dice) {
-        for (const u of Object.keys(game.state.dice.need)) if (game.state.dice && !game.state.dice.rolls[u]) await rollDice(game, u, true);
+        for (let i = 0; i < 60 && game.state.dice; i++) {
+          const u = nextRollers(game)[0];
+          if (!u) break;
+          await rollDice(game, u, true);
+        }
         return { ok: true };
       }
       if (game.phase === "finance" && game.state.finance?.stage === "sell") { await autoForcedSell(game); return { ok: true }; }
