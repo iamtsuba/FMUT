@@ -784,14 +784,26 @@ function closeViewer() {
   }
   if (S.chId) loadGame(S.chId);
 }
-function clearTimers() { V.timers.forEach((t) => clearInterval(t) || clearTimeout(t)); V.timers = []; }
+function clearTimers() { document.getElementById("dicefx")?.remove?.(); V.timers.forEach((t) => clearInterval(t) || clearTimeout(t)); V.timers = []; }
 const DICE = ["", "⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
 function gotoStage(n) {
   clearTimers(); V.stage = n; V.rolling = false;
+  const tok = V.seq = (V.seq || 0) + 1;
+  document.getElementById("dicefx")?.remove?.();
   if (n >= 3 && n <= 7 && n % 2 === 1) {
+    // Chaque camp lance ses 2 dés à son tour (domicile d'abord), animation au centre de l'écran
     V.rolling = true;
-    V.timers.push(setInterval(() => { V.faces = V.faces.map(() => 1 + Math.floor(Math.random() * 6)); const el = document.getElementById("dicezone"); if (el) el.innerHTML = diceHtml(V.faces[0], V.faces[1], V.faces[2], V.faces[3], true); }, 90));
-    V.timers.push(setTimeout(() => { clearTimers(); V.rolling = false; renderViewer(); }, 1500));
+    const t = V.view.thirds[Math.floor((n - 2) / 2)];
+    const dd = (x) => x.dice || [Math.ceil(x.roll / 2), Math.floor(x.roll / 2)];
+    const alive = () => V.open && V.seq === tok && V.stage === n;
+    (async () => {
+      for (const [side, x] of [[V.view.L, t.l], [V.view.R, t.r]]) {
+        if (!alive()) return;
+        await showDice([{ label: x.reroll ? "Relance (Staff)" : "2 dés", dice: dd(x).map((v) => ({ f: 6, v })) }], `🎲 ${side.name} lance ses dés`, 700);
+      }
+      if (!alive()) return;
+      V.rolling = false; renderViewer();
+    })();
   }
   renderViewer();
 }
@@ -891,7 +903,7 @@ function place(id, line, i) {
   if (from && !(from.l === line && from.j === i)) setSlot(from.l, from.j, prev ?? null);
   S.ui.selSlot = null; S.ui.selCard = null;
 }
-function showDice(groups, title) {
+function showDice(groups, title, hold = 1800) {
   return new Promise((resolve) => {
     document.getElementById("dicefx")?.remove();
     const el = document.createElement("div");
@@ -907,7 +919,7 @@ function showDice(groups, title) {
       dice.forEach((d) => { d.classList.remove("roll"); d.classList.add("land"); d.firstChild.textContent = d.dataset.v; });
       el.querySelectorAll(".dgrp").forEach((g) => { const ds = [...g.querySelectorAll(".die")]; if (ds.length === 2) g.querySelector(".dsum").textContent = "= " + ds.reduce((a, d) => a + +d.dataset.v, 0); });
     }, 1300);
-    setTimeout(close, 1300 + 1800 + groups.length * 250);
+    setTimeout(close, 1300 + hold + groups.length * 250);
     el.addEventListener("click", () => { if (el.querySelector(".roll")) return; close(); });
   });
 }
