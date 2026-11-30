@@ -93,8 +93,10 @@ tr.me td{background:rgba(79,140,255,.12)}
 .pcard.mini{width:100px;height:136px;padding:6px 7px}.pcard.mini .rate{font-size:26px}.pcard.mini .face svg{width:56px;height:56px}.pcard.mini .nm{font-size:11px}
 .slotempty{width:100px;height:136px;border:2px dashed #ffffff77;border-radius:14px;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#ffffffcc;font-weight:700;background:#0003;cursor:pointer}
 .slotempty.sel{border-color:var(--gold);background:#f6c45333}
-.squadboard .line{display:flex;gap:12px;margin-bottom:14px;align-items:flex-start;flex-wrap:wrap}
-.squadboard .lbl{width:90px;color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.06em;padding-top:6px}
+.squadboard .line{display:flex;gap:10px;flex-wrap:nowrap;margin-bottom:14px;align-items:flex-start}
+.squadboard .line>.cards{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:8px}
+.squadboard .pcard{width:104px;height:144px;padding:6px 7px}.squadboard .pcard .rate{font-size:26px}.squadboard .pcard .face svg{width:56px;height:56px}.squadboard .pcard .nm{font-size:11px}
+.squadboard .lbl{width:78px;flex:none;color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.06em;padding-top:6px}
 .empty{width:132px;height:182px;border:2px dashed var(--line);border-radius:14px;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:13px}
 
 /* ---------- Terrain ---------- */

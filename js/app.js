@@ -390,7 +390,7 @@ function squadBoard(roster, opts = {}) {
 }
 function squadPanel() {
   const r = myRoster();
-  return `<div class="card"><h2>Mon effectif (${r.length} joueurs)</h2><p class="muted small">Salaires de la saison : ${Math.round(r.reduce((s, p) => s + p.rating, 0) / 5)} M€ (somme des notes ÷ 5).</p>${squadBoard(r)}</div>`;
+  return `<div class="card"><h2>Mon effectif (${r.length} joueurs)</h2><p class="muted small">Masse salariale : ${M(r.reduce((s, p) => s + (SALARY[Math.max(1, Math.min(10, Math.round(p.rating)))] || 0), 0))} M€ par saison.</p>${squadBoard(r)}</div>`;
 }
 
 const clubName = (uid, away) => (uid ? gpOf(uid)?.club_name ?? "?" : away ? "Équipe fantôme" : "—");
