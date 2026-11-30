@@ -1099,7 +1099,7 @@ async function handle(user: any, b: any) {
       else await must(admin.from(T.gp).update({ ready: true }).eq("game_id", gameId).eq("user_id", user.id));
       const fresh = await getGps(gameId);
       if (fresh.every((g) => g.ready)) {
-        if (["match", "training"].includes(game.phase)) await startDice(game);
+        if (game.phase === "training") await startDice(game);
         else await resolvePhase(game);
       }
       return { ok: true };
