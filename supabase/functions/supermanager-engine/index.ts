@@ -234,9 +234,10 @@ function powers(L: any, cap?: any) {
   const m = L.mid.map((p: any) => effC(p, "MID", cap)), a = L.att.map((p: any) => effC(p, "ATT", cap)), df = L.def.map((p: any) => effC(p, "DEF", cap));
   const gk = effC(L.gk, "GK", cap);
   return {
-    mid: avg(m) * 2 + (L.mid.length - 3),
-    att: avg(a) * 2 + (L.att.length - 3),
-    def: avg(df) * 1.5 + gk * 0.5 + (L.def.length - 3),
+    // Puissance = addition des notes effectives (la défense compte aussi le gardien)
+    mid: m.reduce((s: number, x: number) => s + x, 0),
+    att: a.reduce((s: number, x: number) => s + x, 0),
+    def: df.reduce((s: number, x: number) => s + x, 0) + gk,
   };
 }
 
@@ -515,8 +516,8 @@ async function startLive(game: any, chsIn?: Record<string, any>) {
   };
   const pairs: any[] = [];
   for (const [a, b] of game.state.schedule[game.round - 1] as any[]) {
-    const base = 12 + (game.season - 1);
-    const sideB = b ? await mk(b) : { uid: null, name: "Équipe fantôme", sim: true, formation: "4-4-2", tactic: pickOne(Object.keys(TACTICS)), lineup: null, captain: null, card: null, staff: [] as Staff[], playing: null, used: [] as any[], changes: { players: 0, formation: 0 }, pow: { mid: base, att: base, def: base }, snap: null as any };
+    const base = 6 + (game.season - 1); // note moyenne du club fantôme
+    const sideB = b ? await mk(b) : { uid: null, name: "Équipe fantôme", sim: true, formation: "4-4-2", tactic: pickOne(Object.keys(TACTICS)), lineup: null, captain: null, card: null, staff: [] as Staff[], playing: null, used: [] as any[], changes: { players: 0, formation: 0 }, pow: { mid: base * 3, att: base * 3, def: base * 5 }, snap: null as any };
     const P: any = { ids: { a, b: b ?? GHOST }, duel: 0, stage: "act", first: a, turn: a, duels: [0, 1, 2].map(() => ({ ra: null, rb: null, ta: false, tb: false, winner: null })), side: { [a]: await mk(a), [b ?? GHOST]: sideB } };
     liveRefresh(game, P, pl);
     pairs.push(P);

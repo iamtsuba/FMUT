@@ -139,7 +139,8 @@ function previewPowers(L, cap) {
   const cb = (id) => (cap && cap.id === id ? cap.bonus : 0);
   const arr = (ids, pos) => ids.filter(Boolean).map((id) => effR(get(id), pos) + cb(id));
   const m = arr(L.mid, "MID"), a = arr(L.att, "ATT"), d = arr(L.def, "DEF"), gk = L.gk ? effR(get(L.gk), "GK") + cb(L.gk) : 1;
-  return { mid: avg(m) * 2 + (m.length - 3), att: avg(a) * 2 + (a.length - 3), def: avg(d) * 1.5 + gk * 0.5 + (d.length - 3) };
+  const sum = (x) => x.reduce((t, v) => t + v, 0);
+  return { mid: sum(m), att: sum(a), def: sum(d) + gk };
 }
 function autoLineup(roster, f) {
   const F = FORMS[f], used = new Set(), healthy = roster.filter((p) => p.injured <= 0);
@@ -968,7 +969,7 @@ function renderViewer() {
     narr = `<div class="stp">Étape 1 / 9 · Coup d'envoi</div><h2>Les compositions sont dévoilées</h2><p>Les deux managers viennent de révéler leur formation et leurs 11 joueurs. Le chiffre sur chaque carte est la <b>note effective</b> du joueur (un joueur hors de son poste perd des points).</p>`;
     const pw = (S2) => `<table><tr><td>Puissance milieu</td><td class="n">${S2.power.mid}</td></tr><tr><td>Puissance attaque</td><td class="n">${S2.power.att}</td></tr><tr><td>Puissance défense</td><td class="n">${S2.power.def}</td></tr></table>`;
     panel = `<div class="vs"><div class="vsbox"><h3>${nm(v.L)}</h3>${pw(v.L)}</div><div class="vsbox"><h3>${nm(v.R)}</h3>${pw(v.R)}</div></div>
-      <p class="muted small" style="margin-top:10px">La puissance d'une ligne vient de la note moyenne de ses joueurs (×2 pour milieu et attaque ; la défense compte aussi ton gardien).</p>`;
+      <p class="muted small" style="margin-top:10px">La puissance d'une ligne est l'addition des notes de ses joueurs (la défense compte aussi ton gardien).</p>`;
   } else if (st === 1) {
     narr = `<div class="stp">Étape 2 / 9 · Tactiques et cartes</div><h2>Tactiques et cartes événement dévoilées</h2><p>Chaque manager avait choisi sa tactique en secret, et une carte événement a été tirée au hasard pour chacun. Ces bonus et malus s'ajoutent aux trois confrontations.</p>`;
     const box = (S2) => { const t = TACTICS[S2.tactic]; return `<div class="vsbox flip"><h3>${nm(S2)}</h3><p><span style="font-size:26px">${t.ico}</span> <b>${t.name}</b><br><span class="muted small">${t.fx}</span></p>

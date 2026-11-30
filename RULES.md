@@ -87,7 +87,7 @@ Le plus haut total gagne la confrontation et marque **un but** (égalité : pas 
 2. **Attaque de A contre défense de B** ;
 3. **Attaque de B contre défense de A**.
 
-Puissance des lignes (notes effectives) : milieu = moyenne × 2, attaque = moyenne × 2, défense = moyenne des défenseurs × 1,5 + note du gardien × 0,5. Chaque joueur au-delà de 3 sur une ligne ajoute 1 (la formation compte donc).
+Puissance des lignes (notes effectives) : **addition** des notes des joueurs de la ligne ; pour la défense, on ajoute aussi la note du gardien. La formation compte donc naturellement (plus de joueurs sur une ligne = plus de puissance). Le club fantôme a une note moyenne de 6 (+1 par saison).
 
 Victoire = 3 points, nul = 1, défaite = 0. Départage : différence de buts, puis buts marqués.
 
