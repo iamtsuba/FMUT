@@ -694,6 +694,7 @@ function calendarPanel() {
 function matchPanel() {
   const { game } = S.G, g = me();
   const header = "";
+  if (liveMine()) return `<div class="card center"><h2>⚽ Match en cours</h2><p class="muted">${liveMine().stage === "done" ? "Ton match est terminé. En attente des autres matchs de la journée…" : "Ton match se joue en direct."}</p><button class="ok" data-act="livereturn">Revenir au match</button></div>`;
   if (g.ready) return waitBox();
   const roster = myRoster(), L = S.ui.lineup, F = FORMS[S.ui.formation], get = (id) => S.G.pl.find((p) => p.id === id);
   const filled = [L.gk, ...L.def, ...L.mid, ...L.att].filter(Boolean);
@@ -804,13 +805,14 @@ function liveHtml(P) {
   const nmA = P.side[ids.a].name, nmB = P.side[ids.b].name;
   const label = [`Milieu contre milieu`, `Attaque de ${nmA} contre défense de ${nmB}`, `Attaque de ${nmB} contre défense de ${nmA}`][di];
   const turnName = P.turn ? P.side[P.turn].name : "";
-  const status = done ? `<h2>🏁 Coup de sifflet final : ${esc(nmA)} ${gl} – ${gr} ${esc(nmB)}</h2><p class="muted">En attente de la fin des autres matchs…</p>`
+  const quit = done ? `<div class="center" style="margin-top:12px"><button class="ok" data-act="livequit">Quitter le match</button></div>` : "";
+  const status = done ? `<h2>🏁 Coup de sifflet final : ${esc(nmA)} ${gl} – ${gr} ${esc(nmB)}</h2><p class="muted">En attente de la fin des autres matchs…</p>${quit}`
     : P.stage === "choose" ? `<p><b>${esc(turnName)}</b> a gagné le duel précédent : il choisit qui lance en premier.</p>`
     : `<p>C'est à <b>${esc(turnName)}</b> de lancer ses dés${P.first === P.turn ? " (il lance en premier)" : " (son adversaire a déjà lancé)"}.</p>`;
   const hist = P.duels.slice(0, P.duel).map((t, i) => `<div class="small">Duel ${i + 1} : ${t.ra.total} – ${t.rb.total} → ${t.winner ? "⚽ but pour " + esc(t.winner === "A" ? nmA : nmB) : "égalité"}</div>`).join("");
   return `<div class="mv live">
     <div class="row sp" style="margin-bottom:8px"><b>⚽ Journée ${S.G.game.round} · Saison ${S.G.game.season} — match en direct</b><span class="muted small">Tour par tour</span></div>
-    <div class="score">${tcard(P.side[ids.a], "a", view.color.L)}<div class="big"><span class="goal" key="${gl}-${gr}">${gl} – ${gr}</span></div>${tcard(P.side[ids.b], "b", view.color.R)}</div>
+    <div class="score">${tcard(P.side[ids.a], "a", view.color.L)}<div class="big"><span class="${V.liveScore !== undefined && V.liveScore !== gl + "-" + gr ? "goal" : ""}">${gl} – ${gr}</span></div>${tcard(P.side[ids.b], "b", view.color.R)}</div>
     <div class="lgrid">
       <div class="lcol">${livePanel(P, "a")}${mineKey === "a" ? liveCtl(P, "a") : ""}</div>
       <div>${viewerPitch(view, done ? null : di, !done)}</div>
@@ -830,12 +832,18 @@ $viewer.addEventListener?.("drop", (e) => {
 });
 function renderLive() {
   const P = liveMine();
-  if (!P) { if (V.live) { V.live = false; if (!V.open) { $viewer.classList.remove("on"); $viewer.innerHTML = ""; } } return; }
+  if (!P) { V.liveHide = false; V.liveScore = undefined; V.liveCache = ""; if (V.live) { V.live = false; if (!V.open) { $viewer.classList.remove("on"); $viewer.innerHTML = ""; } } return; }
   if (V.open) return;
+  if (V.liveHide) { if (V.live) { V.live = false; $viewer.classList.remove("on"); $viewer.innerHTML = ""; V.liveCache = ""; } return; }
   V.live = true;
+  const sc = P.duels.filter((t) => t.winner === "A").length + "-" + P.duels.filter((t) => t.winner === "B").length;
+  const html = liveHtml(P);
+  V.liveScore = sc;
+  if (html === V.liveCache && $viewer.classList.contains("on")) return;
+  V.liveCache = html;
   const y = $viewer.scrollTop;
   $viewer.classList.add("on");
-  $viewer.innerHTML = liveHtml(P);
+  $viewer.innerHTML = html;
   $viewer.scrollTop = y;
 }
 
@@ -1089,6 +1097,8 @@ const A = {
   filter: (el) => { S.view.filter = el.dataset.f; render(); },
   pickcolor: (el) => run(async () => { await api({ action: "pick_color", gameId: S.G.game.id, key: el.dataset.k }); await loadGame(S.G.game.id); }),
   roll: () => run(async () => { await api({ action: "roll_order", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
+  livequit: () => { V.liveHide = true; renderLive(); render(); },
+  livereturn: () => { V.liveHide = false; renderLive(); },
   liveroll: () => run(async () => { await api({ action: "live_roll", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   livechoose: (el) => run(async () => { await api({ action: "live_choose", gameId: S.G.game.id, first: el.dataset.first }); await loadGame(S.G.game.id); }),
   liveform: (el) => run(async () => { await api({ action: "live_formation", gameId: S.G.game.id, formation: el.dataset.f }); await loadGame(S.G.game.id); }),
