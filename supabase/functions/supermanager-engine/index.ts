@@ -107,7 +107,15 @@ const shuffle = <A>(arr: A[]): A[] => {
   return a;
 };
 const pickOne = <A>(arr: A[]): A => arr[rnd(arr.length)];
-const value = (r: number) => Math.round((r * r) / 4);
+const r2 = (x: number) => Math.round(x * 100) / 100;
+const SALARY: Record<number, number> = { 1: 0.25, 2: 0.5, 3: 1, 4: 2, 5: 3, 6: 4, 7: 5, 8: 7.5, 9: 10, 10: 15 };
+const VALUE: Record<number, number> = { 1: 2.5, 2: 5, 3: 7.5, 4: 10, 5: 15, 6: 30, 7: 40, 8: 50, 9: 75, 10: 100 };
+const cl10 = (r: number) => Math.max(1, Math.min(10, Math.round(r)));
+const salary = (r: number) => SALARY[cl10(r)];
+const value = (r: number) => VALUE[cl10(r)];
+const PRIZES = [100, 90, 80, 70, 60, 50, 50, 50]; // prime de fin de saison selon le classement
+const CAPTAIN = [3, 2, 1]; // carte Staff « Capitaine » pour les 3 premiers
+const MIN_SQUAD = 11; // effectif minimum après des ventes forcées
 const avg = (a: number[]) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0);
 const fail = (msg: string): never => { throw new Error(msg); };
 
@@ -214,9 +222,17 @@ function buildLineup(roster: any[], formation: string, pick?: any) {
   if (!res.gk) fail("Aucun gardien disponible.");
   return res;
 }
-function powers(L: any) {
-  const m = L.mid.map((p: any) => eff(p, "MID")), a = L.att.map((p: any) => eff(p, "ATT")), df = L.def.map((p: any) => eff(p, "DEF"));
-  const gk = eff(L.gk, "GK");
+const effC = (p: any, line: string, cap?: any) => eff(p, line) + (cap && cap.id === p.id ? cap.bonus : 0);
+function capFor(game: any, uid: string, chosen: string | undefined, L: any) {
+  const b = game.state.captains?.[uid];
+  if (!b) return null;
+  const starters = [L.gk, ...L.def, ...L.mid, ...L.att];
+  const pick = starters.find((p: any) => p.id === chosen) ?? [...starters].sort((x: any, y: any) => y.rating - x.rating)[0];
+  return { id: pick.id, bonus: b };
+}
+function powers(L: any, cap?: any) {
+  const m = L.mid.map((p: any) => effC(p, "MID", cap)), a = L.att.map((p: any) => effC(p, "ATT", cap)), df = L.def.map((p: any) => effC(p, "DEF", cap));
+  const gk = effC(L.gk, "GK", cap);
   return {
     mid: avg(m) * 2 + (L.mid.length - 3),
     att: avg(a) * 2 + (L.att.length - 3),
@@ -267,21 +283,109 @@ async function enterPhase(game: any, phase: string) {
   await saveGame(game);
 }
 
-async function doFinance(game: any) {
-  const gps = await getGps(game.id), pl = await getPlayers(game.id);
-  const lr = game.state.lastRanks ?? {};
-  game.state.finance = {};
+// Bilan de début de saison (sauf la 1re) : revenus du stade, puis salaires. Impossible d'être dans le rouge :
+// un manager sans fonds suffisants doit vendre 1 à 5 joueurs (proposés aux autres à 75 %, sinon club fantôme à 50 %).
+const wagesOf = (pl: any[], uid: string) => r2(pl.filter((p) => p.owner_id === uid).reduce((s, p) => s + salary(p.rating), 0));
+async function startFinance(game: any) {
+  const gps = await getGps(game.id);
+  const prizes: Record<string, any> = Object.fromEntries((game.state.lastSeason?.ranking ?? []).map((r: any) => [r.uid, r]));
+  game.state.finance = { stage: "sell", per: {}, need: [], sold: {}, listings: [] };
   for (const g of gps) {
-    const squad = pl.filter((p) => p.owner_id === g.user_id);
-    const wages = Math.round(squad.reduce((s, p) => s + p.rating, 0) / 5);
-    const rank = lr[g.user_id];
-    const bonus = rank ? PLACE_BONUS[Math.min(rank - 1, PLACE_BONUS.length - 1)] : 0;
-    const income = 20 + 5 * g.lvl_stadium + bonus;
-    const before = Number(g.budget);
-    g.budget = before + income - wages;
-    game.state.finance[g.user_id] = { before, base: 20, stadium: 5 * g.lvl_stadium, placement: bonus, wages, squadSize: squad.length, after: g.budget };
+    const income = 5 * g.lvl_stadium, before = r2(Number(g.budget) - (prizes[g.user_id]?.prize ?? 0));
+    g.budget = r2(Number(g.budget) + income);
+    game.state.finance.per[g.user_id] = { before, prize: prizes[g.user_id]?.prize ?? 0, captain: prizes[g.user_id]?.captain ?? 0, stadium: income, wages: 0, squadSize: 0, after: 0 };
     await saveGp(g);
-    await addLog(game.id, `Finances ${g.club_name} : +${income} M€ (billetterie/primes) − ${wages} M€ (salaires) → ${g.budget} M€`, "finance");
+  }
+  await checkFinance(game);
+}
+async function checkFinance(game: any) {
+  const gps = await getGps(game.id), pl = await getPlayers(game.id), F = game.state.finance;
+  F.need = []; F.sold = {}; F.listings = [];
+  for (const g of gps) {
+    const w = wagesOf(pl, g.user_id), size = pl.filter((p) => p.owner_id === g.user_id).length;
+    F.per[g.user_id].wages = w; F.per[g.user_id].squadSize = size;
+    if (Number(g.budget) < w && size > MIN_SQUAD) F.need.push(g.user_id);
+  }
+  if (F.need.length) {
+    F.stage = "sell";
+    await resetReady(game.id);
+    await saveGame(game);
+    await addLog(game.id, `Salaires : ${F.need.map((u: string) => clubOf(gps, u)).join(", ")} ne peu${F.need.length > 1 ? "vent" : "t"} pas payer les salaires et doi${F.need.length > 1 ? "vent" : "t"} vendre 1 à 5 joueurs.`, "finance");
+  } else await payWages(game);
+}
+async function payWages(game: any) {
+  const gps = await getGps(game.id), pl = await getPlayers(game.id), F = game.state.finance;
+  for (const g of gps) {
+    const w = wagesOf(pl, g.user_id), paid = Math.min(w, Number(g.budget));
+    g.budget = r2(Number(g.budget) - paid);
+    Object.assign(F.per[g.user_id], { wages: w, paid, after: g.budget, squadSize: pl.filter((p) => p.owner_id === g.user_id).length });
+    await saveGp(g);
+    await addLog(game.id, `Finances ${g.club_name} : salaires −${paid} M€${paid < w ? " (plafonnés par le budget)" : ""} → budget ${g.budget} M€`, "finance");
+  }
+  F.stage = "paid"; F.need = []; F.listings = [];
+  await resetReady(game.id);
+  await saveGame(game);
+}
+async function forcedSell(game: any, uid: string, ids: string[]) {
+  const F = game.state.finance;
+  if (game.phase !== "finance" || !F || F.stage !== "sell") fail("Aucune vente forcée en cours.");
+  if (!F.need.includes(uid)) fail("Tu n'as pas à vendre de joueurs.");
+  if (F.sold[uid]) fail("Tu as déjà choisi tes joueurs à vendre.");
+  const pl = await getPlayers(game.id), mine = pl.filter((p) => p.owner_id === uid);
+  const list = [...new Set(ids)];
+  if (list.length < 1 || list.length > 5) fail("Choisis entre 1 et 5 joueurs à vendre.");
+  if (list.some((id) => !mine.find((p) => p.id === id))) fail("Joueur inconnu.");
+  if (mine.length - list.length < MIN_SQUAD) fail(`Il doit te rester au moins ${MIN_SQUAD} joueurs.`);
+  const gps = await getGps(game.id);
+  for (const id of list) {
+    const p = mine.find((x) => x.id === id)!;
+    F.listings.push({ id: crypto.randomUUID(), pid: p.id, seller: uid, name: p.name, position: p.position, rating: p.rating, price: r2(value(p.rating) * 0.75) });
+  }
+  F.sold[uid] = true;
+  await addLog(game.id, `Vente forcée : ${clubOf(gps, uid)} met ${list.length} joueur(s) sur le marché (75 % de leur valeur).`, "finance");
+  if (F.need.every((u: string) => F.sold[u])) {
+    F.stage = "market";
+    await resetReady(game.id);
+    for (const u of F.need) await must(admin.from(T.gp).update({ ready: true }).eq("game_id", game.id).eq("user_id", u));
+    await addLog(game.id, "Marché des ventes forcées ouvert : les autres managers peuvent acheter ces joueurs à 75 % ; les invendus iront au club fantôme à 50 %.", "finance");
+  }
+  await saveGame(game);
+}
+async function marketBuy(game: any, uid: string, listingId: string) {
+  const F = game.state.finance;
+  if (game.phase !== "finance" || !F || F.stage !== "market") fail("Le marché n'est pas ouvert.");
+  const l = F.listings.find((x: any) => x.id === listingId) ?? fail("Ce joueur n'est plus disponible.");
+  if (l.seller === uid) fail("Tu ne peux pas racheter ton propre joueur.");
+  const gps = await getGps(game.id), buyer = gps.find((g) => g.user_id === uid)!, seller = gps.find((g) => g.user_id === l.seller)!;
+  if (Number(buyer.budget) < l.price) fail("Ton budget ne permet pas cet achat.");
+  const size = (await getPlayers(game.id)).filter((p) => p.owner_id === uid).length;
+  if (size >= MAX_SQUAD) fail("Ton effectif est complet (22 joueurs).");
+  const moved = await must(admin.from(T.pl).update({ owner_id: uid }).eq("id", l.pid).eq("owner_id", l.seller).select()) as any[];
+  if (!moved.length) fail("Ce joueur n'est plus disponible.");
+  buyer.budget = r2(Number(buyer.budget) - l.price); seller.budget = r2(Number(seller.budget) + l.price);
+  await saveGp(buyer); await saveGp(seller);
+  F.listings = F.listings.filter((x: any) => x.id !== listingId);
+  await saveGame(game);
+  await addLog(game.id, `Marché : ${buyer.club_name} achète ${l.name} (${l.position}, ${l.rating}) à ${seller.club_name} pour ${l.price} M€.`, "finance");
+}
+async function resolveMarket(game: any) {
+  const F = game.state.finance, gps = await getGps(game.id);
+  for (const l of F.listings) {
+    const seller = gps.find((g) => g.user_id === l.seller)!, p50 = r2(value(l.rating) * 0.5);
+    const moved = await must(admin.from(T.pl).update({ owner_id: null }).eq("id", l.pid).eq("owner_id", l.seller).select()) as any[];
+    if (!moved.length) continue;
+    seller.budget = r2(Number(seller.budget) + p50); await saveGp(seller);
+    await addLog(game.id, `Club fantôme : rachète ${l.name} (${l.position}, ${l.rating}) à ${seller.club_name} pour ${p50} M€ (50 %).`, "finance");
+  }
+  F.listings = [];
+  await checkFinance(game);
+}
+async function autoForcedSell(game: any) {
+  const F = game.state.finance;
+  for (const u of [...F.need]) {
+    if (F.sold[u]) continue;
+    const mine = (await getPlayers(game.id)).filter((p) => p.owner_id === u).sort((a, b) => a.rating - b.rating);
+    await forcedSell(game, u, mine.slice(0, Math.max(1, Math.min(3, mine.length - MIN_SQUAD))).map((p) => p.id));
   }
 }
 
@@ -308,12 +412,16 @@ async function endSeason(game: any) {
     b.season_pts - a.season_pts || (b.season_gf - b.season_ga) - (a.season_gf - a.season_ga) || b.season_gf - a.season_gf
   );
   game.state.lastRanks = {};
+  game.state.captains = {};
   game.state.lastSeason = { season: game.season, ranking: [] as any[] };
   for (let i = 0; i < ranked.length; i++) {
     const g = ranked[i];
     game.state.lastRanks[g.user_id] = i + 1;
     const gain = PLACE_POINTS[Math.min(i, PLACE_POINTS.length - 1)];
-    game.state.lastSeason.ranking.push({ uid: g.user_id, rank: i + 1, pts: g.season_pts, gf: g.season_gf, ga: g.season_ga, gloireGain: gain });
+    const prize = PRIZES[Math.min(i, PRIZES.length - 1)], capb = i < CAPTAIN.length ? CAPTAIN[i] : 0;
+    g.budget = r2(Number(g.budget) + prize);
+    if (capb) game.state.captains[g.user_id] = capb;
+    game.state.lastSeason.ranking.push({ uid: g.user_id, rank: i + 1, pts: g.season_pts, gf: g.season_gf, ga: g.season_ga, gloireGain: gain, prize, captain: capb });
     g.gloire += gain;
     if (i === 0) g.titles += 1;
     g.ready = false;
@@ -321,6 +429,7 @@ async function endSeason(game: any) {
   }
   await addLog(game.id, `Fin de saison ${game.season} — classement : ${ranked.map((g, i) => `${i + 1}. ${g.club_name} (${g.season_pts} pts)`).join(" · ")}`, "season");
   await addLog(game.id, `🏆 ${ranked[0].club_name} remporte la saison ${game.season} !`, "season");
+  await addLog(game.id, `💰 Primes de fin de saison : ${ranked.map((g, i) => `${g.club_name} +${PRIZES[Math.min(i, PRIZES.length - 1)]} M€${i < CAPTAIN.length ? ` et carte Capitaine +${CAPTAIN[i]}` : ""}`).join(" · ")}`, "season");
 
   const target = game.settings.targetGloire ?? 40;
   const done = ranked.filter((g) => g.titles >= 3 || g.gloire >= target);
@@ -336,7 +445,8 @@ async function endSeason(game: any) {
   await addLog(game.id, `Nouvel ordre : ${game.state.seasonOrder.map((u: string, i: number) => `Joueur ${i + 1} = ${clubOf(gps, u)}`).join(" · ")}`, "phase");
   game.season += 1; game.round = 0;
   await must(admin.from(T.pl).update({ injured: 0 }).eq("game_id", game.id));
-  await doFinance(game);
+  game.phase = "finance"; game.round = 0;
+  await startFinance(game);
   await enterPhase(game, "finance");
 }
 
@@ -344,6 +454,8 @@ async function endSeason(game: any) {
 async function resolveMatchRound(game: any, chs: Record<string, any>) {
   const gps = await getGps(game.id), pl = await getPlayers(game.id);
   const byUid = (u: string) => gps.find((g) => g.user_id === u)!;
+  const DICE: Record<string, any> = game.state.dice?.kind === "match" ? game.state.dice.rolls : {};
+  game.state.dice = null;
   const pairs: any[] = game.state.schedule[game.round - 1];
   const injuredNow: string[] = [];
   // Achat des cartes Staff choisies (payées maintenant, valables pour ce match)
@@ -364,7 +476,7 @@ async function resolveMatchRound(game: any, chs: Record<string, any>) {
   const sideOf = (uid: string | null) => {
     if (!uid) {
       const base = 12 + (game.season - 1);
-      return { sim: true, name: "Équipe fantôme", formation: "4-4-2", tactic: pickOne(Object.keys(TACTICS)), pow: { mid: base, att: base, def: base }, card: null as any, lineup: null as any, staff: [] as Staff[], sm: { mid: 0, att: 0, def: 0 } as any, tie: false, rr: 0, noInj: false };
+      return { sim: true, name: "Équipe fantôme", formation: "4-4-2", tactic: pickOne(Object.keys(TACTICS)), pow: { mid: base, att: base, def: base }, card: null as any, lineup: null as any, staff: [] as Staff[], sm: { mid: 0, att: 0, def: 0 } as any, tie: false, rr: 0, noInj: false, cap: null as any, dice: null as any };
     }
     const g = byUid(uid);
     const roster = pl.filter((p) => p.owner_id === uid);
@@ -374,10 +486,11 @@ async function resolveMatchRound(game: any, chs: Record<string, any>) {
     try { L = buildLineup(roster, formation, c.lineup); } catch { L = buildLineup(roster, formation); }
     const card = pickOne(CARDS);
     const staff = staffBy[uid] ?? [];
-    return { sim: false, name: g.club_name, uid, formation, tactic: TACTICS[c.tactic] ? c.tactic : "balance", pow: powers(L), card, lineup: L, staff, sm: staffMods(staff), tie: staff.some((x) => x.tie), rr: staff.reduce((n, x) => n + (x.reroll ?? 0), 0), noInj: staff.some((x) => x.noInjury) };
+    const cap = capFor(game, uid, c.captain, L);
+    return { sim: false, name: g.club_name, uid, formation, tactic: TACTICS[c.tactic] ? c.tactic : "balance", cap, dice: DICE[uid] ?? null, pow: powers(L, cap), card, lineup: L, staff, sm: staffMods(staff), tie: staff.some((x) => x.tie), rr: staff.reduce((n, x) => n + (x.reroll ?? 0), 0), noInj: staff.some((x) => x.noInjury) };
   };
-  const roll = (S: any, line: "mid" | "att" | "def", role: "mid" | "att" | "def") => {
-    const tm = TACTICS[S.tactic][role], cm = (S.card?.mods?.[line] ?? 0), sm = (S.sm?.[line] ?? 0), d1 = d(6), d2 = d(6), r = d1 + d2;
+  const roll = (S: any, line: "mid" | "att" | "def", role: "mid" | "att" | "def", dd?: number[]) => {
+    const tm = TACTICS[S.tactic][role], cm = (S.card?.mods?.[line] ?? 0), sm = (S.sm?.[line] ?? 0), d1 = dd ? dd[0] : d(6), d2 = dd ? dd[1] : d(6), r = d1 + d2;
     return { power: Math.round(S.pow[line] * 10) / 10, tactic: tm, card: cm, staff: sm, mod: tm + cm + sm, roll: r, dice: [d1, d2], total: Math.round((S.pow[line] + tm + cm + sm + r) * 10) / 10 };
   };
 
@@ -388,7 +501,7 @@ async function resolveMatchRound(game: any, chs: Record<string, any>) {
       { label: `Attaque ${A.name} contre défense ${B.name}`, la: ["att", "att"], lb: ["def", "def"] },
       { label: `Attaque ${B.name} contre défense ${A.name}`, la: ["def", "def"], lb: ["att", "att"] },
     ];
-    for (const t of defs) { t.a = roll(A, t.la[0], t.la[1]); t.b = roll(B, t.lb[0], t.lb[1]); }
+    defs.forEach((t, i) => { t.a = roll(A, t.la[0], t.la[1], A.dice?.thirds?.[i]); t.b = roll(B, t.lb[0], t.lb[1], B.dice?.thirds?.[i]); });
     const decide = (t: any) => t.a.total > t.b.total ? "A" : t.a.total < t.b.total ? "B" : A.tie && !B.tie ? "A" : B.tie && !A.tie ? "B" : null;
     // Relances (cartes Staff) : sur la confrontation perdue avec le plus petit écart
     for (const [S, me, other] of [[A, "a", "b"], [B, "b", "a"]] as any[]) {
@@ -409,8 +522,8 @@ async function resolveMatchRound(game: any, chs: Record<string, any>) {
       if (w === "A") ga++; if (w === "B") gb++;
       return { label: t.label, a: t.a, b: t.b, winner: w };
     });
-    const sp = (p: any, line: string) => ({ id: p.id, name: p.name, position: p.position, rating: p.rating, eff: eff(p, line) });
-    const snap = (L: any) => L ? { gk: sp(L.gk, "GK"), def: L.def.map((p: any) => sp(p, "DEF")), mid: L.mid.map((p: any) => sp(p, "MID")), att: L.att.map((p: any) => sp(p, "ATT")) } : null;
+    const sp = (p: any, line: string, cap?: any) => ({ id: p.id, name: p.name, position: p.position, rating: p.rating, eff: effC(p, line, cap), cap: cap && cap.id === p.id ? cap.bonus : undefined });
+    const snap = (L: any, cap?: any) => L ? { gk: sp(L.gk, "GK", cap), def: L.def.map((p: any) => sp(p, "DEF", cap)), mid: L.mid.map((p: any) => sp(p, "MID", cap)), att: L.att.map((p: any) => sp(p, "ATT", cap)) } : null;
     const injuries: any[] = [null, null];
     const pts: number[] = [0, 0];
     for (const [i, S, uid, gf, gaa] of [[0, A, ua, ga, gb], [1, B, ub, gb, ga]] as any[]) {
@@ -420,7 +533,7 @@ async function resolveMatchRound(game: any, chs: Record<string, any>) {
       g.season_pts += pts[i];
       g.season_gf += gf; g.season_ga += gaa;
       // Blessure éventuelle (roulée après le match ; un kiné/médecin Staff l'empêche)
-      if (!S.noInj && d(12) <= 3 && S.lineup) {
+      if (!S.noInj && (S.dice?.inj ?? d(12)) <= 3 && S.lineup) {
         const starters = [S.lineup.gk, ...S.lineup.def, ...S.lineup.mid, ...S.lineup.att];
         const v = pickOne(starters), dur = d(3);
         injuredNow.push(v.id);
@@ -431,7 +544,7 @@ async function resolveMatchRound(game: any, chs: Record<string, any>) {
     }
     const side = (S: any, uid: string | null, i: number) => ({
       name: S.name, uid: uid ?? null, sim: !!S.sim, formation: S.formation, tactic: S.tactic,
-      card: S.card ? { name: S.card.name, mods: S.card.mods } : null, staff: (S.staff ?? []).map((c: Staff) => ({ name: c.name, role: c.role, text: c.text, cost: c.cost })), lineup: snap(S.lineup),
+      card: S.card ? { name: S.card.name, mods: S.card.mods } : null, staff: (S.staff ?? []).map((c: Staff) => ({ name: c.name, role: c.role, text: c.text, cost: c.cost })), lineup: snap(S.lineup, S.cap),
       power: { mid: Math.round(S.pow.mid * 10) / 10, att: Math.round(S.pow.att * 10) / 10, def: Math.round(S.pow.def * 10) / 10 },
       points: pts[i], injury: injuries[i],
     });
@@ -464,6 +577,8 @@ async function resolvePhase(game: any) {
   const done = () => { game.state.recap = { from: game.phase, lines: recap }; };
 
   if (game.phase === "training") {
+    const TD: Record<string, any> = game.state.dice?.kind === "training" ? game.state.dice.rolls : {};
+    game.state.dice = null;
     for (const g of ordered) {
       for (const id of (ch[g.user_id]?.ids ?? []).slice(0, 1 + g.lvl_training)) {
         const p = pl.find((x) => x.id === id && x.owner_id === g.user_id);
@@ -472,7 +587,8 @@ async function resolvePhase(game: any) {
         if (Number(g.budget) < cost) continue;
         g.budget = Number(g.budget) - cost;
         // 2 dés : total ≤ note → +0 ; au-dessus jusqu'à 10 → +1 ; 11 → −1 ; 12 → +2
-        const d1 = d(6), d2 = d(6), t = d1 + d2;
+        const pre = TD[g.user_id]?.byPlayer?.[p.id];
+        const d1 = pre ? pre[0] : d(6), d2 = pre ? pre[1] : d(6), t = d1 + d2;
         const delta = t <= p.rating ? 0 : t <= 10 ? 1 : t === 11 ? -1 : 2;
         const nr = Math.min(10, Math.max(1, p.rating + delta));
         const before = p.rating; p.rating = nr;
@@ -489,7 +605,7 @@ async function resolvePhase(game: any) {
       for (const id of c.sell ?? []) {
         const p = pl.find((x) => x.id === id && x.owner_id === g.user_id);
         if (!p) continue;
-        const price = Math.floor(value(p.rating) / 2);
+        const price = r2(value(p.rating) / 2);
         g.budget = Number(g.budget) + price; p.owner_id = null;
         await must(admin.from(T.pl).update({ owner_id: null }).eq("id", p.id));
         await log(`Vente : ${g.club_name} cède ${p.name} (+${price} M€).`);
@@ -526,6 +642,52 @@ async function resolvePhase(game: any) {
   fail("Phase non résoluble.");
 }
 
+// ---------- Dés manuels (entraînement, match) ----------
+async function startDice(game: any) {
+  const key = `${game.phase}:${game.season}:${game.round}`;
+  const rows: any[] = await must(admin.from(T.ch).select("*").eq("game_id", game.id).eq("key", key));
+  const ch: Record<string, any> = Object.fromEntries(rows.map((r) => [r.user_id, r.payload]));
+  const gps = await getGps(game.id), pl = await getPlayers(game.id), need: Record<string, any> = {};
+  for (const g of gps) {
+    if (game.phase === "match") need[g.user_id] = { n: 1 };
+    else {
+      const ids = ((ch[g.user_id]?.ids ?? []) as string[]).slice(0, 1 + g.lvl_training).filter((id) => { const p = pl.find((x) => x.id === id && x.owner_id === g.user_id); return p && p.rating < 10; });
+      if (ids.length) need[g.user_id] = { ids };
+    }
+  }
+  if (!Object.keys(need).length) return await resolvePhase(game);
+  game.state.dice = { kind: game.phase, need, rolls: {} };
+  await saveGame(game);
+  await addLog(game.id, game.phase === "match" ? "🎲 Place aux dés ! Chaque manager lance ses dés pour son match." : "🎲 Place aux dés ! Chaque manager lance ses dés d'entraînement.", "phase");
+}
+function makeRolls(game: any, uid: string) {
+  const dc = game.state.dice, need = dc.need[uid];
+  if (dc.kind === "match") {
+    const pair: any = (game.state.schedule[game.round - 1] as any[]).find(([a, b]: any) => a === uid || b === uid);
+    const isA = pair?.[0] === uid;
+    const labels = ["Milieu de terrain", isA ? "Ton attaque" : "Ta défense", isA ? "Ta défense" : "Ton attaque"];
+    const thirds = [0, 1, 2].map(() => [d(6), d(6)]), inj = d(12);
+    return { rolls: { thirds, inj }, show: { groups: [...thirds.map((t, i) => ({ label: labels[i], dice: t.map((v) => ({ f: 6, v })) })), { label: "Blessure (3 ou moins = blessé)", dice: [{ f: 12, v: inj }] }] } };
+  }
+  const byPlayer: Record<string, number[]> = {};
+  for (const id of need.ids as string[]) byPlayer[id] = [d(6), d(6)];
+  return { rolls: { byPlayer }, show: { groups: (need.ids as string[]).map((id) => ({ label: `Entraînement ${id}`, pid: id, dice: byPlayer[id].map((v) => ({ f: 6, v })) })) } };
+}
+async function rollDice(game: any, uid: string, auto = false) {
+  const dc = game.state.dice;
+  if (!dc) fail("Aucun lancer de dés en cours.");
+  if (!dc.need[uid]) fail("Tu n'as pas de dés à lancer.");
+  if (dc.rolls[uid]) fail("Tu as déjà lancé tes dés.");
+  const r = makeRolls(game, uid);
+  dc.rolls[uid] = r.rolls;
+  const gps = await getGps(game.id);
+  const txt = dc.kind === "match" ? `${(r.rolls as any).thirds.map((t: number[]) => `${t[0]}+${t[1]}`).join(" · ")}` : Object.values((r.rolls as any).byPlayer).map((t: any) => `${t[0]}+${t[1]}`).join(" · ");
+  await addLog(game.id, `🎲 ${clubOf(gps, uid)} lance ses dés${auto ? " (auto)" : ""} : ${txt}`, "phase");
+  if (Object.keys(dc.need).every((u) => dc.rolls[u])) await resolvePhase(game);
+  else await saveGame(game);
+  return r.show;
+}
+
 // ---------- Tirage de l'ordre ----------
 const pendingRollers = (o: any): string[] => o.groups.filter((g: string[]) => g.length > 1).flat();
 const clubOf = (gps: any[], uid: string) => gps.find((g) => g.user_id === uid)?.club_name ?? "?";
@@ -536,10 +698,12 @@ async function rollOrder(game: any, uid: string) {
   if (!pendingRollers(o).includes(uid)) fail("Tu n'as pas à lancer le dé maintenant.");
   if (o.rolls[uid] !== undefined) fail("Tu as déjà lancé ton dé.");
   o.rolls[uid] = d(6);
+  const val = o.rolls[uid];
   const gps = await getGps(game.id);
   await addLog(game.id, `🎲 ${clubOf(gps, uid)} lance le dé : ${o.rolls[uid]}`, "phase");
   if (pendingRollers(o).every((u) => o.rolls[u] !== undefined)) await resolveOrder(game, gps);
   else await saveGame(game);
+  return val;
 }
 async function resolveOrder(game: any, gps: any[]) {
   const o = game.state.order, next: string[][] = [];
@@ -742,11 +906,17 @@ async function mercatoClose(game: any, force: boolean) {
 function validate(game: any, g: any, pl: any[], payload: any) {
   const mine = pl.filter((p) => p.owner_id === g.user_id);
   switch (game.phase) {
-    case "finance": return {};
+    case "finance": {
+      const st = game.state.finance?.stage;
+      if (st && st !== "paid") fail("Les salaires ne sont pas encore réglés.");
+      return {};
+    }
     case "training": {
       const ids = payload?.ids ?? [];
       if (!Array.isArray(ids) || ids.length > 1 + g.lvl_training) fail(`Tu peux entraîner ${1 + g.lvl_training} joueur(s) au maximum.`);
       if (ids.some((i: string) => !mine.find((p) => p.id === i))) fail("Joueur inconnu.");
+      const tc = ids.reduce((s: number, i: string) => s + Math.ceil((mine.find((p) => p.id === i)!.rating + 1) * 1.5), 0);
+      if (tc > Number(g.budget)) fail("Fonds insuffisants pour cet entraînement.");
       return { ids };
     }
     case "scouting": {
@@ -754,11 +924,16 @@ function validate(game: any, g: any, pl: any[], payload: any) {
       const offers: any[] = game.state.offers?.[g.user_id] ?? [];
       if (sell.some((i: string) => !mine.find((p) => p.id === i))) fail("Joueur à vendre inconnu.");
       if (sign.some((i: string) => !offers.find((o) => o.id === i))) fail("Joueur proposé inconnu.");
+      const spend = sign.reduce((s: number, i: string) => s + value(offers.find((o) => o.id === i)!.rating), 0);
+      const gain = sell.reduce((s: number, i: string) => s + value(mine.find((p) => p.id === i)!.rating) / 2, 0);
+      if (spend > Number(g.budget) + gain) fail("Fonds insuffisants pour ces recrutements.");
       return { sign, sell };
     }
     case "invest": {
       const build = [...new Set<string>((payload?.build ?? []).filter((b: string) => BUILDINGS[b]))];
       if (build.length > MAX_BUILDS) fail(`Tu ne peux améliorer que ${MAX_BUILDS} bâtiments par intersaison.`);
+      const bc = build.reduce((s: number, b: string) => s + (g[BUILDINGS[b]] >= 3 ? 0 : 5 + 15 * (g[BUILDINGS[b]] + 1)), 0);
+      if (bc > Number(g.budget)) fail("Fonds insuffisants : impossible d'être dans le rouge.");
       return { build };
     }
     case "match": {
@@ -770,7 +945,9 @@ function validate(game: any, g: any, pl: any[], payload: any) {
       const staff = [...new Set<string>(payload?.staff ?? [])];
       const cards = staff.map((k) => offered.find((c) => c.k === k) ?? fail("Carte Staff non proposée."));
       if (cards.reduce((n, c) => n + c.cost, 0) > Number(g.budget)) fail("Ton budget ne permet pas d'acheter ces cartes Staff.");
-      return { formation, tactic: payload.tactic, lineup: payload.lineup, staff };
+      const ids = [payload.lineup.gk, ...(payload.lineup.def || []), ...(payload.lineup.mid || []), ...(payload.lineup.att || [])];
+      const captain = game.state.captains?.[g.user_id] ? (ids.includes(payload.captain) ? payload.captain : null) : null;
+      return { formation, tactic: payload.tactic, lineup: payload.lineup, staff, captain };
     }
   }
   return fail("Aucune action à faire dans cette phase.");
@@ -855,7 +1032,26 @@ async function handle(user: any, b: any) {
       return { ok: true };
     }
     case "roll_order": {
-      await rollOrder(game, user.id);
+      const value = await rollOrder(game, user.id);
+      return { ok: true, value };
+    }
+    case "roll_dice": {
+      const show = await rollDice(game, user.id);
+      return { ok: true, show };
+    }
+    case "forced_sell": {
+      await forcedSell(game, user.id, Array.isArray(b.ids) ? b.ids : []);
+      return { ok: true };
+    }
+    case "market_buy": {
+      await marketBuy(game, user.id, String(b.listingId));
+      return { ok: true };
+    }
+    case "market_done": {
+      const F = game.state.finance;
+      if (game.phase !== "finance" || !F || F.stage !== "market") fail("Le marché n'est pas ouvert.");
+      await must(admin.from(T.gp).update({ ready: true }).eq("game_id", gameId).eq("user_id", user.id));
+      if ((await getGps(gameId)).every((g) => g.ready)) await resolveMarket(game);
       return { ok: true };
     }
     case "scout_draw": {
@@ -894,6 +1090,7 @@ async function handle(user: any, b: any) {
     }
     case "submit": {
       if (!["finance", "training", "scouting", "invest", "match"].includes(game.phase)) fail("Rien à soumettre maintenant.");
+      if (game.state.dice) fail("Les choix sont verrouillés : place aux dés.");
       const pl = await getPlayers(gameId);
       const payload = validate(game, me, pl, b.payload);
       const key = `${game.phase}:${game.season}:${game.round}`;
@@ -901,10 +1098,15 @@ async function handle(user: any, b: any) {
       if (game.phase === "match") await must(admin.from(T.gp).update({ formation: payload.formation, ready: true }).eq("game_id", gameId).eq("user_id", user.id));
       else await must(admin.from(T.gp).update({ ready: true }).eq("game_id", gameId).eq("user_id", user.id));
       const fresh = await getGps(gameId);
-      if (fresh.every((g) => g.ready)) await resolvePhase(game);
+      if (fresh.every((g) => g.ready)) {
+        if (["match", "training"].includes(game.phase)) await startDice(game);
+        else await resolvePhase(game);
+      }
       return { ok: true };
     }
     case "unready": {
+      if (game.state.dice) fail("Les choix sont verrouillés : place aux dés.");
+      if (game.phase === "finance" && game.state.finance?.stage !== "paid") fail("Action impossible pendant le règlement des salaires.");
       await must(admin.from(T.gp).update({ ready: false }).eq("game_id", gameId).eq("user_id", user.id));
       return { ok: true };
     }
@@ -918,6 +1120,12 @@ async function handle(user: any, b: any) {
         }
         return { ok: true };
       }
+      if (game.state.dice) {
+        for (const u of Object.keys(game.state.dice.need)) if (game.state.dice && !game.state.dice.rolls[u]) await rollDice(game, u, true);
+        return { ok: true };
+      }
+      if (game.phase === "finance" && game.state.finance?.stage === "sell") { await autoForcedSell(game); return { ok: true }; }
+      if (game.phase === "finance" && game.state.finance?.stage === "market") { await resolveMarket(game); return { ok: true }; }
       if (game.phase === "colors") { await colorPick(game, user.id, null, true); return { ok: true }; }
       if (game.phase === "draft") { await draftPick(game, user.id, null, true); return { ok: true }; }
       if (game.phase === "deadline") {

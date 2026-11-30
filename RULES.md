@@ -32,15 +32,21 @@ Chaque phase est **simultanée** : tout le monde fait ses choix en parallèle, p
 
 ### 2. Intersaison (5 étapes)
 
-1. **Bilan et finances** (un écran récapitulatif, sauf avant la saison 1 ; il affiche le classement de la saison et le détail de tes comptes) : revenus = 20 M€ + 5 M€ par niveau de stade + prime de classement (12 / 9 / 7 / 5 / 3 / 2 M€) ; salaires = somme des notes de l'effectif ÷ 5.
-2. **Entraînement** : tu entraînes 1 + niveau du centre d'entraînement joueurs (coût : 1,5 M€ × nouvelle note, payé quoi qu'il arrive). Pour chaque joueur, **2 dés** sont lancés : total ≤ note du joueur → **+0** ; total au-dessus de sa note et jusqu'à 10 → **+1** ; total de 11 → **−1** ; total de 12 → **+2**. Note max : 10.
-3. **Recrutement** : tes recruteurs te proposent des joueurs **aléatoires** : tu as 1 tirage + 1 par niveau de recruteurs. Pour chaque tirage, tu **choisis le poste** (GK, DEF, MID ou ATT), tu découvres la note, puis tu peux l'acheter (note² ÷ 4 M€) ou non. Chaque manager reçoit des joueurs différents. Tu peux aussi vendre des joueurs (moitié de leur valeur). Effectif max : 22.
+1. **Bilan et finances** (sauf avant la saison 1) : revenus du stade (+5 M€ par niveau) puis **salaires** de tout l'effectif. Salaire par note (1 à 10) : 0,25 / 0,5 / 1 / 2 / 3 / 4 / 5 / 7,5 / 10 / 15 M€ (💶 sous le nom, à gauche de la carte). Valeur marchande par note : 2,5 / 5 / 7,5 / 10 / 15 / 30 / 40 / 50 / 75 / 100 M€ (💰 sous le nom, à droite).
+   - **Impossible d'être dans le rouge.** Un manager qui ne peut pas payer ses salaires doit **vendre 1 à 5 joueurs** (il lui en reste 11 minimum). Ils sont proposés aux autres managers à **75 %** de leur valeur ; les invendus partent à un **club fantôme à 50 %**. Si le budget reste insuffisant, la procédure recommence.
+2. **Entraînement** : tu entraînes 1 + niveau du centre d'entraînement joueurs (coût : 1,5 M€ × nouvelle note, payé quoi qu'il arrive ; sélection impossible si les fonds manquent). Pour chaque joueur, **2 dés** sont lancés : total ≤ note du joueur → **+0** ; total au-dessus de sa note et jusqu'à 10 → **+1** ; total de 11 → **−1** ; total de 12 → **+2**. Note max : 10.
+3. **Recrutement** : tes recruteurs te proposent des joueurs **aléatoires** : tu as 1 tirage + 1 par niveau de recruteurs. Pour chaque tirage, tu **choisis le poste** (GK, DEF, MID ou ATT), tu découvres la note, puis tu peux l'acheter (à sa valeur marchande) ou non. Chaque manager reçoit des joueurs différents. Tu peux aussi vendre des joueurs (50 % de leur valeur). Effectif max : 22.
 4. **Investissements** : **2 améliorations au maximum parmi 4** par intersaison (niveau 3 max) — coût 20, 35 puis 50 M€.
    - *Stade* : +5 M€ de revenus par niveau.
    - *Centre d'entraînement* : +1 joueur entraîné.
    - *Recruteurs* : +1 tirage de joueur.
    - *Coaching* : avant chaque match, tu te vois proposer des **cartes Staff** (2 au niveau 1, 3 au niveau 2, 4 au niveau 3).
 5. **Dernier jour du mercato** : enchères en direct. Chaque manager choisit à son tour un poste ; un joueur de ce poste (note de **1 à 10**, au hasard) est mis aux enchères pendant **30 secondes**. Dans les 10 dernières secondes, chaque nouvelle enchère remet le chrono à 10 secondes, jusqu'à ce qu'il y ait un gagnant, qui paie son offre. Sans enchère, le joueur repart sans club. L'ordre des tours est Joueur 1, 2, 3… puis **Joueur 1 rejoue** : lui seul a 2 tours. À chaque nouvelle saison, l'ordre tourne (le Joueur 1 devient le dernier, le Joueur 2 devient Joueur 1…).
+
+### 2 bis. Primes, capitaine, dés
+- **Fin de saison** : 1er +100 M€, 2e +90, 3e +80, 4e +70, 5e +60, 6e à 8e +50. Les 3 premiers reçoivent une carte Staff **Capitaine** (+3 / +2 / +1) : bonus à un joueur de ton choix pour la saison suivante, modifiable avant chaque match (par défaut : ton meilleur titulaire).
+- **Tous les jets de dés sont manuels** : chaque manager lance ses propres dés (animation au centre de l'écran) pour l'ordre, l'entraînement et les matchs.
+- **Couleurs** : après le tirage de l'ordre, chacun choisit ses couleurs (6 possibles) dans l'ordre du tirage.
 
 ### 3. Saison
 
