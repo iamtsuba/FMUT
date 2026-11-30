@@ -453,7 +453,7 @@ async function endSeason(game: any) {
 // ---------- Résolution des phases ----------
 // ---------- Match en direct, tour par tour ----------
 // Chaque match est une machine à états (state.live.pairs[]) : 3 duels (milieu, attaque A / défense B, attaque B / défense A).
-// À son tour, un manager peut changer de tactique (1 fois par match), faire des remplacements (2 par match), jouer une carte Staff, puis lance ses dés.
+// À son tour, un manager peut changer de système (1 fois par match), faire des remplacements (2 par match), jouer une carte Staff, puis lance ses dés.
 // Le vainqueur d'un duel choisit qui lance en premier pour le duel suivant. L'équipe fantôme (nombre impair) joue automatiquement.
 const GHOST = "ghost";
 const DUEL_LINES: { a: string[]; b: string[] }[] = [
@@ -461,7 +461,7 @@ const DUEL_LINES: { a: string[]; b: string[] }[] = [
   { a: ["att", "att"], b: ["def", "def"] },
   { a: ["def", "def"], b: ["att", "att"] },
 ];
-const MAX_SUBS = 2, MAX_TACTIC_CHANGES = 1;
+const MAX_SUBS = 2, MAX_FORMATION_CHANGES = 1;
 const isGhost = (id: string | null | undefined) => !id || id === GHOST;
 const idsOfLineup = (L: any) => ({ gk: L.gk.id, def: L.def.map((p: any) => p.id), mid: L.mid.map((p: any) => p.id), att: L.att.map((p: any) => p.id) });
 const spOf = (p: any, line: string, cap?: any) => ({ id: p.id, name: p.name, position: p.position, rating: p.rating, eff: effC(p, line, cap), cap: cap && cap.id === p.id ? cap.bonus : undefined });
@@ -511,12 +511,12 @@ async function startLive(game: any, chsIn?: Record<string, any>) {
       await addLog(game.id, `🧢 ${g.club_name} recrute ${cd.name} (${cd.role}) : −${cd.cost} M€.`, "match");
     }
     const card = pickOne(CARDS);
-    return { uid, name: g.club_name, sim: false, formation, tactic: TACTICS[c.tactic] ? c.tactic : "balance", lineup: idsOfLineup(L), captain: c.captain ?? null, card: { name: card.name, mods: card.mods }, staff, playing: null, used: [] as any[], changes: { players: 0, tactic: 0 }, pow: null as any, snap: null as any };
+    return { uid, name: g.club_name, sim: false, formation, tactic: TACTICS[c.tactic] ? c.tactic : "balance", lineup: idsOfLineup(L), captain: c.captain ?? null, card: { name: card.name, mods: card.mods }, staff, playing: null, used: [] as any[], changes: { players: 0, formation: 0 }, pow: null as any, snap: null as any };
   };
   const pairs: any[] = [];
   for (const [a, b] of game.state.schedule[game.round - 1] as any[]) {
     const base = 12 + (game.season - 1);
-    const sideB = b ? await mk(b) : { uid: null, name: "Équipe fantôme", sim: true, formation: "4-4-2", tactic: pickOne(Object.keys(TACTICS)), lineup: null, captain: null, card: null, staff: [] as Staff[], playing: null, used: [] as any[], changes: { players: 0, tactic: 0 }, pow: { mid: base, att: base, def: base }, snap: null as any };
+    const sideB = b ? await mk(b) : { uid: null, name: "Équipe fantôme", sim: true, formation: "4-4-2", tactic: pickOne(Object.keys(TACTICS)), lineup: null, captain: null, card: null, staff: [] as Staff[], playing: null, used: [] as any[], changes: { players: 0, formation: 0 }, pow: { mid: base, att: base, def: base }, snap: null as any };
     const P: any = { ids: { a, b: b ?? GHOST }, duel: 0, stage: "act", first: a, turn: a, duels: [0, 1, 2].map(() => ({ ra: null, rb: null, ta: false, tb: false, winner: null })), side: { [a]: await mk(a), [b ?? GHOST]: sideB } };
     liveRefresh(game, P, pl);
     pairs.push(P);
@@ -586,13 +586,16 @@ async function liveRoll(game: any, uid: string, auto = false) {
   await liveDoRoll(game, P, uid, auto);
   await liveAfter(game);
 }
-async function liveTactic(game: any, uid: string, tactic: string) {
+async function liveFormation(game: any, uid: string, formation: string) {
   const P = liveActor(game, uid, "act"), S = P.side[uid];
-  if (!TACTICS[tactic]) fail("Tactique inconnue.");
-  if (S.tactic === tactic) fail("C'est déjà ta tactique.");
-  if (S.changes.tactic >= MAX_TACTIC_CHANGES) fail("Tu as déjà changé de tactique pendant ce match.");
-  S.tactic = tactic; S.changes.tactic += 1;
-  await addLog(game.id, `🔁 ${S.name} change de tactique.`, "match");
+  const F = FORMS[formation] ?? fail("Système inconnu.");
+  if (S.formation === formation) fail("C'est déjà ton système.");
+  if ((S.changes.formation ?? 0) >= MAX_FORMATION_CHANGES) fail("Tu as déjà changé de système pendant ce match.");
+  // Les 10 joueurs de champ gardent leur ordre (défense, milieu, attaque) et sont redécoupés selon le nouveau système
+  const L = S.lineup, field: string[] = [...L.def, ...L.mid, ...L.att];
+  S.lineup = { gk: L.gk, def: field.slice(0, F[0]), mid: field.slice(F[0], F[0] + F[1]), att: field.slice(F[0] + F[1]) };
+  S.formation = formation; S.changes.formation = (S.changes.formation ?? 0) + 1;
+  await addLog(game.id, `🔁 ${S.name} passe en ${formation}.`, "match");
   await liveAfter(game);
 }
 async function liveSub(game: any, uid: string, line: string, index: number, playerId: string) {
@@ -1156,7 +1159,7 @@ async function handle(user: any, b: any) {
     }
     case "live_roll": { await liveRoll(game, user.id); return { ok: true }; }
     case "live_choose": { await liveChoose(game, user.id, b.first === "me"); return { ok: true }; }
-    case "live_tactic": { await liveTactic(game, user.id, String(b.tactic)); return { ok: true }; }
+    case "live_formation": { await liveFormation(game, user.id, String(b.formation)); return { ok: true }; }
     case "live_sub": { await liveSub(game, user.id, String(b.line), Number(b.index), String(b.playerId)); return { ok: true }; }
     case "live_staff": { await liveStaff(game, user.id, b.key ? String(b.key) : null); return { ok: true }; }
     case "forced_sell": {

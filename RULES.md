@@ -73,7 +73,7 @@ Une fois que tous les managers ont validé, les matchs se jouent **en direct, to
 
 ### Match en direct
 - Les trois confrontations se jouent l'une après l'autre. Dans chacune, **l'équipe à domicile lance ses 2 dés en premier** (l'adversaire est bloqué), puis l'équipe à l'extérieur lance les siens. L'animation d'une main qui lance les dés s'affiche pour les deux managers.
-- **Avant de lancer ses dés**, un manager peut, dans son encadré de coaching (sous les stats de son équipe) : changer de tactique (**1 changement max par match**), remplacer des joueurs (**2 changements de joueurs max par match** : un remplaçant sur le banc coûte 1, un échange entre deux titulaires coûte 2) et jouer une carte Staff qu'il possède (1 par confrontation).
+- **Avant de lancer ses dés**, un manager peut, dans son encadré de coaching (sous les stats de son équipe) : changer de système (par ex. 4-4-2 → 4-3-3, **1 changement max par match**), remplacer des joueurs en glisser-déposer depuis les cartes des remplaçants (**2 changements de joueurs max par match** : un remplaçant sur le banc coûte 1, un échange entre deux titulaires coûte 2) et jouer une carte Staff qu'il possède (1 par confrontation).
 - **Le vainqueur du duel du milieu de terrain** gagne le droit de **choisir qui lance en premier** pour la confrontation suivante. En cas d'égalité, l'ordre ne change pas.
 - À la fin des trois confrontations, le score, les points et les blessures sont attribués ; le match reste consultable dans l'onglet « Résultats & replays ».
 

@@ -337,3 +337,7 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .handfx.open{animation:handopen .5s ease-out forwards}
 @keyframes handshake{0%{transform:translate(-20px,-6px) rotate(-18deg)}50%{transform:translate(20px,6px) rotate(18deg)}100%{transform:translate(-20px,-6px) rotate(-18deg)}}
 @keyframes handopen{from{transform:translateY(-8px) rotate(10deg)}to{transform:translateY(-40px) rotate(0);opacity:.4}}
+
+.benchrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.benchc.drag{cursor:grab}.benchc.drag:active{cursor:grabbing}
+.tok.slot{cursor:grab}.tok.slot:hover{outline:2px dashed var(--gold);outline-offset:2px;border-radius:8px}
