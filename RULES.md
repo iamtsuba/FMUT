@@ -45,7 +45,7 @@ Chaque phase est **simultanée** : tout le monde fait ses choix en parallèle, p
 
 ### 2 bis. Primes, capitaine, dés
 - **Fin de saison** : 1er +100 M€, 2e +90, 3e +80, 4e +70, 5e +60, 6e à 8e +50. Les 3 premiers reçoivent une carte Staff **Capitaine** (+3 / +2 / +1) : bonus à un joueur de ton choix pour la saison suivante, modifiable avant chaque match (par défaut : ton meilleur titulaire).
-- **Dés manuels, tour par tour** : un manager lance, tous les autres voient l'animation au centre de l'écran, puis le suivant lance. Tirage de l'ordre et entraînement : dans l'ordre des managers. Match : confrontation par confrontation, l'équipe à domicile lance ses 2 dés d'abord, puis l'adversaire (jet de blessure automatique).
+- **Dés manuels, tour par tour** : un manager lance, tous les autres voient l'animation (une main qui lance les dés) au centre de l'écran, puis le suivant lance. Tirage de l'ordre et entraînement : dans l'ordre des managers. Les matchs sont joués en direct (voir « Match en direct »).
 - **Couleurs** : après le tirage de l'ordre, chacun choisit ses couleurs (6 possibles) dans l'ordre du tirage.
 
 ### 3. Saison
@@ -69,7 +69,13 @@ Chaque manager tire aussi une **carte événement** (bonus ou malus sur une lign
 
 ### Le match : trois tiers (rejoué étape par étape)
 
-Une fois que tous les managers ont validé, chacun voit un **replay** du match en 9 étapes : compositions sur le terrain, tactiques et cartes dévoilées, puis chaque confrontation en deux temps (calcul, puis lancer des dés), et enfin le score, les blessures et les autres matchs de la journée. Les matchs restent consultables ensuite dans l'onglet « Résultats & replays ».
+Une fois que tous les managers ont validé, les matchs se jouent **en direct, tour par tour**, sur un écran avec le terrain au centre et les statistiques de chaque équipe sur les côtés.
+
+### Match en direct
+- Les trois confrontations se jouent l'une après l'autre. Dans chacune, **l'équipe à domicile lance ses 2 dés en premier** (l'adversaire est bloqué), puis l'équipe à l'extérieur lance les siens. L'animation d'une main qui lance les dés s'affiche pour les deux managers.
+- **Avant de lancer ses dés**, un manager peut, dans son encadré de coaching (sous les stats de son équipe) : changer de tactique (**1 changement max par match**), remplacer des joueurs (**2 changements de joueurs max par match** : un remplaçant sur le banc coûte 1, un échange entre deux titulaires coûte 2) et jouer une carte Staff qu'il possède (1 par confrontation).
+- **Le vainqueur du duel du milieu de terrain** gagne le droit de **choisir qui lance en premier** pour la confrontation suivante. En cas d'égalité, l'ordre ne change pas.
+- À la fin des trois confrontations, le score, les points et les blessures sont attribués ; le match reste consultable dans l'onglet « Résultats & replays ».
 
 Un match se joue en trois confrontations. Dans chacune, chaque camp obtient :
 
@@ -97,4 +103,4 @@ Après chaque match, un dé à 12 faces : sur un résultat ≤ 4 − niveau méd
 
 ### Cartes Staff (Coaching)
 
-Avant chaque match, un manager qui a investi dans le Coaching voit des cartes Staff tirées au hasard parmi 20. Il peut en **acheter** (coût payé au moment du match, de 10 à 30 M€) : leur effet ne vaut que pour ce match. Effets : bonus/malus sur le milieu, l'attaque ou la défense (de +1 à +4), relance d'une ou deux confrontations perdues, victoire en cas d'égalité, ou aucune blessure après le match. Les blessures arrivent désormais sur un 1-3 d'un dé à 12 (25 %) pour tout le monde.
+Avant chaque match, un manager qui a investi dans le Coaching voit des cartes Staff tirées au hasard parmi 20. Il peut en **acheter** (coût payé au coup d'envoi, de 10 à 30 M€). Elles se **jouent pendant le match en direct**, une par confrontation, et une carte non jouée est perdue. Effets : bonus/malus sur le milieu, l'attaque ou la défense (de +1 à +4), relance d'une ou deux confrontations perdues, victoire en cas d'égalité, ou aucune blessure après le match. Les blessures arrivent désormais sur un 1-3 d'un dé à 12 (25 %) pour tout le monde.

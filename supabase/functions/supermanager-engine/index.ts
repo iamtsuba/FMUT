@@ -451,91 +451,207 @@ async function endSeason(game: any) {
 }
 
 // ---------- Résolution des phases ----------
-async function resolveMatchRound(game: any, chs: Record<string, any>) {
-  const gps = await getGps(game.id), pl = await getPlayers(game.id);
-  const byUid = (u: string) => gps.find((g) => g.user_id === u)!;
-  const DICE: Record<string, any> = game.state.dice?.kind === "match" ? game.state.dice.rolls : {};
-  game.state.dice = null;
-  const pairs: any[] = game.state.schedule[game.round - 1];
-  const injuredNow: string[] = [];
-  // Achat des cartes Staff choisies (payées maintenant, valables pour ce match)
-  const staffBy: Record<string, Staff[]> = {};
-  for (const g of gps) {
-    const offered: Staff[] = game.state.staffOffers?.[g.user_id] ?? [];
-    staffBy[g.user_id] = [];
-    for (const k of (chs[g.user_id]?.staff ?? []) as string[]) {
-      const c = offered.find((x) => x.k === k);
-      if (!c || staffBy[g.user_id].some((x) => x.k === k) || Number(g.budget) < c.cost) continue;
-      g.budget = Number(g.budget) - c.cost;
-      staffBy[g.user_id].push(c);
-      await addLog(game.id, `🧢 ${g.club_name} recrute ${c.name} (${c.role}) pour ce match : −${c.cost} M€.`, "match");
-    }
-  }
-  const staffMods = (list: Staff[]) => list.reduce((m: any, c) => { for (const [l, v] of Object.entries(c.mods)) m[l] = (m[l] ?? 0) + v; return m; }, { mid: 0, att: 0, def: 0 });
+// ---------- Match en direct, tour par tour ----------
+// Chaque match est une machine à états (state.live.pairs[]) : 3 duels (milieu, attaque A / défense B, attaque B / défense A).
+// À son tour, un manager peut changer de tactique (1 fois par match), faire des remplacements (2 par match), jouer une carte Staff, puis lance ses dés.
+// Le vainqueur d'un duel choisit qui lance en premier pour le duel suivant. L'équipe fantôme (nombre impair) joue automatiquement.
+const GHOST = "ghost";
+const DUEL_LINES: { a: string[]; b: string[] }[] = [
+  { a: ["mid", "mid"], b: ["mid", "mid"] },
+  { a: ["att", "att"], b: ["def", "def"] },
+  { a: ["def", "def"], b: ["att", "att"] },
+];
+const MAX_SUBS = 2, MAX_TACTIC_CHANGES = 1;
+const isGhost = (id: string | null | undefined) => !id || id === GHOST;
+const idsOfLineup = (L: any) => ({ gk: L.gk.id, def: L.def.map((p: any) => p.id), mid: L.mid.map((p: any) => p.id), att: L.att.map((p: any) => p.id) });
+const spOf = (p: any, line: string, cap?: any) => ({ id: p.id, name: p.name, position: p.position, rating: p.rating, eff: effC(p, line, cap), cap: cap && cap.id === p.id ? cap.bonus : undefined });
+const snapOf = (L: any, cap?: any) => ({ gk: spOf(L.gk, "GK", cap), def: L.def.map((p: any) => spOf(p, "DEF", cap)), mid: L.mid.map((p: any) => spOf(p, "MID", cap)), att: L.att.map((p: any) => spOf(p, "ATT", cap)) });
+const duelLabels = (nmA: string, nmB: string) => ["Milieu de terrain", `Attaque de ${nmA} contre défense de ${nmB}`, `Attaque de ${nmB} contre défense de ${nmA}`];
+const livePair = (game: any, uid: string) => (game.state.live?.pairs ?? []).find((p: any) => p.ids.a === uid || p.ids.b === uid);
+const keyOf = (P: any, id: string): "a" | "b" => (P.ids.a === id ? "a" : "b");
+const otherId = (P: any, id: string) => (P.ids.a === id ? P.ids.b : P.ids.a);
 
-  const sideOf = (uid: string | null) => {
-    if (!uid) {
-      const base = 12 + (game.season - 1);
-      return { sim: true, name: "Équipe fantôme", formation: "4-4-2", tactic: pickOne(Object.keys(TACTICS)), pow: { mid: base, att: base, def: base }, card: null as any, lineup: null as any, staff: [] as Staff[], sm: { mid: 0, att: 0, def: 0 } as any, tie: false, rr: 0, noInj: false, cap: null as any, dice: null as any };
-    }
-    const g = byUid(uid);
-    const roster = pl.filter((p) => p.owner_id === uid);
-    const c = chs[uid] ?? {};
+// Recalcule puissances, composition affichée et aperçu du duel en cours (après un changement ou un duel terminé)
+function liveRefresh(game: any, P: any, pl: any[]) {
+  for (const k of ["a", "b"] as const) {
+    const id = P.ids[k], S = P.side[id];
+    if (isGhost(id)) continue;
+    const L = buildLineup(pl.filter((p) => p.owner_id === id), S.formation, S.lineup);
+    const cap = capFor(game, id, S.captain, L);
+    S.pow = powers(L, cap);
+    S.snap = snapOf(L, cap);
+  }
+  const d0 = Math.min(P.duel, 2);
+  P.prev = {};
+  for (const k of ["a", "b"] as const) {
+    const S = P.side[P.ids[k]], [line, role] = DUEL_LINES[d0][k];
+    P.prev[k] = { power: Math.round(S.pow[line] * 10) / 10, tactic: (TACTICS[S.tactic] as any)[role], card: S.card?.mods?.[line] ?? 0, staff: S.playing?.mods?.[line] ?? 0 };
+  }
+}
+
+async function startLive(game: any, chsIn?: Record<string, any>) {
+  let chs = chsIn;
+  if (!chs) {
+    const rows: any[] = await must(admin.from(T.ch).select("*").eq("game_id", game.id).eq("key", `${game.phase}:${game.season}:${game.round}`));
+    chs = Object.fromEntries(rows.map((r) => [r.user_id, r.payload]));
+  }
+  const gps = await getGps(game.id), pl = await getPlayers(game.id);
+  const mk = async (uid: string) => {
+    const g = gps.find((x) => x.user_id === uid)!, c = chs![uid] ?? {}, roster = pl.filter((p) => p.owner_id === uid);
     const formation = FORMS[c.formation] ? c.formation : g.formation;
     let L: any;
     try { L = buildLineup(roster, formation, c.lineup); } catch { L = buildLineup(roster, formation); }
-    const card = pickOne(CARDS);
-    const staff = staffBy[uid] ?? [];
-    const cap = capFor(game, uid, c.captain, L);
-    return { sim: false, name: g.club_name, uid, formation, tactic: TACTICS[c.tactic] ? c.tactic : "balance", cap, dice: DICE[uid] ?? null, pow: powers(L, cap), card, lineup: L, staff, sm: staffMods(staff), tie: staff.some((x) => x.tie), rr: staff.reduce((n, x) => n + (x.reroll ?? 0), 0), noInj: staff.some((x) => x.noInjury) };
-  };
-  const roll = (S: any, line: "mid" | "att" | "def", role: "mid" | "att" | "def", dd?: number[]) => {
-    const tm = TACTICS[S.tactic][role], cm = (S.card?.mods?.[line] ?? 0), sm = (S.sm?.[line] ?? 0), d1 = dd ? dd[0] : d(6), d2 = dd ? dd[1] : d(6), r = d1 + d2;
-    return { power: Math.round(S.pow[line] * 10) / 10, tactic: tm, card: cm, staff: sm, mod: tm + cm + sm, roll: r, dice: [d1, d2], total: Math.round((S.pow[line] + tm + cm + sm + r) * 10) / 10 };
-  };
-
-  for (const [ua, ub] of pairs) {
-    const A = sideOf(ua), B = sideOf(ub);
-    const defs: any[] = [
-      { label: "Milieu de terrain", la: ["mid", "mid"], lb: ["mid", "mid"] },
-      { label: `Attaque ${A.name} contre défense ${B.name}`, la: ["att", "att"], lb: ["def", "def"] },
-      { label: `Attaque ${B.name} contre défense ${A.name}`, la: ["def", "def"], lb: ["att", "att"] },
-    ];
-    defs.forEach((t, i) => { t.a = roll(A, t.la[0], t.la[1], A.dice?.thirds?.[i]); t.b = roll(B, t.lb[0], t.lb[1], B.dice?.thirds?.[i]); });
-    const decide = (t: any) => t.a.total > t.b.total ? "A" : t.a.total < t.b.total ? "B" : A.tie && !B.tie ? "A" : B.tie && !A.tie ? "B" : null;
-    // Relances (cartes Staff) : sur la confrontation perdue avec le plus petit écart
-    for (const [S, me, other] of [[A, "a", "b"], [B, "b", "a"]] as any[]) {
-      let left = S.rr ?? 0;
-      while (left > 0) {
-        const lost = defs.filter((t) => !t[me].reroll && decide(t) === (me === "a" ? "B" : "A"));
-        const t = lost.sort((x, y) => Math.abs(x[me].total - x[other].total) - Math.abs(y[me].total - y[other].total))[0];
-        if (!t) break;
-        const old = t[me].roll;
-        const line = me === "a" ? t.la : t.lb;
-        t[me] = { ...roll(S, line[0], line[1]), reroll: { old } };
-        left--;
-      }
+    const offered: Staff[] = game.state.staffOffers?.[uid] ?? [];
+    const staff: Staff[] = [];
+    for (const k of (c.staff ?? []) as string[]) {
+      const cd = offered.find((x) => x.k === k);
+      if (!cd || staff.some((x) => x.k === k) || Number(g.budget) < cd.cost) continue;
+      g.budget = r2(Number(g.budget) - cd.cost);
+      staff.push(cd);
+      await addLog(game.id, `🧢 ${g.club_name} recrute ${cd.name} (${cd.role}) : −${cd.cost} M€.`, "match");
     }
+    const card = pickOne(CARDS);
+    return { uid, name: g.club_name, sim: false, formation, tactic: TACTICS[c.tactic] ? c.tactic : "balance", lineup: idsOfLineup(L), captain: c.captain ?? null, card: { name: card.name, mods: card.mods }, staff, playing: null, used: [] as any[], changes: { players: 0, tactic: 0 }, pow: null as any, snap: null as any };
+  };
+  const pairs: any[] = [];
+  for (const [a, b] of game.state.schedule[game.round - 1] as any[]) {
+    const base = 12 + (game.season - 1);
+    const sideB = b ? await mk(b) : { uid: null, name: "Équipe fantôme", sim: true, formation: "4-4-2", tactic: pickOne(Object.keys(TACTICS)), lineup: null, captain: null, card: null, staff: [] as Staff[], playing: null, used: [] as any[], changes: { players: 0, tactic: 0 }, pow: { mid: base, att: base, def: base }, snap: null as any };
+    const P: any = { ids: { a, b: b ?? GHOST }, duel: 0, stage: "act", first: a, turn: a, duels: [0, 1, 2].map(() => ({ ra: null, rb: null, ta: false, tb: false, winner: null })), side: { [a]: await mk(a), [b ?? GHOST]: sideB } };
+    liveRefresh(game, P, pl);
+    pairs.push(P);
+  }
+  for (const g of gps) { g.ready = false; await saveGp(g); }
+  game.state.live = { pairs };
+  await saveGame(game);
+  await addLog(game.id, "⚽ Coup d'envoi ! Les matchs se jouent en direct : à tour de rôle, chaque manager lance ses dés (domicile d'abord).", "phase");
+}
+
+async function liveAfter(game: any) {
+  const pl = await getPlayers(game.id);
+  for (const P of game.state.live.pairs) { await liveAuto(game, P, pl); liveRefresh(game, P, pl); }
+  if (game.state.live.pairs.every((P: any) => P.stage === "done")) await finishLive(game);
+  else await saveGame(game);
+}
+// L'équipe fantôme joue seule
+async function liveAuto(game: any, P: any, pl: any[]) {
+  for (let i = 0; i < 8 && P.stage !== "done" && P.turn === GHOST; i++) {
+    if (P.stage === "choose") { P.first = pickOne([P.ids.a, P.ids.b]); P.stage = "act"; P.turn = P.first; }
+    else { liveRefresh(game, P, pl); await liveDoRoll(game, P, GHOST, true); }
+  }
+}
+
+async function liveDoRoll(game: any, P: any, actor: string, auto = false) {
+  const gps = await getGps(game.id), pl = await getPlayers(game.id);
+  liveRefresh(game, P, pl);
+  const key = keyOf(P, actor), S = P.side[actor], duel = P.duels[P.duel], [line] = DUEL_LINES[P.duel][key], prev = P.prev[key];
+  const tries = 1 + (S.playing?.reroll ?? 0);
+  const rolls = Array.from({ length: tries }, () => [d(6), d(6)]);
+  const mkRoll = (dd: number[]) => ({ power: prev.power, tactic: prev.tactic, card: prev.card, staff: prev.staff, mod: prev.tactic + prev.card + prev.staff, roll: dd[0] + dd[1], dice: dd, total: Math.round((S.pow[line] + prev.tactic + prev.card + prev.staff + dd[0] + dd[1]) * 10) / 10 });
+  const best = rolls.map(mkRoll).sort((x, y) => y.total - x.total)[0];
+  const r: any = tries > 1 ? { ...best, tries: rolls } : best;
+  duel[key === "a" ? "ra" : "rb"] = r;
+  if (S.playing?.tie) duel[key === "a" ? "ta" : "tb"] = true;
+  if (S.playing) { S.used.push({ ...S.playing, duel: P.duel }); S.staff = S.staff.filter((c: Staff) => c.k !== S.playing.k); S.playing = null; }
+  const nmA = P.side[P.ids.a].name, nmB = P.side[P.ids.b].name, label = duelLabels(nmA, nmB)[P.duel];
+  pushEvent(game, actor, `🎲 ${S.name} lance ses dés${auto && !isGhost(actor) ? " (auto)" : ""}`, rolls.map((dd, i) => ({ label: tries > 1 ? `Lancer ${i + 1}/${tries}` : label, dice: dd.map((v) => ({ f: 6, v })) })), [P.ids.a, P.ids.b].filter((x) => !isGhost(x)), true);
+  await addLog(game.id, `🎲 ${S.name} (${label}) : ${best.roll} → total ${best.total}`, "match");
+  if (!duel.ra || !duel.rb) { P.turn = otherId(P, actor); return; }
+  // Duel terminé
+  const win = duel.ra.total > duel.rb.total ? "A" : duel.ra.total < duel.rb.total ? "B" : duel.ta && !duel.tb ? "A" : duel.tb && !duel.ta ? "B" : null;
+  duel.winner = win;
+  await addLog(game.id, `⚽ ${label} : ${nmA} ${duel.ra.total} – ${duel.rb.total} ${nmB} → ${win ? "but pour " + (win === "A" ? nmA : nmB) : "égalité, pas de but"}`, "match");
+  P.duel += 1;
+  if (P.duel >= 3) { P.stage = "done"; P.turn = null; return; }
+  const chooser = win === "A" ? P.ids.a : win === "B" ? P.ids.b : null;
+  if (chooser) { P.stage = "choose"; P.turn = chooser; } else { P.stage = "act"; P.turn = P.first; }
+}
+
+function liveActor(game: any, uid: string, stage: string) {
+  if (game.phase !== "match" || !game.state.live) fail("Aucun match en cours.");
+  const P = livePair(game, uid) ?? fail("Tu ne joues pas ce match.");
+  if (P.stage === "done") fail("Ton match est terminé.");
+  if (P.turn !== uid) fail("Ce n'est pas ton tour : attends ton adversaire.");
+  if (P.stage !== stage) fail(stage === "choose" ? "Aucun choix à faire." : "Tu dois d'abord choisir qui lance en premier.");
+  return P;
+}
+async function liveChoose(game: any, uid: string, mine: boolean) {
+  const P = liveActor(game, uid, "choose");
+  P.first = mine ? uid : otherId(P, uid); P.stage = "act"; P.turn = P.first;
+  await addLog(game.id, `${P.side[uid].name} ${mine ? "lance en premier" : "laisse son adversaire lancer en premier"}.`, "match");
+  await liveAfter(game);
+}
+async function liveRoll(game: any, uid: string, auto = false) {
+  const P = liveActor(game, uid, "act");
+  await liveDoRoll(game, P, uid, auto);
+  await liveAfter(game);
+}
+async function liveTactic(game: any, uid: string, tactic: string) {
+  const P = liveActor(game, uid, "act"), S = P.side[uid];
+  if (!TACTICS[tactic]) fail("Tactique inconnue.");
+  if (S.tactic === tactic) fail("C'est déjà ta tactique.");
+  if (S.changes.tactic >= MAX_TACTIC_CHANGES) fail("Tu as déjà changé de tactique pendant ce match.");
+  S.tactic = tactic; S.changes.tactic += 1;
+  await addLog(game.id, `🔁 ${S.name} change de tactique.`, "match");
+  await liveAfter(game);
+}
+async function liveSub(game: any, uid: string, line: string, index: number, playerId: string) {
+  const P = liveActor(game, uid, "act"), S = P.side[uid], pl = await getPlayers(game.id);
+  const L = S.lineup, slot = line === "gk" ? [L.gk] : L[line];
+  if (!slot || !["gk", "def", "mid", "att"].includes(line) || !(index >= 0 && index < slot.length)) fail("Poste inconnu.");
+  const roster = pl.filter((p) => p.owner_id === uid), np = roster.find((p) => p.id === playerId) ?? fail("Joueur inconnu.");
+  if (np.injured > 0) fail("Ce joueur est blessé.");
+  const old = line === "gk" ? L.gk : L[line][index];
+  if (old === playerId) fail("Ce joueur est déjà à ce poste.");
+  const where = (id: string) => (L.gk === id ? { l: "gk", i: 0 } : (["def", "mid", "att"] as const).map((l) => ({ l, i: L[l].indexOf(id) })).find((x) => x.i >= 0));
+  const from = where(playerId), cost = from ? 2 : 1;
+  if (S.changes.players + cost > MAX_SUBS) fail(`Il te reste ${MAX_SUBS - S.changes.players} changement(s) de joueur(s) sur ce match.`);
+  const put = (l: string, i: number, id: string) => { if (l === "gk") L.gk = id; else L[l][i] = id; };
+  if (from) put(from.l, from.i, old);
+  put(line, index, playerId);
+  S.changes.players += cost;
+  await addLog(game.id, `🔁 ${S.name} modifie sa composition (${cost} changement${cost > 1 ? "s" : ""}).`, "match");
+  await liveAfter(game);
+}
+async function liveStaff(game: any, uid: string, key: string | null) {
+  const P = liveActor(game, uid, "act"), S = P.side[uid];
+  if (key) { S.playing = S.staff.find((c: Staff) => c.k === key) ?? fail("Tu ne possèdes pas cette carte Staff."); } else S.playing = null;
+  await liveAfter(game);
+}
+// L'hôte force la suite : les lancers manquants sont joués automatiquement
+async function liveForce(game: any) {
+  for (let i = 0; i < 80 && game.state.live && !game.state.live.pairs.every((P: any) => P.stage === "done"); i++) {
+    for (const P of game.state.live.pairs) {
+      if (P.stage === "done") continue;
+      if (P.stage === "choose") { P.first = P.turn; P.stage = "act"; }
+      else await liveDoRoll(game, P, P.turn, true);
+    }
+    if (game.state.live.pairs.every((P: any) => P.stage === "done")) break;
+    const pl = await getPlayers(game.id);
+    for (const P of game.state.live.pairs) { await liveAuto(game, P, pl); liveRefresh(game, P, pl); }
+  }
+  if (game.state.live) await finishLive(game);
+}
+
+async function finishLive(game: any) {
+  const gps = await getGps(game.id), pl = await getPlayers(game.id);
+  const byUid = (u: string) => gps.find((g) => g.user_id === u)!;
+  const injuredNow: string[] = [];
+  for (const P of game.state.live.pairs) {
+    const ua = P.ids.a, ub = isGhost(P.ids.b) ? null : P.ids.b, A = P.side[P.ids.a], B = P.side[P.ids.b];
+    const labels = duelLabels(A.name, B.name);
     let ga = 0, gb = 0;
-    const thirds = defs.map((t) => {
-      const w = decide(t);
-      if (w === "A") ga++; if (w === "B") gb++;
-      return { label: t.label, a: t.a, b: t.b, winner: w };
-    });
-    const sp = (p: any, line: string, cap?: any) => ({ id: p.id, name: p.name, position: p.position, rating: p.rating, eff: effC(p, line, cap), cap: cap && cap.id === p.id ? cap.bonus : undefined });
-    const snap = (L: any, cap?: any) => L ? { gk: sp(L.gk, "GK", cap), def: L.def.map((p: any) => sp(p, "DEF", cap)), mid: L.mid.map((p: any) => sp(p, "MID", cap)), att: L.att.map((p: any) => sp(p, "ATT", cap)) } : null;
-    const injuries: any[] = [null, null];
-    const pts: number[] = [0, 0];
+    const thirds = P.duels.map((t: any, i: number) => { if (t.winner === "A") ga++; if (t.winner === "B") gb++; return { label: labels[i], a: t.ra, b: t.rb, winner: t.winner }; });
+    const injuries: any[] = [null, null], pts = [0, 0];
     for (const [i, S, uid, gf, gaa] of [[0, A, ua, ga, gb], [1, B, ub, gb, ga]] as any[]) {
       pts[i] = gf > gaa ? 3 : gf === gaa ? 1 : 0;
       if (!uid) continue;
       const g = byUid(uid);
-      g.season_pts += pts[i];
-      g.season_gf += gf; g.season_ga += gaa;
-      // Blessure éventuelle (roulée après le match ; un kiné/médecin Staff l'empêche)
-      if (!S.noInj && (S.dice?.inj ?? d(12)) <= 3 && S.lineup) {
-        const starters = [S.lineup.gk, ...S.lineup.def, ...S.lineup.mid, ...S.lineup.att];
-        const v = pickOne(starters), dur = d(3);
+      g.season_pts += pts[i]; g.season_gf += gf; g.season_ga += gaa;
+      const noInj = [...S.used, ...S.staff].some((c: Staff) => c.noInjury);
+      if (!noInj && d(12) <= 3) {
+        const ids = [S.lineup.gk, ...S.lineup.def, ...S.lineup.mid, ...S.lineup.att] as string[];
+        const v = pl.find((p) => p.id === pickOne(ids))!, dur = d(3);
         injuredNow.push(v.id);
         injuries[i] = { id: v.id, name: v.name, duration: dur };
         await must(admin.from(T.pl).update({ injured: dur }).eq("id", v.id));
@@ -543,19 +659,16 @@ async function resolveMatchRound(game: any, chs: Record<string, any>) {
       }
     }
     const side = (S: any, uid: string | null, i: number) => ({
-      name: S.name, uid: uid ?? null, sim: !!S.sim, formation: S.formation, tactic: S.tactic,
-      card: S.card ? { name: S.card.name, mods: S.card.mods } : null, staff: (S.staff ?? []).map((c: Staff) => ({ name: c.name, role: c.role, text: c.text, cost: c.cost })), lineup: snap(S.lineup, S.cap),
-      power: { mid: Math.round(S.pow.mid * 10) / 10, att: Math.round(S.pow.att * 10) / 10, def: Math.round(S.pow.def * 10) / 10 },
+      name: S.name, uid, sim: !!S.sim, formation: S.formation, tactic: S.tactic,
+      card: S.card, staff: S.used.map((c: any) => ({ name: c.name, role: c.role, text: c.text, cost: c.cost })), lineup: S.snap,
+      power: S.pow ? { mid: Math.round(S.pow.mid * 10) / 10, att: Math.round(S.pow.att * 10) / 10, def: Math.round(S.pow.def * 10) / 10 } : { mid: 0, att: 0, def: 0 },
       points: pts[i], injury: injuries[i],
     });
-    const detail = { thirds, a: side(A, ua, 0), b: side(B, ub, 1) };
-    await must(admin.from(T.ma).insert({ game_id: game.id, season: game.season, round: game.round, home_id: ua, away_id: ub, goals_home: ga, goals_away: gb, detail }));
-    await addLog(game.id, `Journée ${game.round} : ${A.name} ${ga}-${gb} ${B.name}${A.card || B.card ? ` (cartes : ${A.card?.name ?? "—"} / ${B.card?.name ?? "—"})` : ""}`, "match");
+    await must(admin.from(T.ma).insert({ game_id: game.id, season: game.season, round: game.round, home_id: ua, away_id: ub, goals_home: ga, goals_away: gb, detail: { live: true, thirds, a: side(A, ua, 0), b: side(B, ub, 1) } }));
+    await addLog(game.id, `Journée ${game.round} : ${A.name} ${ga}-${gb} ${B.name}`, "match");
   }
-  // Décrément des blessures existantes (hors nouvelles)
-  for (const p of pl) if (p.injured > 0 && !injuredNow.includes(p.id)) {
-    await must(admin.from(T.pl).update({ injured: p.injured - 1 }).eq("id", p.id));
-  }
+  game.state.live = null;
+  for (const p of pl) if (p.injured > 0 && !injuredNow.includes(p.id)) await must(admin.from(T.pl).update({ injured: p.injured - 1 }).eq("id", p.id));
   for (const g of gps) { g.ready = false; await saveGp(g); }
   game.round += 1;
   if (game.round > ROUNDS_PER_SEASON) { await endSeason(game); return; }
@@ -567,7 +680,7 @@ async function resolvePhase(game: any) {
   const key = `${game.phase}:${game.season}:${game.round}`;
   const rows: any[] = await must(admin.from(T.ch).select("*").eq("game_id", game.id).eq("key", key));
   const ch: Record<string, any> = Object.fromEntries(rows.map((r) => [r.user_id, r.payload]));
-  if (game.phase === "match") return await resolveMatchRound(game, ch);
+  if (game.phase === "match") return await startLive(game, ch);
   if (game.phase === "finance") { game.state.recap = null; return await enterPhase(game, "training"); }
 
   const gps = await getGps(game.id), pl = await getPlayers(game.id);
@@ -644,31 +757,21 @@ async function resolvePhase(game: any) {
 
 // ---------- Dés manuels, au tour par tour (ordre, entraînement, match) ----------
 // Chaque lancer est publié dans state.diceLog : tous les clients concernés voient l'animation du lancer.
-function pushEvent(game: any, uid: string, title: string, groups: any[], to: string[] | null = null) {
+function pushEvent(game: any, uid: string, title: string, groups: any[], to: string[] | null = null, hand = false) {
   const L: any[] = (game.state.diceLog ??= []);
   const n = (L.length ? L[L.length - 1].n : 0) + 1;
-  L.push({ n, uid, title, groups, to, at: Date.now() });
+  L.push({ n, uid, title, groups, to, hand, at: Date.now() });
   if (L.length > 12) L.splice(0, L.length - 12);
 }
-const stepsOf = (pair: any): string[] => (pair.b ? [pair.a, pair.b, pair.a, pair.b, pair.a, pair.b] : [pair.a, pair.a, pair.a]);
-const nextOfPair = (pair: any): string | undefined => stepsOf(pair)[pair.rolls.length];
 function nextRollers(game: any): string[] {
   const dc = game.state.dice;
   if (!dc) return [];
-  if (dc.kind === "match") return dc.pairs.map(nextOfPair).filter((u: any) => !!u);
   const u = (dc.queue as string[]).find((x) => !dc.rolls[x]);
   return u ? [u] : [];
 }
 async function startDice(game: any) {
   const key = `${game.phase}:${game.season}:${game.round}`;
   const gps = await getGps(game.id), pl = await getPlayers(game.id);
-  if (game.phase === "match") {
-    const pairs = (game.state.schedule[game.round - 1] as any[]).map(([a, b]: any) => ({ a, b: b ?? null, rolls: [] as number[][] }));
-    game.state.dice = { kind: "match", pairs, rolls: {} };
-    await saveGame(game);
-    await addLog(game.id, "🎲 Place aux dés ! Dans chaque match, les managers lancent leurs dés à tour de rôle (domicile d'abord), confrontation par confrontation.", "phase");
-    return;
-  }
   const rows: any[] = await must(admin.from(T.ch).select("*").eq("game_id", game.id).eq("key", key));
   const ch: Record<string, any> = Object.fromEntries(rows.map((r) => [r.user_id, r.payload]));
   const need: Record<string, any> = {};
@@ -685,27 +788,6 @@ async function rollDice(game: any, uid: string, auto = false) {
   const dc = game.state.dice;
   if (!dc) fail("Aucun lancer de dés en cours.");
   const gps = await getGps(game.id), club = clubOf(gps, uid);
-  if (dc.kind === "match") {
-    const pair = dc.pairs.find((p: any) => p.a === uid || p.b === uid) ?? fail("Tu n'as pas de dés à lancer.");
-    const nx = nextOfPair(pair);
-    if (!nx) fail("Tu as déjà lancé tous tes dés.");
-    if (nx !== uid) fail("Ce n'est pas ton tour de lancer : attends ton adversaire.");
-    const v = [d(6), d(6)];
-    const i = pair.b ? pair.rolls.length >> 1 : pair.rolls.length;
-    pair.rolls.push(v);
-    const nmA = clubOf(gps, pair.a), nmB = pair.b ? clubOf(gps, pair.b) : "Équipe fantôme";
-    const label = ["Milieu de terrain", `Attaque de ${nmA} contre défense de ${nmB}`, `Attaque de ${nmB} contre défense de ${nmA}`][i];
-    pushEvent(game, uid, `🎲 ${club} lance ses dés${auto ? " (auto)" : ""}`, [{ label, dice: v.map((x) => ({ f: 6, v: x })) }], [pair.a, pair.b].filter(Boolean));
-    await addLog(game.id, `🎲 ${club} lance ses dés (${label}) : ${v[0]}+${v[1]}`, "phase");
-    if (dc.pairs.every((p: any) => !nextOfPair(p))) {
-      for (const p of dc.pairs) {
-        if (p.b) { dc.rolls[p.a] = { thirds: [p.rolls[0], p.rolls[2], p.rolls[4]] }; dc.rolls[p.b] = { thirds: [p.rolls[1], p.rolls[3], p.rolls[5]] }; }
-        else dc.rolls[p.a] = { thirds: [p.rolls[0], p.rolls[1], p.rolls[2]] };
-      }
-      await resolvePhase(game);
-    } else await saveGame(game);
-    return;
-  }
   if (!dc.need[uid]) fail("Tu n'as pas de dés à lancer.");
   if (dc.rolls[uid]) fail("Tu as déjà lancé tes dés.");
   if (nextRollers(game)[0] !== uid) fail("Ce n'est pas ton tour de lancer : attends les managers précédents.");
@@ -1072,6 +1154,11 @@ async function handle(user: any, b: any) {
       await rollDice(game, user.id);
       return { ok: true };
     }
+    case "live_roll": { await liveRoll(game, user.id); return { ok: true }; }
+    case "live_choose": { await liveChoose(game, user.id, b.first === "me"); return { ok: true }; }
+    case "live_tactic": { await liveTactic(game, user.id, String(b.tactic)); return { ok: true }; }
+    case "live_sub": { await liveSub(game, user.id, String(b.line), Number(b.index), String(b.playerId)); return { ok: true }; }
+    case "live_staff": { await liveStaff(game, user.id, b.key ? String(b.key) : null); return { ok: true }; }
     case "forced_sell": {
       await forcedSell(game, user.id, Array.isArray(b.ids) ? b.ids : []);
       return { ok: true };
@@ -1123,7 +1210,7 @@ async function handle(user: any, b: any) {
     }
     case "submit": {
       if (!["finance", "training", "scouting", "invest", "match"].includes(game.phase)) fail("Rien à soumettre maintenant.");
-      if (game.state.dice) fail("Les choix sont verrouillés : place aux dés.");
+      if (game.state.dice || game.state.live) fail("Les choix sont verrouillés : place aux dés.");
       const pl = await getPlayers(gameId);
       const payload = validate(game, me, pl, b.payload);
       const key = `${game.phase}:${game.season}:${game.round}`;
@@ -1132,13 +1219,13 @@ async function handle(user: any, b: any) {
       else await must(admin.from(T.gp).update({ ready: true }).eq("game_id", gameId).eq("user_id", user.id));
       const fresh = await getGps(gameId);
       if (fresh.every((g) => g.ready)) {
-        if (["match", "training"].includes(game.phase)) await startDice(game);
+        if (game.phase === "training") await startDice(game);
         else await resolvePhase(game);
       }
       return { ok: true };
     }
     case "unready": {
-      if (game.state.dice) fail("Les choix sont verrouillés : place aux dés.");
+      if (game.state.dice || game.state.live) fail("Les choix sont verrouillés : place aux dés.");
       if (game.phase === "finance" && game.state.finance?.stage !== "paid") fail("Action impossible pendant le règlement des salaires.");
       await must(admin.from(T.gp).update({ ready: false }).eq("game_id", gameId).eq("user_id", user.id));
       return { ok: true };
@@ -1151,6 +1238,10 @@ async function handle(user: any, b: any) {
           if (!u) break;
           await rollOrder(game, u);
         }
+        return { ok: true };
+      }
+      if (game.phase === "match") {
+        if (game.state.live) await liveForce(game); else await startLive(game);
         return { ok: true };
       }
       if (game.state.dice) {
