@@ -312,7 +312,15 @@ function standings() {
       ${waiting ? `<td>${g.ready ? `<span class="pill ok">prêt</span>` : `<span class="pill wait">…</span>`}</td>` : ""}</tr>`).join("")}</table>
     <p class="muted small">Victoire : ${game.settings.targetGloire} points de gloire ou 3 titres.</p></div>`;
 }
-const logBox = () => `<div class="card logcard"><h3>📜 Journal</h3><div class="log">${S.G.log.map((l) => `<div class="${esc(l.kind)}">${esc(l.text)}</div>`).join("")}</div></div>`;
+// Une ligne du journal : si une seule équipe est citée, on l'affiche en pastille à ses couleurs, suivie de l'action
+function logLine(l) {
+  const text = String(l.text), hits = S.G.gps.filter((g) => g.club_name && text.includes(g.club_name));
+  if (hits.length !== 1 || text.indexOf(hits[0].club_name) > 30) return `<div class="${esc(l.kind)}"><span class="lt">${esc(text)}</span></div>`;
+  const g = hits[0], i = text.indexOf(g.club_name), sc = schemeOf(g.user_id);
+  const rest = (text.slice(0, i) + " " + text.slice(i + g.club_name.length)).replace(/\s+/g, " ").replace(/^\s*[:·\-–—]\s*/, "").replace(/\s+([,.;!])/g, "$1").trim();
+  return `<div class="${esc(l.kind)}"><span class="lgb" style="background:${sc.c1};color:${sc.c2};border-color:${sc.c2}">${esc(g.club_name)}</span><span class="lt"> : ${esc(rest)}</span></div>`;
+}
+const logBox = () => `<div class="card logcard"><h3>📜 Journal</h3><div class="log">${S.G.log.map(logLine).join("")}</div></div>`;
 const SCHEMES = {
   ciel: { n: "Bleu clair / blanc", c1: "#7ec8f5", c2: "#ffffff" }, rouge: { n: "Rouge / blanc", c1: "#d62839", c2: "#ffffff" }, marine: { n: "Bleu foncé / rouge", c1: "#1b2f7a", c2: "#e5484d" },
   orange: { n: "Orange / noir", c1: "#f57c00", c2: "#111111" }, jaune: { n: "Jaune / noir", c1: "#f6d21b", c2: "#111111" }, blanc: { n: "Blanc / noir", c1: "#f5f5f5", c2: "#111111" },
@@ -341,7 +349,13 @@ function leftPanel() {
   const g = me();
   return `<div class="card clubcard"><div class="row sp"><b class="cname"><span class="dot" style="background:${esc(g.color)}"></span>${esc(g.club_name)}</b><span class="pill">${jLabel(g.user_id)}</span></div>
       <div class="cmoney">${M(g.budget)} M€</div></div>
-    ${["stadium", "training", "scouting", "medical"].map((k) => buildCard(k, g)).join("")}`;
+    ${["stadium", "training", "scouting", "medical"].map((k) => buildCard(k, g)).join("")}
+    ${formationTile()}`;
+}
+function formationTile() {
+  const sc = schemeOf(UID()), game = S.G.game, live = !!liveMine(), on = game.phase === "match" && !live;
+  const sub = live ? "Match en cours" : on ? (me().ready ? "Choix enregistrés ✓" : S.ui.formation || "") : "Avant chaque match";
+  return `<div class="ftile ${on ? "" : "off"}" data-act="openform" style="--c1:${sc.c1};--c2:${sc.c2}"><div class="fpitch">${pitchLines()}</div><div class="flab">FORMATION</div><div class="fsub">${esc(sub)}</div></div>`;
 }
 function topActs() {
   const r = recapAvail();
@@ -366,17 +380,23 @@ function popupBox() {
     title = g ? `${g.ico} ${g.title}` : "Règles";
     body = g ? `<p>${g.what}</p>${g.more.length ? `<ul>${g.more.map((m) => `<li>${m}</li>`).join("")}</ul>` : ""}` : `<p class="muted">Pas de règle pour cette étape.</p>`;
   } else if (k === "rank") { title = "🏆 Classement"; body = standings(); }
+  else if (k === "formation") {
+    title = "🏟️ Ma formation";
+    body = liveMine() ? `<p class="muted">Ton match est en cours : gère ta formation depuis l'écran du match.</p>` : S.G.game.phase !== "match" ? `<p class="muted">Ta formation se prépare avant chaque match.</p>` : me().ready ? waitBox() : matchEditor();
+  }
   else if (k === "recap") { const r = recapAvail(); title = r ? `🧾 Résultat de ${r.lbl}` : "Résultat"; body = r ? (r.lines.length ? r.lines.map((l) => `<div class="rl">• ${esc(l)}</div>`).join("") : `<div class="muted">Aucun changement.</div>`) : ""; }
-  return `<div class="popback" data-act="popclose"><div class="pop" data-act="noop"><div class="row sp pophead"><h2>${title}</h2><button class="ghost" data-act="popclose">✕ Fermer</button></div><div class="popbody">${body}</div></div></div>`;
+  return `<div class="popback" data-act="popclose"><div class="pop ${k === "formation" ? "wide" : ""}" data-act="noop"><div class="row sp pophead"><h2>${title}</h2><button class="ghost" data-act="popclose">✕ Fermer</button></div><div class="popbody">${body}</div></div></div>`;
 }
 
 function gameView() {
   const { game } = S.G, tab = S.view.tab, early = ["lobby", "order", "colors", "draft"].includes(game.phase), lobby = game.phase === "lobby";
+  const inMatch = game.phase === "match", tabEff = inMatch && tab === "play" ? "squad" : tab;
+  const tabBody = tabEff === "squad" ? squadPanel() : tabEff === "calendar" ? calendarPanel() : tabEff === "results" ? resultsPanel() : tabEff === "rank" ? standings() : null;
   return `<div class="layout3 ${lobby ? "nolobby" : ""}">${lobby ? "" : `<div class="lside">${leftPanel()}</div>`}<div class="mainc">
     <div class="row sp" style="margin-bottom:10px"><div><a href="#/">← Mes parties</a> &nbsp; ${lobby ? "" : topActs()}</div><div>${game.host_id === UID() ? `<button class="danger" data-act="delgame" data-id="${game.id}" data-code="${esc(game.code)}">🗑 Supprimer la partie</button> &nbsp; ` : ""}<span class="muted">Code</span> <b style="font-size:18px;letter-spacing:.15em">${esc(game.code)}</b></div></div>
     ${lobby ? "" : stepper()}
-    ${lobby || early ? "" : `<div class="tabs"><button data-act="tab" data-tab="squad" class="${tab === "squad" ? "on" : ""}">🧑‍🤝‍🧑 Effectif</button><button data-act="tab" data-tab="calendar" class="${tab === "calendar" ? "on" : ""}">📅 Calendrier</button><button data-act="tab" data-tab="results" class="${tab === "results" ? "on" : ""}">📊 Résultats</button></div>`}
-    ${!early && tab === "squad" ? squadPanel() : !early && tab === "calendar" ? calendarPanel() : !early && tab === "results" ? resultsPanel() : todoLine() + phasePanel()}
+    ${lobby || early ? "" : `<div class="tabs">${[["squad", "🧑‍🤝‍🧑 Effectif"], ["calendar", "📅 Calendrier"], ["results", "📊 Résultats"], ["rank", "🏆 Classement"]].map(([k, l]) => `<button data-act="tab" data-tab="${k}" class="${tabEff === k ? "on" : ""}">${l}</button>`).join("")}</div>`}
+    ${early ? todoLine() + phasePanel() : inMatch ? matchStatus() + tabBody : tabBody ?? todoLine() + phasePanel()}
   </div><div class="side">${logBox()}</div></div>${popupBox()}`;
 }
 
@@ -412,7 +432,7 @@ function resultsPanel() {
 function phasePanel() {
   const { game } = S.G;
   if (game.state?.dice) return dicePanel();
-  return ({ lobby: lobbyPanel, order: orderPanel, colors: colorsPanel, draft: draftPanel, finance: financePanel, training: trainingPanel, scouting: scoutingPanel, invest: investPanel, deadline: deadlinePanel, match: matchPanel, finished: finishedPanel }[game.phase] || (() => ""))();
+  return ({ lobby: lobbyPanel, order: orderPanel, colors: colorsPanel, draft: draftPanel, finance: financePanel, training: trainingPanel, scouting: scoutingPanel, invest: investPanel, deadline: deadlinePanel, match: matchStatus, finished: finishedPanel }[game.phase] || (() => ""))();
 }
 const hostForce = () => (S.G.game.host_id === UID() ? `<button data-act="force" title="Résout la phase avec les choix déjà enregistrés (composition auto pour les absents)">⏩ Forcer la suite (hôte)</button>` : "");
 function waitBox(extra = "") {
@@ -699,11 +719,16 @@ function calendarPanel() {
   const { game } = S.G;
   return `<div class="card"><h2>📅 Calendrier de la saison ${game.season}</h2>${game.state.schedule ? seasonTimeline() : `<p class="muted">Le calendrier sera publié au début de la saison.</p>`}</div>`;
 }
-function matchPanel() {
+function matchStatus() {
   const { game } = S.G, g = me();
-  const header = "";
   if (liveMine()) return `<div class="card center"><h2>⚽ Match en cours</h2><p class="muted">${liveMine().stage === "done" ? "Ton match est terminé. En attente des autres matchs de la journée…" : "Ton match se joue en direct."}</p><button class="ok" data-act="livereturn">Revenir au match</button></div>`;
   if (g.ready) return waitBox();
+  return `<div class="card"><div class="row sp"><div><h2>⚽ Journée ${game.round} : prépare ton match</h2><p class="muted">Formation, composition, remplaçants et tactique se règlent dans la fenêtre « Formation » (panneau à gauche). Tout reste secret jusqu'au coup d'envoi.</p></div><button class="ok" data-act="openform">🏟️ Ouvrir ma formation</button></div>
+    <div class="row" style="margin-top:8px">${S.G.gps.map((x) => `<span class="pill ${x.ready ? "ok" : "wait"}"><span class="dot" style="background:${esc(x.color)}"></span>${esc(x.club_name)} ${x.ready ? "✓" : "…"}</span>`).join("")}</div></div>`;
+}
+function matchEditor() {
+  const { game } = S.G, g = me();
+  const header = "";
   const roster = myRoster(), L = S.ui.lineup, F = FORMS[S.ui.formation], get = (id) => S.G.pl.find((p) => p.id === id);
   const filled = [L.gk, ...L.def, ...L.mid, ...L.att].filter(Boolean);
   const valid = filled.length === 11 && new Set(filled).size === 11;
@@ -1121,6 +1146,12 @@ const A = {
   scoutdraw: (el) => run(async () => { await api({ action: "scout_draw", gameId: S.G.game.id, position: el.dataset.pos }); await loadGame(S.G.game.id); }),
   start: () => run(async () => { await api({ action: "start_game", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   leave: () => run(async () => { await api({ action: "leave_lobby", gameId: S.G.game.id }); location.hash = "#/"; }),
+  openform: () => {
+    const ph = S.G.game.phase;
+    if (liveMine()) return toast("Ton match est en cours : gère ta formation depuis l'écran du match.");
+    if (ph !== "match") return toast("Ta formation se prépare juste avant chaque match.");
+    S.view.popup = "formation"; render();
+  },
   popup: (el) => { S.view.popup = el.dataset.p; render(); },
   popclose: () => { S.view.popup = null; render(); },
   noop: () => {},
@@ -1177,6 +1208,7 @@ const A = {
     const payload = ({ finance: {}, training: { ids: [...u.sel] }, scouting: { sign: [...u.sign], sell: [...u.sell] }, invest: { build: [...u.build], coach: u.build.has("medical") ? u.coach || null : null }, match: { formation: u.formation, tactic: u.tactic, lineup: u.lineup, staff: [...u.staff], captain: u.captain } })[ph];
     await api({ action: "submit", gameId: S.G.game.id, payload });
     toast("Choix enregistrés ✓");
+    if (ph === "match") S.view.popup = null;
     await loadGame(S.G.game.id);
   }),
   replay: (el) => { const m = S.G.ma.find((x) => x.id === +el.dataset.id); if (m) openViewer(m); },
