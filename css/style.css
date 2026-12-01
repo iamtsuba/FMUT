@@ -355,3 +355,4 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .trainres .paid{font-weight:800;color:var(--gold);font-size:22px}
 @keyframes trainup{0%{transform:scale(.85) rotateY(90deg)}60%{transform:scale(1.15) rotateY(0)}100%{transform:scale(1)}}
 @keyframes trainshake{0%,100%{transform:translateX(0)}20%{transform:translateX(-10px)}40%{transform:translateX(10px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+.staff.dim{opacity:.45}

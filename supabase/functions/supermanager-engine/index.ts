@@ -275,6 +275,7 @@ async function enterPhase(game: any, phase: string) {
   game.phase = phase;
   if (["finance", "training", "scouting", "invest", "deadline"].includes(phase)) game.round = 0;
   if (phase === "scouting") game.state.offers = {};
+  if (phase === "invest") game.state.coachOffers = {};
   if (phase === "deadline") {
     const gps = await getGps(game.id), so = seasonOrderOf(game, gps);
     game.state.mercato = { order: [...so, so[0]], turn: 0, status: "choose", cur: null, history: [] };
@@ -292,7 +293,7 @@ async function startFinance(game: any) {
   const prizes: Record<string, any> = Object.fromEntries((game.state.lastSeason?.ranking ?? []).map((r: any) => [r.uid, r]));
   game.state.finance = { stage: "sell", per: {}, need: [], sold: {}, listings: [] };
   for (const g of gps) {
-    const income = 5 * g.lvl_stadium, before = r2(Number(g.budget) - (prizes[g.user_id]?.prize ?? 0));
+    const income = 15 * g.lvl_stadium, before = r2(Number(g.budget) - (prizes[g.user_id]?.prize ?? 0));
     g.budget = r2(Number(g.budget) + income);
     game.state.finance.per[g.user_id] = { before, prize: prizes[g.user_id]?.prize ?? 0, captain: prizes[g.user_id]?.captain ?? 0, stadium: income, wages: 0, squadSize: 0, after: 0 };
     await saveGp(g);
@@ -390,11 +391,6 @@ async function autoForcedSell(game: any) {
   }
 }
 
-async function dealStaff(game: any) {
-  const gps = await getGps(game.id);
-  game.state.staffOffers = {};
-  for (const g of gps) if (g.lvl_medical > 0) game.state.staffOffers[g.user_id] = shuffle(STAFF).slice(0, g.lvl_medical + 1);
-}
 async function startSeason(game: any) {
   const gps = await getGps(game.id);
   game.state.schedule = makeSchedule(gps.map((g) => g.user_id));
@@ -402,7 +398,6 @@ async function startSeason(game: any) {
   for (const g of gps) { g.season_pts = 0; g.season_gf = 0; g.season_ga = 0; g.ready = false; await saveGp(g); }
   await must(admin.from(T.pl).update({ injured: 0 }).eq("game_id", game.id));
   game.phase = "match";
-  await dealStaff(game);
   await saveGame(game);
   await addLog(game.id, `Saison ${game.season} : coup d'envoi ! ${ROUNDS_PER_SEASON} matchs au programme.`, "phase");
 }
@@ -502,15 +497,7 @@ async function startLive(game: any, chsIn?: Record<string, any>) {
     const formation = FORMS[c.formation] ? c.formation : g.formation;
     let L: any;
     try { L = buildLineup(roster, formation, c.lineup); } catch { L = buildLineup(roster, formation); }
-    const offered: Staff[] = game.state.staffOffers?.[uid] ?? [];
-    const staff: Staff[] = [];
-    for (const k of (c.staff ?? []) as string[]) {
-      const cd = offered.find((x) => x.k === k);
-      if (!cd || staff.some((x) => x.k === k) || Number(g.budget) < cd.cost) continue;
-      g.budget = r2(Number(g.budget) - cd.cost);
-      staff.push(cd);
-      await addLog(game.id, `🧢 ${g.club_name} recrute ${cd.name} (${cd.role}) : −${cd.cost} M€.`, "match");
-    }
+    const staff: Staff[] = ((game.state.staffInv?.[uid] ?? []) as Staff[]).map((x) => ({ ...x })); // cartes Staff possédées, non utilisées
     const card = pickOne(CARDS);
     return { uid, name: g.club_name, sim: false, formation, tactic: TACTICS[c.tactic] ? c.tactic : "balance", lineup: idsOfLineup(L), captain: c.captain ?? null, card: { name: card.name, mods: card.mods }, staff, playing: null, used: [] as any[], changes: { players: 0, formation: 0 }, pow: null as any, snap: null as any };
   };
@@ -652,6 +639,7 @@ async function finishLive(game: any) {
       if (!uid) continue;
       const g = byUid(uid);
       g.season_pts += pts[i]; g.season_gf += gf; g.season_ga += gaa;
+      if (S.used.length) game.state.staffInv[uid] = (game.state.staffInv?.[uid] ?? []).filter((x: Staff) => !S.used.some((u: any) => u.k === x.k));
       const noInj = [...S.used, ...S.staff].some((c: Staff) => c.noInjury);
       if (!noInj && d(12) <= 3) {
         const ids = [S.lineup.gk, ...S.lineup.def, ...S.lineup.mid, ...S.lineup.att] as string[];
@@ -676,7 +664,6 @@ async function finishLive(game: any) {
   for (const g of gps) { g.ready = false; await saveGp(g); }
   game.round += 1;
   if (game.round > ROUNDS_PER_SEASON) { await endSeason(game); return; }
-  await dealStaff(game);
   await saveGame(game);
 }
 
@@ -755,9 +742,18 @@ async function resolvePhase(game: any) {
         if (Number(g.budget) < cost) continue;
         g.budget = Number(g.budget) - cost; g[col] = lvl + 1;
         await log(`Investissement : ${g.club_name} améliore ${b === "medical" ? "coaching" : b} au niveau ${lvl + 1} (−${cost} M€).`);
+        if (b === "medical" && ch[g.user_id]?.coach) {
+          const card = (game.state.coachOffers?.[g.user_id] ?? []).find((c: Staff) => c.k === ch[g.user_id].coach);
+          if (card && Number(g.budget) >= card.cost) {
+            g.budget = r2(Number(g.budget) - card.cost);
+            ((game.state.staffInv ??= {})[g.user_id] ??= []).push(card);
+            await log(`Staff : ${g.club_name} recrute ${card.name} (${card.role}) pour ${card.cost} M€. La carte reste disponible jusqu'à son utilisation.`);
+          }
+        }
       }
       await saveGp(g);
     }
+    game.state.coachOffers = {};
     done(); return await enterPhase(game, "deadline");
   }
   fail("Phase non résoluble.");
@@ -1058,21 +1054,23 @@ function validate(game: any, g: any, pl: any[], payload: any) {
       const build = [...new Set<string>((payload?.build ?? []).filter((b: string) => BUILDINGS[b]))];
       if (build.length > MAX_BUILDS) fail(`Tu ne peux améliorer que ${MAX_BUILDS} bâtiments par intersaison.`);
       const bc = build.reduce((s: number, b: string) => s + (g[BUILDINGS[b]] >= 3 ? 0 : 5 + 15 * (g[BUILDINGS[b]] + 1)), 0);
-      if (bc > Number(g.budget)) fail("Fonds insuffisants : impossible d'être dans le rouge.");
-      return { build };
+      let coach: string | null = null, cc = 0;
+      if (payload?.coach) {
+        if (!build.includes("medical")) fail("Une carte Staff ne s'achète qu'avec l'amélioration du Coaching.");
+        const card = (game.state.coachOffers?.[g.user_id] ?? []).find((c: Staff) => c.k === payload.coach) ?? fail("Carte Staff non proposée.");
+        coach = card.k; cc = card.cost;
+      }
+      if (bc + cc > Number(g.budget)) fail("Fonds insuffisants : impossible d'être dans le rouge.");
+      return { build, coach };
     }
     case "match": {
       const formation = payload?.formation;
       if (!FORMS[formation]) fail("Formation inconnue.");
       if (!TACTICS[payload?.tactic]) fail("Tactique inconnue.");
       buildLineup(mine, formation, payload.lineup); // lève une erreur si invalide
-      const offered: Staff[] = game.state.staffOffers?.[g.user_id] ?? [];
-      const staff = [...new Set<string>(payload?.staff ?? [])];
-      const cards = staff.map((k) => offered.find((c) => c.k === k) ?? fail("Carte Staff non proposée."));
-      if (cards.reduce((n, c) => n + c.cost, 0) > Number(g.budget)) fail("Ton budget ne permet pas d'acheter ces cartes Staff.");
       const ids = [payload.lineup.gk, ...(payload.lineup.def || []), ...(payload.lineup.mid || []), ...(payload.lineup.att || [])];
       const captain = game.state.captains?.[g.user_id] ? (ids.includes(payload.captain) ? payload.captain : null) : null;
-      return { formation, tactic: payload.tactic, lineup: payload.lineup, staff, captain };
+      return { formation, tactic: payload.tactic, lineup: payload.lineup, staff: [], captain };
     }
   }
   return fail("Aucune action à faire dans cette phase.");
@@ -1195,6 +1193,19 @@ async function handle(user: any, b: any) {
       const pl0 = genPlayer(gameId, b.position, used);
       offers.push({ id: crypto.randomUUID(), name: pl0.name, position: pl0.position, rating: pl0.rating });
       await saveGame(game);
+      return { ok: true };
+    }
+    case "coach_draw": {
+      if (game.phase !== "invest") fail("Ce n'est pas la phase d'investissement.");
+      const gp = (await getGps(gameId)).find((g) => g.user_id === user.id)!;
+      if (gp.ready) fail("Tu as déjà validé ta phase.");
+      if (gp.lvl_medical >= 3) fail("Coaching déjà au niveau maximum.");
+      const co = (game.state.coachOffers ??= {});
+      if (!co[user.id]) {
+        const owned = ((game.state.staffInv?.[user.id] ?? []) as Staff[]).map((c) => c.k);
+        co[user.id] = shuffle(STAFF.filter((c) => !owned.includes(c.k))).slice(0, gp.lvl_medical + 2);
+        await saveGame(game);
+      }
       return { ok: true };
     }
     case "mercato_pick": {

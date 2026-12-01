@@ -37,10 +37,10 @@ Chaque phase est **simultanée** : tout le monde fait ses choix en parallèle, p
 2. **Entraînement** : tu entraînes 1 + niveau du centre d'entraînement joueurs (coût : 1,5 M€ × nouvelle note, **facturé à 100 % si la note évolue (en plus ou en moins), à 50 % si elle ne change pas** ; une animation de la carte te montre le résultat et le montant payé ; sélection impossible si les fonds manquent). Pour chaque joueur, **2 dés** sont lancés : total ≤ note du joueur → **+0** ; total au-dessus de sa note et jusqu'à 10 → **+1** ; total de 11 → **−1** ; total de 12 → **+2**. Note max : 10.
 3. **Recrutement** : tes recruteurs te proposent des joueurs **aléatoires** : tu as 1 tirage + 1 par niveau de recruteurs. Pour chaque tirage, tu **choisis le poste** (GK, DEF, MID ou ATT), tu découvres la note, puis tu peux l'acheter (à sa valeur marchande) ou non. Chaque manager reçoit des joueurs différents. Tu peux aussi vendre des joueurs (50 % de leur valeur). Effectif max : 22.
 4. **Investissements** : **2 améliorations au maximum parmi 4** par intersaison (niveau 3 max) — coût 20, 35 puis 50 M€.
-   - *Stade* : +5 M€ de revenus par niveau.
+   - *Stade* : revenus en début de saison de +15 M€ (niveau 1), +30 M€ (niveau 2), +45 M€ (niveau 3).
    - *Centre d'entraînement* : +1 joueur entraîné.
    - *Recruteurs* : +1 tirage de joueur.
-   - *Coaching* : avant chaque match, tu te vois proposer des **cartes Staff** (2 au niveau 1, 3 au niveau 2, 4 au niveau 3).
+   - *Coaching* : on te propose des **cartes Staff** (2 au niveau 1, 3 au niveau 2, 4 au niveau 3), dont tu peux acheter 1 ; elle reste à toi jusqu'à son utilisation.
 5. **Dernier jour du mercato** : enchères en direct. Chaque manager choisit à son tour un poste ; un joueur de ce poste (note de **1 à 10**, au hasard) est mis aux enchères pendant **30 secondes**. Dans les 10 dernières secondes, chaque nouvelle enchère remet le chrono à 10 secondes, jusqu'à ce qu'il y ait un gagnant, qui paie son offre. **La mise de départ est la valeur du joueur** (ex. note 9 = 75 M€ minimum). Sans enchère, le joueur repart sans club. L'ordre des tours est Joueur 1, 2, 3… puis **Joueur 1 rejoue** : lui seul a 2 tours. À chaque nouvelle saison, l'ordre tourne (le Joueur 1 devient le dernier, le Joueur 2 devient Joueur 1…).
 
 ### 2 bis. Primes, capitaine, dés
@@ -103,4 +103,4 @@ Après chaque match, un dé à 12 faces : sur un résultat ≤ 4 − niveau méd
 
 ### Cartes Staff (Coaching)
 
-Avant chaque match, un manager qui a investi dans le Coaching voit des cartes Staff tirées au hasard parmi 20. Il peut en **acheter** (coût payé au coup d'envoi, de 10 à 30 M€). Elles se **jouent pendant le match en direct**, une par confrontation, et une carte non jouée est perdue. Effets : bonus/malus sur le milieu, l'attaque ou la défense (de +1 à +4), relance d'une ou deux confrontations perdues, victoire en cas d'égalité, ou aucune blessure après le match. Les blessures arrivent désormais sur un 1-3 d'un dé à 12 (25 %) pour tout le monde.
+Dès qu'un manager coche l'amélioration du Coaching pendant l'investissement, on lui propose des cartes Staff tirées au hasard parmi 20 (2, 3 ou 4 selon le niveau atteint). Il peut en **acheter 0 ou 1** (de 10 à 30 M€, payée à la validation). La carte reste à lui **tant qu'il ne l'a pas jouée** : elle se **joue pendant le match en direct**, avant son lancer de dés, une par confrontation. Effets : bonus/malus sur le milieu, l'attaque ou la défense (de +1 à +4), relance d'une ou deux confrontations perdues, victoire en cas d'égalité, ou aucune blessure après le match. Les blessures arrivent désormais sur un 1-3 d'un dé à 12 (25 %) pour tout le monde.
