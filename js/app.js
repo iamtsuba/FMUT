@@ -618,18 +618,21 @@ function investPanel() {
   if (g.ready) return waitBox();
   const offers = S.ui.build.has("medical") ? S.G.game.state.coachOffers?.[UID()] || [] : [];
   const pick = offers.find((c) => c.k === S.ui.coach);
-  const total = [...S.ui.build].reduce((s, k) => s + buildCost(g["lvl_" + k]), 0) + (pick ? pick.cost : 0);
-  const afford = (k) => total + buildCost(g["lvl_" + k]) <= Number(g.budget);
+  const bcost = (k) => (k === "medical" ? 0 : buildCost(g["lvl_" + k]));
+  const baseOther = [...S.ui.build].reduce((s, k) => s + bcost(k), 0);
+  const medUp = buildCost(g.lvl_medical);
+  const total = baseOther + (pick ? medUp + pick.cost : 0);
+  const afford = (k) => k === "medical" || total + buildCost(g["lvl_" + k]) <= Number(g.budget);
   return `<div class="card"><div class="row sp"><h2>Améliorer le club <span class="muted small">(2 sur 4 maximum)</span></h2><div><b>${S.ui.build.size}/2</b> · coût estimé <b>${total} M€</b> · budget <b>${M(g.budget)} M€</b></div></div>
-    <div class="grid g2" style="margin-top:14px">${Object.entries(BUILD).map(([k, b]) => { const lvl = g["lvl_" + k], max = lvl >= 3, on = S.ui.build.has(k), broke = !on && !max && !afford(k), lock = max || broke || (!on && S.ui.build.size >= 2);
+    <div class="grid g2" style="margin-top:14px">${Object.entries(BUILD).map(([k, b]) => { const lvl = g["lvl_" + k], max = lvl >= 3, on = S.ui.build.has(k), broke = !on && !max && !afford(k), lock = !on && (max || broke || S.ui.build.size >= 2);
       return `<div class="bld ${on ? "on" : ""} ${lock ? "max" : ""}" ${lock ? "" : `data-act="toggle" data-set="build" data-id="${k}" data-max="2"`}>
-        <div class="row sp"><span class="big">${b.ico}</span><b style="font-size:20px">${on ? "✓ " : ""}${max ? "Niveau max" : buildCost(lvl) + " M€"}</b></div>${broke ? `<div class="bad small">Fonds insuffisants</div>` : ""}
+        <div class="row sp"><span class="big">${b.ico}</span><b style="font-size:20px">${on ? "✓ " : ""}${max ? "Niveau max" : k === "medical" ? (on && pick ? buildCost(lvl) + " M€" : "Cliquer = gratuit") : buildCost(lvl) + " M€"}</b></div>${broke ? `<div class="bad small">Fonds insuffisants</div>` : ""}
         <h3 style="color:#fff;font-size:17px;text-transform:none;letter-spacing:0">${b.name}</h3><div class="pips">${[0, 1, 2].map((i) => `<i class="${i < lvl ? "f" : i === lvl && on ? "n" : ""}"></i>`).join("")}</div>
         <div class="muted">${b.desc}</div><div class="small" style="margin-top:4px">Niveau ${lvl} ${max ? "" : `→ ${lvl + 1}`}</div></div>`; }).join("")}</div>
-    ${S.ui.build.has("medical") ? `<div style="margin-top:16px"><h3 style="text-transform:none;letter-spacing:0;font-size:17px">🧢 Cartes Staff proposées <span class="muted small">(0 ou 1 à acheter · elle reste à toi jusqu'à son utilisation en match)</span></h3>
-      ${offers.length ? `<div class="staffs">${offers.map((c) => `<div class="staff ${S.ui.coach === c.k ? "on" : ""} ${S.ui.coach !== c.k && total + c.cost > Number(g.budget) ? "dim" : ""}" data-act="coachpick" data-k="${c.k}">
+    ${S.ui.build.has("medical") ? `<div style="margin-top:16px"><h3 style="text-transform:none;letter-spacing:0;font-size:17px">🧢 Cartes Staff proposées <span class="muted small">(0 ou 1 à acheter · cliquer ne coûte rien : tu ne paies l'amélioration du Coaching (${medUp} M€) et la carte que si tu en choisis une · elle reste à toi jusqu'à son utilisation en match)</span></h3>
+      ${offers.length ? `<div class="staffs">${offers.map((c) => `<div class="staff ${S.ui.coach === c.k ? "on" : ""} ${S.ui.coach !== c.k && baseOther + medUp + c.cost > Number(g.budget) ? "dim" : ""}" data-act="coachpick" data-k="${c.k}">
         <div class="sn">${esc(c.name)}</div><div class="sr">${esc(c.role)}</div><div class="sx">${esc(c.text)}</div><div class="sp">${c.cost} M€</div>${S.ui.coach === c.k ? `<div class="stag">✓ ACHETÉE</div>` : ""}</div>`).join("")}</div>
-        <p class="muted small">Ne rien choisir est possible : tu ne paies alors que l'amélioration.</p>` : `<p class="muted small">Tirage des cartes en cours…</p>`}</div>` : ""}
+        <p class="muted small">Ne rien choisir est possible : rien n'est alors facturé et le Coaching reste à son niveau actuel.</p>` : `<p class="muted small">Tirage des cartes en cours…</p>`}</div>` : ""}
     <p style="margin-top:16px">${readyBtn()}</p></div>`;
 }
 

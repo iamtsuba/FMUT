@@ -739,6 +739,7 @@ async function resolvePhase(game: any) {
         const col = BUILDINGS[b]; if (!col) continue;
         const lvl = g[col]; if (lvl >= 3) continue;
         const cost = 5 + 15 * (lvl + 1);
+        if (b === "medical" && !ch[g.user_id]?.coach) { await log(`Coaching : ${g.club_name} n'achète aucune carte Staff, rien n'est facturé et le niveau ne change pas.`); continue; }
         if (Number(g.budget) < cost) continue;
         g.budget = Number(g.budget) - cost; g[col] = lvl + 1;
         await log(`Investissement : ${g.club_name} améliore ${b === "medical" ? "coaching" : b} au niveau ${lvl + 1} (−${cost} M€).`);
@@ -1053,7 +1054,8 @@ function validate(game: any, g: any, pl: any[], payload: any) {
     case "invest": {
       const build = [...new Set<string>((payload?.build ?? []).filter((b: string) => BUILDINGS[b]))];
       if (build.length > MAX_BUILDS) fail(`Tu ne peux améliorer que ${MAX_BUILDS} bâtiments par intersaison.`);
-      const bc = build.reduce((s: number, b: string) => s + (g[BUILDINGS[b]] >= 3 ? 0 : 5 + 15 * (g[BUILDINGS[b]] + 1)), 0);
+      const coachChosen = !!payload?.coach; // le Coaching n'est facturé (et amélioré) que si une carte Staff est achetée
+      const bc = build.reduce((s: number, b: string) => s + (b === "medical" && !coachChosen ? 0 : g[BUILDINGS[b]] >= 3 ? 0 : 5 + 15 * (g[BUILDINGS[b]] + 1)), 0);
       let coach: string | null = null, cc = 0;
       if (payload?.coach) {
         if (!build.includes("medical")) fail("Une carte Staff ne s'achète qu'avec l'amélioration du Coaching.");
