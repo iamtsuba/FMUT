@@ -1118,7 +1118,7 @@ async function playDiceEvents() {
   if (DQ.busy) return DQ.p;
   DQ.busy = true;
   let done; DQ.p = new Promise((r) => (done = r));
-  try { while (DQ.queue.length) { const e = DQ.queue.shift(); if (e.card) await showTrain(e.card); else if (e.notice) await showNotice(e.notice.text); else await showDice(e.groups, e.title, e.hand ? 1500 : 1100, !!e.hand); } } finally { DQ.busy = false; done(); }
+  try { while (DQ.queue.length) { const e = DQ.queue.shift(); if (e.card) { if (e.card.after !== e.card.before) await showTrain(e.card); } else if (e.notice) await showNotice(e.notice.text); else await showDice(e.groups, e.title, e.hand ? 1500 : 1100, !!e.hand); } } finally { DQ.busy = false; done(); }
 }
 function showNotice(text) {
   return new Promise((resolve) => {
