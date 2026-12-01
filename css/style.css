@@ -370,3 +370,10 @@ button.bigdice{font-size:22px;padding:16px 34px}
 /* Popup Formation */
 .pop.wide{max-width:1240px;width:96vw}
 .pop.wide .card{margin-bottom:14px}
+
+/* Spectateur, coup de pouce, notice, mini-mercato */
+.watchbar{background:#0f1d44;border:1px solid #3a5bb0;border-left:4px solid var(--gold);border-radius:10px;padding:8px 14px;margin-bottom:10px;font-size:14px}
+.tok.boostable{cursor:pointer}.tok.boostable:hover{filter:drop-shadow(0 0 8px var(--gold));transform:translate(-50%,-50%) scale(1.12);z-index:5}
+.pen.up{background:#1f8a3b;color:#fff}
+.dbox.ntc{max-width:520px;text-align:center;padding:26px 30px}.ntcb{font-size:20px;line-height:1.4;font-weight:700}
+.offer{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}

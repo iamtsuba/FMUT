@@ -38,7 +38,7 @@ const FORMS: Record<string, number[]> = {
 };
 const PLACE_POINTS = [10, 6, 4, 2, 1, 0];
 const PLACE_BONUS = [12, 9, 7, 5, 3, 2];
-const ROUNDS_PER_SEASON = 5;
+const ROUNDS_PER_SEASON = 5; // ancien calendrier (parties déjà commencées)
 const MAX_SEASONS = 8;
 const TACTICS: Record<string, { mid: number; att: number; def: number }> = {
   attack: { mid: 0, att: 2, def: -2 },
@@ -222,7 +222,7 @@ function buildLineup(roster: any[], formation: string, pick?: any) {
   if (!res.gk) fail("Aucun gardien disponible.");
   return res;
 }
-const effC = (p: any, line: string, cap?: any) => eff(p, line) + (cap && cap.id === p.id ? cap.bonus : 0);
+const effC = (p: any, line: string, cap?: any, adj?: any) => Math.max(1, eff(p, line) + (cap && cap.id === p.id ? cap.bonus : 0) + (adj?.[p.id] ?? 0));
 function capFor(game: any, uid: string, chosen: string | undefined, L: any) {
   const b = game.state.captains?.[uid];
   if (!b) return null;
@@ -230,9 +230,9 @@ function capFor(game: any, uid: string, chosen: string | undefined, L: any) {
   const pick = starters.find((p: any) => p.id === chosen) ?? [...starters].sort((x: any, y: any) => y.rating - x.rating)[0];
   return { id: pick.id, bonus: b };
 }
-function powers(L: any, cap?: any) {
-  const m = L.mid.map((p: any) => effC(p, "MID", cap)), a = L.att.map((p: any) => effC(p, "ATT", cap)), df = L.def.map((p: any) => effC(p, "DEF", cap));
-  const gk = effC(L.gk, "GK", cap);
+function powers(L: any, cap?: any, adj?: any) {
+  const m = L.mid.map((p: any) => effC(p, "MID", cap, adj)), a = L.att.map((p: any) => effC(p, "ATT", cap, adj)), df = L.def.map((p: any) => effC(p, "DEF", cap, adj));
+  const gk = effC(L.gk, "GK", cap, adj);
   return {
     // Puissance = addition des notes effectives (la défense compte aussi le gardien)
     mid: m.reduce((s: number, x: number) => s + x, 0),
@@ -242,23 +242,34 @@ function powers(L: any, cap?: any) {
 }
 
 // ---------- Calendrier ----------
-function makeSchedule(uids: string[]) {
-  const ids: (string | null)[] = shuffle(uids);
+// Calendrier aller-retour : chaque manager affronte chacun des autres une fois à l'aller, une fois au retour (sans équipe fantôme).
+// Avec un nombre impair de managers, celui qui ne joue pas la journée assiste au match en spectateur.
+function makeSchedule(order: string[]) {
+  const ids: (string | null)[] = [...order];
   if (ids.length % 2) ids.push(null);
-  const m = ids.length;
-  const base: any[] = [];
+  const m = ids.length, idx = (u: string) => order.indexOf(u);
+  const rounds: string[][][] = [];
   let arr = [...ids];
   for (let r = 0; r < m - 1; r++) {
-    const pairs: any[] = [];
+    const pairs: string[][] = [];
     for (let i = 0; i < m / 2; i++) {
-      let a = arr[i], b = arr[m - 1 - i];
-      if (a === null) [a, b] = [b, a];
-      pairs.push([a, b]);
+      const a = arr[i], b = arr[m - 1 - i];
+      if (a === null || b === null) continue;
+      pairs.push(idx(a) < idx(b) ? [a, b] : [b, a]);
     }
-    base.push(pairs);
+    pairs.sort((x, y) => idx(x[0]) - idx(y[0]) || idx(x[1]) - idx(y[1]));
+    rounds.push(pairs);
     arr = [arr[0], arr[m - 1], ...arr.slice(1, m - 1)];
   }
-  return Array.from({ length: ROUNDS_PER_SEASON }, (_, k) => base[k % base.length]);
+  // J1-J2, J1-J3, J2-J3… : les journées sont classées par leur premier affrontement
+  rounds.sort((x, y) => idx(x[0][0]) - idx(y[0][0]) || idx(x[0][1]) - idx(y[0][1]));
+  const back = rounds.map((r) => r.map(([a, b]) => [b, a]));
+  return { schedule: [...rounds, ...back], half: rounds.length };
+}
+// Les managers qui ne jouent pas la journée (spectateurs) n'ont rien à préparer : ils sont prêts d'office.
+async function restReady(game: any) {
+  const play = new Set<string>(((game.state.schedule?.[game.round - 1] ?? []) as any[]).flat().filter(Boolean));
+  for (const g of await getGps(game.id)) if (!play.has(g.user_id)) await must(admin.from(T.gp).update({ ready: true }).eq("game_id", game.id).eq("user_id", g.user_id));
 }
 
 // ---------- Transitions de phase ----------
@@ -393,13 +404,15 @@ async function autoForcedSell(game: any) {
 
 async function startSeason(game: any) {
   const gps = await getGps(game.id);
-  game.state.schedule = makeSchedule(gps.map((g) => g.user_id));
+  const sch = makeSchedule(seasonOrderOf(game, gps));
+  game.state.schedule = sch.schedule; game.state.half = sch.half; game.state.penalties = {};
   game.round = 1;
   for (const g of gps) { g.season_pts = 0; g.season_gf = 0; g.season_ga = 0; g.ready = false; await saveGp(g); }
   await must(admin.from(T.pl).update({ injured: 0 }).eq("game_id", game.id));
   game.phase = "match";
   await saveGame(game);
-  await addLog(game.id, `Saison ${game.season} : coup d'envoi ! ${ROUNDS_PER_SEASON} matchs au programme.`, "phase");
+  await restReady(game);
+  await addLog(game.id, `Saison ${game.season} : coup d'envoi ! ${sch.schedule.length} journées au programme (matchs aller, mini-mercato, puis matchs retour).`, "phase");
 }
 
 async function endSeason(game: any) {
@@ -460,8 +473,8 @@ const DUEL_LINES: { a: string[]; b: string[] }[] = [
 const MAX_SUBS = 2, MAX_FORMATION_CHANGES = 1;
 const isGhost = (id: string | null | undefined) => !id || id === GHOST;
 const idsOfLineup = (L: any) => ({ gk: L.gk.id, def: L.def.map((p: any) => p.id), mid: L.mid.map((p: any) => p.id), att: L.att.map((p: any) => p.id) });
-const spOf = (p: any, line: string, cap?: any) => ({ id: p.id, name: p.name, position: p.position, rating: p.rating, eff: effC(p, line, cap), cap: cap && cap.id === p.id ? cap.bonus : undefined });
-const snapOf = (L: any, cap?: any) => ({ gk: spOf(L.gk, "GK", cap), def: L.def.map((p: any) => spOf(p, "DEF", cap)), mid: L.mid.map((p: any) => spOf(p, "MID", cap)), att: L.att.map((p: any) => spOf(p, "ATT", cap)) });
+const spOf = (p: any, line: string, cap?: any, adj?: any) => ({ id: p.id, name: p.name, position: p.position, rating: p.rating, eff: effC(p, line, cap, adj), cap: cap && cap.id === p.id ? cap.bonus : undefined, adj: adj?.[p.id] || undefined });
+const snapOf = (L: any, cap?: any, adj?: any) => ({ gk: spOf(L.gk, "GK", cap, adj), def: L.def.map((p: any) => spOf(p, "DEF", cap, adj)), mid: L.mid.map((p: any) => spOf(p, "MID", cap, adj)), att: L.att.map((p: any) => spOf(p, "ATT", cap, adj))});
 const duelLabels = (nmA: string, nmB: string) => ["Milieu de terrain", `Attaque de ${nmA} contre défense de ${nmB}`, `Attaque de ${nmB} contre défense de ${nmA}`];
 const livePair = (game: any, uid: string) => (game.state.live?.pairs ?? []).find((p: any) => p.ids.a === uid || p.ids.b === uid);
 const keyOf = (P: any, id: string): "a" | "b" => (P.ids.a === id ? "a" : "b");
@@ -474,8 +487,8 @@ function liveRefresh(game: any, P: any, pl: any[]) {
     if (isGhost(id)) continue;
     const L = buildLineup(pl.filter((p) => p.owner_id === id), S.formation, S.lineup);
     const cap = capFor(game, id, S.captain, L);
-    S.pow = powers(L, cap);
-    S.snap = snapOf(L, cap);
+    S.pow = powers(L, cap, P.adj);
+    S.snap = snapOf(L, cap, P.adj);
   }
   const d0 = Math.min(P.duel, 2);
   P.prev = {};
@@ -506,11 +519,24 @@ async function startLive(game: any, chsIn?: Record<string, any>) {
     const base = 6 + (game.season - 1); // note moyenne du club fantôme
     const sideB = b ? await mk(b) : { uid: null, name: "Équipe fantôme", sim: true, committed: "4-4-2", formation: "4-4-2", tactic: pickOne(Object.keys(TACTICS)), lineup: null, captain: null, card: null, staff: [] as Staff[], playing: null, used: [] as any[], changes: { players: 0, formation: 0 }, pow: { mid: base * 3, att: base * 3, def: base * 5 }, snap: null as any };
     const P: any = { ids: { a, b: b ?? GHOST }, duel: 0, stage: "act", first: a, turn: a, duels: [0, 1, 2].map(() => ({ ra: null, rb: null, ta: false, tb: false, winner: null })), side: { [a]: await mk(a), [b ?? GHOST]: sideB } };
+    // Malus de la manche précédente : un joueur qui a reçu le +1 d'un spectateur perd 1 point pour ce match
+    P.adj = {};
+    for (const k of ["a", "b"] as const) {
+      const uid = P.ids[k];
+      if (isGhost(uid)) continue;
+      for (const pp of pl.filter((x) => x.owner_id === uid)) {
+        const pen = game.state.penalties?.[pp.id];
+        if (!pen) continue;
+        P.adj[pp.id] = (P.adj[pp.id] ?? 0) - 1;
+        delete game.state.penalties[pp.id];
+        pushNotice(game, uid, `⚠️ ${pp.name} (${P.side[uid].name}) joue ce match avec −1 : c'est la contrepartie du +1 reçu grâce à ${pen.byName}.`, [P.ids.a, P.ids.b].filter((x) => !isGhost(x)));
+      }
+    }
     liveRefresh(game, P, pl);
     pairs.push(P);
   }
   for (const g of gps) { g.ready = false; await saveGp(g); }
-  game.state.live = { pairs };
+  game.state.live = { pairs, boosts: {} };
   await saveGame(game);
   await addLog(game.id, "⚽ Coup d'envoi ! Les matchs se jouent en direct : à tour de rôle, chaque manager lance ses dés (domicile d'abord).", "phase");
 }
@@ -610,6 +636,104 @@ async function liveStaff(game: any, uid: string, key: string | null) {
   if (key) { S.playing = S.staff.find((c: Staff) => c.k === key) ?? fail("Tu ne possèdes pas cette carte Staff."); } else S.playing = null;
   await liveAfter(game);
 }
+// Un spectateur peut donner +1 à un titulaire d'une des deux équipes, une fois par match. Ce joueur aura −1 à son prochain match.
+function pushNotice(game: any, uid: string, text: string, to: string[] | null = null) {
+  pushEvent(game, uid, "Info", [], to);
+  game.state.diceLog[game.state.diceLog.length - 1].notice = { text };
+}
+async function liveBoost(game: any, uid: string, pid: string) {
+  if (game.phase !== "match" || !game.state.live) fail("Aucun match en cours.");
+  if (livePair(game, uid)) fail("Tu joues ce match : seuls les spectateurs peuvent donner un coup de pouce.");
+  const LV = game.state.live; LV.boosts ??= {};
+  if (LV.boosts[uid]) fail("Tu as déjà donné ton +1 pendant ce match.");
+  const P = LV.pairs.find((Q: any) => (["a", "b"] as const).some((k) => { const S = Q.side[Q.ids[k]], L = S.lineup; return L && [L.gk, ...L.def, ...L.mid, ...L.att].includes(pid); })) ?? fail("Ce joueur n'est pas sur le terrain.");
+  if (P.stage === "done") fail("Ce match est terminé.");
+  const team = (["a", "b"] as const).map((k) => P.ids[k]).find((u: string) => { const L = P.side[u].lineup; return L && [L.gk, ...L.def, ...L.mid, ...L.att].includes(pid); }) as string;
+  const gps = await getGps(game.id), me = gps.find((g) => g.user_id === uid)!, pp = (await getPlayers(game.id)).find((x) => x.id === pid)!;
+  const byName = `${me.display_name} (${me.club_name})`;
+  P.adj ??= {}; P.adj[pid] = (P.adj[pid] ?? 0) + 1;
+  LV.boosts[uid] = { pid, team };
+  (game.state.penalties ??= {})[pid] = { uid: team, by: uid, byName };
+  pushNotice(game, uid, `🎯 ${pp.name} (${P.side[team].name}) gagne +1 pour ce match grâce à ${byName} ! Il aura −1 à son prochain match.`);
+  await addLog(game.id, `🎯 ${byName} donne +1 à ${pp.name} (${P.side[team].name}) pour ce match.`, "match");
+  await liveAfter(game);
+}
+
+// ---------- Mini-Mercato (entre les matchs aller et retour) ----------
+async function enterMini(game: any) {
+  game.phase = "mini";
+  game.state.mini = { offers: [] };
+  await resetReady(game.id);
+  await saveGame(game);
+  await addLog(game.id, "🤝 Mini-Mercato ! Les matchs aller sont terminés : proposez des joueurs à prix fixe ou des échanges (joueurs + argent) aux autres managers. Les matchs retour commencent quand tout le monde a terminé.", "phase");
+}
+async function endMini(game: any) {
+  game.state.mini = null;
+  game.phase = "match";
+  await resetReady(game.id);
+  await saveGame(game);
+  await restReady(game);
+  await addLog(game.id, "Fin du Mini-Mercato : place aux matchs retour !", "phase");
+}
+const moneyOf = (x: any) => Math.max(0, r2(Number(x) || 0));
+async function miniOffer(game: any, uid: string, b: any) {
+  const M = game.state.mini;
+  if (game.phase !== "mini" || !M) fail("Le Mini-Mercato n'est pas ouvert.");
+  const gps = await getGps(game.id), pl = await getPlayers(game.id), me = gps.find((g) => g.user_id === uid)!;
+  if (me.ready) fail("Tu as déjà terminé ton Mini-Mercato (clique sur « Reprendre » pour continuer).");
+  const to: string | null = b.to ? String(b.to) : null;
+  if (to && (to === uid || !gps.find((g) => g.user_id === to))) fail("Manager inconnu.");
+  const gp = [...new Set<string>(Array.isArray(b.give?.pids) ? b.give.pids : [])], wp = [...new Set<string>(Array.isArray(b.want?.pids) ? b.want.pids : [])];
+  const gm = moneyOf(b.give?.money), wm = moneyOf(b.want?.money);
+  if (gp.some((id) => !pl.find((p) => p.id === id && p.owner_id === uid))) fail("Un des joueurs proposés n'est pas à toi.");
+  if (wp.length && !to) fail("Pour demander des joueurs en échange, choisis un manager.");
+  if (wp.some((id) => !pl.find((p) => p.id === id && p.owner_id === to))) fail("Un des joueurs demandés n'appartient pas à ce manager.");
+  if (!to && (!gp.length || gm > 0 || wm <= 0)) fail("Une vente ouverte à tous propose au moins un joueur contre un prix fixe.");
+  if (!gp.length && !gm) fail("Propose au moins un joueur ou de l'argent.");
+  if (!wp.length && !wm) fail("Demande au moins un joueur ou de l'argent.");
+  if (gm > Number(me.budget)) fail("Ton budget ne permet pas cette offre.");
+  if (M.offers.filter((o: any) => o.from === uid).length >= 8) fail("Tu as déjà 8 offres en cours : annule-en une.");
+  M.offers.push({ id: crypto.randomUUID(), from: uid, to, give: { pids: gp, money: gm }, want: { pids: wp, money: wm }, at: Date.now() });
+  await saveGame(game);
+  const nm = (u: string | null) => (u ? clubOf(gps, u) : "tous les managers");
+  await addLog(game.id, `🤝 Mini-Mercato : ${clubOf(gps, uid)} fait une offre à ${nm(to)}.`, "phase");
+}
+async function miniAccept(game: any, uid: string, offerId: string) {
+  const M = game.state.mini;
+  if (game.phase !== "mini" || !M) fail("Le Mini-Mercato n'est pas ouvert.");
+  const o = M.offers.find((x: any) => x.id === offerId) ?? fail("Cette offre n'existe plus.");
+  if (o.from === uid) fail("Tu ne peux pas accepter ta propre offre.");
+  if (o.to && o.to !== uid) fail("Cette offre ne t'est pas destinée.");
+  const gps = await getGps(game.id), pl = await getPlayers(game.id), A = gps.find((g) => g.user_id === o.from)!, B = gps.find((g) => g.user_id === uid)!;
+  const aHas = (id: string) => pl.find((p) => p.id === id && p.owner_id === A.user_id), bHas = (id: string) => pl.find((p) => p.id === id && p.owner_id === B.user_id);
+  if (o.give.pids.some((id: string) => !aHas(id)) || o.want.pids.some((id: string) => !bHas(id))) fail("Un des joueurs a déjà changé de club : l'offre n'est plus valable.");
+  const netA = r2(o.want.money - o.give.money); // gain d'argent de l'émetteur
+  if (Number(A.budget) + netA < 0) fail("L'émetteur n'a plus les fonds nécessaires.");
+  if (Number(B.budget) - netA < 0) fail("Ton budget ne permet pas cet accord.");
+  const check = (u: string, out: string[], inn: string[], who: string) => {
+    const mine = pl.filter((p) => p.owner_id === u && !out.includes(p.id)).concat(pl.filter((p) => inn.includes(p.id)));
+    if (mine.length < MIN_SQUAD || mine.length > MAX_SQUAD) fail(`${who} doit garder entre ${MIN_SQUAD} et ${MAX_SQUAD} joueurs.`);
+    if (!mine.some((p) => p.position === "GK")) fail(`${who} doit garder au moins un gardien.`);
+  };
+  check(A.user_id, o.give.pids, o.want.pids, A.club_name); check(B.user_id, o.want.pids, o.give.pids, B.club_name);
+  for (const id of o.give.pids) await must(admin.from(T.pl).update({ owner_id: B.user_id }).eq("id", id));
+  for (const id of o.want.pids) await must(admin.from(T.pl).update({ owner_id: A.user_id }).eq("id", id));
+  A.budget = r2(Number(A.budget) + netA); B.budget = r2(Number(B.budget) - netA);
+  await saveGp(A); await saveGp(B);
+  const moved = new Set<string>([...o.give.pids, ...o.want.pids]);
+  M.offers = M.offers.filter((x: any) => x.id !== o.id && ![...x.give.pids, ...x.want.pids].some((id: string) => moved.has(id)));
+  await saveGame(game);
+  const names = (ids: string[]) => ids.map((id) => pl.find((p) => p.id === id)!).map((p) => `${p.name} (${p.position}, ${p.rating})`).join(", ") || "—";
+  await addLog(game.id, `🤝 Accord ! ${A.club_name} cède ${names(o.give.pids)}${o.give.money ? ` + ${o.give.money} M€` : ""} à ${B.club_name} contre ${names(o.want.pids)}${o.want.money ? ` + ${o.want.money} M€` : ""}.`, "phase");
+}
+async function miniCancel(game: any, uid: string, offerId: string) {
+  const M = game.state.mini;
+  if (game.phase !== "mini" || !M) fail("Le Mini-Mercato n'est pas ouvert.");
+  const o = M.offers.find((x: any) => x.id === offerId) ?? fail("Cette offre n'existe plus.");
+  if (o.from !== uid && o.to !== uid) fail("Cette offre ne te concerne pas.");
+  M.offers = M.offers.filter((x: any) => x.id !== offerId);
+  await saveGame(game);
+}
 // L'hôte force la suite : les lancers manquants sont joués automatiquement
 async function liveForce(game: any) {
   for (let i = 0; i < 80 && game.state.live && !game.state.live.pairs.every((P: any) => P.stage === "done"); i++) {
@@ -664,14 +788,17 @@ async function finishLive(game: any) {
   for (const p of pl) if (p.injured > 0 && !injuredNow.includes(p.id)) await must(admin.from(T.pl).update({ injured: p.injured - 1 }).eq("id", p.id));
   for (const g of gps) { g.ready = false; await saveGp(g); }
   game.round += 1;
-  if (game.round > ROUNDS_PER_SEASON) { await endSeason(game); return; }
+  if (game.round > (game.state.schedule?.length ?? ROUNDS_PER_SEASON)) { await endSeason(game); return; }
+  if (game.state.half && game.round === game.state.half + 1) { await enterMini(game); return; }
   await saveGame(game);
+  await restReady(game);
 }
 
 async function resolvePhase(game: any) {
   const key = `${game.phase}:${game.season}:${game.round}`;
   const rows: any[] = await must(admin.from(T.ch).select("*").eq("game_id", game.id).eq("key", key));
   const ch: Record<string, any> = Object.fromEntries(rows.map((r) => [r.user_id, r.payload]));
+  if (game.phase === "mini") return await endMini(game);
   if (game.phase === "match") return await startLive(game, ch);
   if (game.phase === "finance") { game.state.recap = null; return await enterPhase(game, "training"); }
 
@@ -1169,6 +1296,16 @@ async function handle(user: any, b: any) {
     case "live_choose": { await liveChoose(game, user.id, b.first === "me"); return { ok: true }; }
     case "live_formation": { await liveFormation(game, user.id, String(b.formation)); return { ok: true }; }
     case "live_sub": { await liveSub(game, user.id, String(b.line), Number(b.index), String(b.playerId)); return { ok: true }; }
+    case "live_boost": { await liveBoost(game, user.id, String(b.playerId)); return { ok: true }; }
+    case "mini_offer": { await miniOffer(game, user.id, b); return { ok: true }; }
+    case "mini_accept": { await miniAccept(game, user.id, String(b.offerId)); return { ok: true }; }
+    case "mini_cancel": { await miniCancel(game, user.id, String(b.offerId)); return { ok: true }; }
+    case "mini_done": {
+      if (game.phase !== "mini") fail("Le Mini-Mercato n'est pas ouvert.");
+      await must(admin.from(T.gp).update({ ready: true }).eq("game_id", gameId).eq("user_id", user.id));
+      if ((await getGps(gameId)).every((g) => g.ready)) await endMini(game);
+      return { ok: true };
+    }
     case "live_staff": { await liveStaff(game, user.id, b.key ? String(b.key) : null); return { ok: true }; }
     case "forced_sell": {
       await forcedSell(game, user.id, Array.isArray(b.ids) ? b.ids : []);
