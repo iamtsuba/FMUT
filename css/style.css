@@ -341,3 +341,17 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .benchrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .benchc.drag{cursor:grab}.benchc.drag:active{cursor:grabbing}
 .tok.slot{cursor:grab}.tok.slot:hover{outline:2px dashed var(--gold);outline-offset:2px;border-radius:8px}
+
+/* Entraînement : animation de la carte */
+.trainwrap{position:relative;display:inline-block;margin:6px 0 14px}
+.trainc{zoom:1.6;margin:30px 50px}
+.trainc.up .pcard{animation:trainup .9s ease-out;filter:drop-shadow(0 0 22px #2fb344)}
+.trainc.down .pcard{animation:trainshake .6s;filter:drop-shadow(0 0 22px #e5484d)}
+.trainc.same .pcard{animation:trainshake .6s;filter:grayscale(.5) drop-shadow(0 0 14px #8a93a8)}
+.trainfx{position:absolute;left:0;right:0;top:-4px;font-size:28px;font-weight:900;opacity:0;transform:translateY(10px)}
+.trainfx.show{opacity:1;transform:none;transition:all .5s .2s}
+.trainfx.up{color:#2fb344}.trainfx.down{color:#e5484d}.trainfx.same{color:#9aa4bd;font-size:22px}
+.trainres{font-size:17px;line-height:1.7;min-height:56px}
+.trainres .paid{font-weight:800;color:var(--gold);font-size:22px}
+@keyframes trainup{0%{transform:scale(.85) rotateY(90deg)}60%{transform:scale(1.15) rotateY(0)}100%{transform:scale(1)}}
+@keyframes trainshake{0%,100%{transform:translateX(0)}20%{transform:translateX(-10px)}40%{transform:translateX(10px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}

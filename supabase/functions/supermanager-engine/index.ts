@@ -702,15 +702,19 @@ async function resolvePhase(game: any) {
         if (!p || p.rating >= 10) continue;
         const cost = Math.ceil((p.rating + 1) * 1.5);
         if (Number(g.budget) < cost) continue;
-        g.budget = Number(g.budget) - cost;
         // 2 dés : total ≤ note → +0 ; au-dessus jusqu'à 10 → +1 ; 11 → −1 ; 12 → +2
         const pre = TD[g.user_id]?.byPlayer?.[p.id];
         const d1 = pre ? pre[0] : d(6), d2 = pre ? pre[1] : d(6), t = d1 + d2;
         const delta = t <= p.rating ? 0 : t <= 10 ? 1 : t === 11 ? -1 : 2;
         const nr = Math.min(10, Math.max(1, p.rating + delta));
         const before = p.rating; p.rating = nr;
+        // Facturé à 100 % si la note évolue, à 50 % sinon
+        const worked = nr !== before, paid = worked ? cost : r2(cost / 2);
+        g.budget = r2(Number(g.budget) - paid);
         await must(admin.from(T.pl).update({ rating: nr }).eq("id", p.id));
-        await log(`Entraînement : ${p.name} (${g.club_name}) 🎲 ${d1}+${d2} = ${t} → ${delta === 0 ? "aucun progrès" : (delta > 0 ? "+" : "") + delta} (note ${before} → ${nr}, −${cost} M€).`);
+        await log(`Entraînement : ${p.name} (${g.club_name}) \ud83c\udfb2 ${d1}+${d2} = ${t} \u2192 ${!worked ? "aucun progrès" : (nr > before ? "+" : "") + (nr - before)} (note ${before} \u2192 ${nr}, \u2212${paid} M\u20ac${worked ? "" : " · 50 %"}).`);
+        pushEvent(game, g.user_id, "Entraînement", [], [g.user_id]);
+        game.state.diceLog[game.state.diceLog.length - 1].card = { name: p.name, position: p.position, before, after: nr, paid, full: cost, worked };
       }
       await saveGp(g);
     }
@@ -765,7 +769,7 @@ function pushEvent(game: any, uid: string, title: string, groups: any[], to: str
   const L: any[] = (game.state.diceLog ??= []);
   const n = (L.length ? L[L.length - 1].n : 0) + 1;
   L.push({ n, uid, title, groups, to, hand, at: Date.now() });
-  if (L.length > 12) L.splice(0, L.length - 12);
+  if (L.length > 40) L.splice(0, L.length - 40);
 }
 function nextRollers(game: any): string[] {
   const dc = game.state.dice;

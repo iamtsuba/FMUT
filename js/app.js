@@ -1036,7 +1036,30 @@ async function playDiceEvents() {
   DQ.queue.push(...todo);
   if (DQ.busy) return;
   DQ.busy = true;
-  try { while (DQ.queue.length) { const e = DQ.queue.shift(); await showDice(e.groups, e.title, e.hand ? 1500 : 1100, !!e.hand); } } finally { DQ.busy = false; }
+  try { while (DQ.queue.length) { const e = DQ.queue.shift(); if (e.card) await showTrain(e.card); else await showDice(e.groups, e.title, e.hand ? 1500 : 1100, !!e.hand); } } finally { DQ.busy = false; }
+}
+function showTrain(c) {
+  return new Promise((resolve) => {
+    document.getElementById("dicefx")?.remove();
+    const el = document.createElement("div");
+    el.id = "dicefx"; el.className = "solid";
+    const mk = (r) => pcard({ name: c.name, position: c.position, rating: r, owner_id: UID(), injured: 0 }, { full: true });
+    const up = c.after > c.before, down = c.after < c.before, d = c.after - c.before;
+    el.innerHTML = `<div class="dbox"><div class="dtitle">🏋️ Entraînement</div><div class="trainwrap"><div class="trainc">${mk(c.before)}</div><div class="trainfx"></div></div><div class="trainres"></div><div class="dhint muted small">Clique pour continuer</div></div>`;
+    document.body.appendChild(el);
+    const box = el.querySelector(".trainc"), fx = el.querySelector(".trainfx"), res = el.querySelector(".trainres");
+    let done = false;
+    const close = () => { if (done) return; done = true; el.classList.add("out"); setTimeout(() => { el.remove(); resolve(); }, 250); };
+    setTimeout(() => {
+      box.innerHTML = mk(c.after);
+      box.classList.add(up ? "up" : down ? "down" : "same");
+      fx.textContent = up ? `▲ +${d}` : down ? `▼ ${d}` : "= Aucun progrès";
+      fx.className = "trainfx show " + (up ? "up" : down ? "down" : "same");
+      res.innerHTML = `${esc(c.name)} : note <b>${c.before}</b> → <b>${c.after}</b><br><span class="paid">−${c.paid} M€</span> <span class="muted">${c.worked ? "(entraînement facturé à 100 %)" : `(entraînement raté : facturé à 50 % de ${c.full} M€)`}</span>`;
+    }, 900);
+    setTimeout(close, 5200);
+    el.addEventListener("click", () => { if (box.classList.contains("up") || box.classList.contains("down") || box.classList.contains("same")) close(); });
+  });
 }
 function showDice(groups, title, hold = 1800, hand = false) {
   return new Promise((resolve) => {
