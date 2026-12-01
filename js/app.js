@@ -166,6 +166,7 @@ async function loadHome() {
   render();
 }
 async function loadGame(id) {
+  const prevPhase = S.G?.game?.id === id ? S.G.game.phase : null;
   const [g, gps, pl, ma, lg] = await Promise.all([
     sb.from("supermanager_games").select("*").eq("id", id).maybeSingle(),
     sb.from("supermanager_game_players").select("*").eq("game_id", id).order("seat"),
@@ -179,6 +180,8 @@ async function loadGame(id) {
   const k = phaseKey(S.G.game);
   if (S.ui.key !== k || S.ui.gameId !== id) await resetUi(k, id);
   subscribe(id);
+  // Changement de phase : on laisse finir les animations de dés avant d'afficher l'écran suivant
+  if (prevPhase && prevPhase !== g.data.phase) { S.hold = true; try { await playDiceEvents(); } finally { S.hold = false; } }
   render();
   maybeOpenReplay();
   playDiceEvents();
@@ -226,6 +229,7 @@ setInterval(() => { if (S.chId && !V.open && document.visibilityState === "visib
 //  Vues principales
 // ======================================================================
 function render() {
+  if (S.hold) return;
   const user = S.session?.user;
   document.getElementById("topright").innerHTML = user ? `<span class="muted small">${esc(user.email)}</span> &nbsp; <button data-act="logout">Déconnexion</button>` : "";
   if (!user) return void ($app.innerHTML = authView());
@@ -260,6 +264,7 @@ function homeView() {
         <div class="grid g3"><div><label>Joueurs max</label><select id="c-max">${[2, 3, 4, 5, 6].map((n) => `<option ${n === 6 ? "selected" : ""}>${n}</option>`).join("")}</select></div>
         <div><label>Budget de départ (M€)</label><input id="c-budget" type="number" value="120" min="60" max="300"></div>
         <div><label>Gloire à atteindre</label><input id="c-target" type="number" value="40" min="20" max="100"></div></div>
+        <div style="margin-top:10px"><label>Mode de jeu</label><select id="c-real"><option value="0">Joueurs fictifs (noms générés)</option><option value="1">Joueurs réels (table « joueurs »)</option></select></div>
         <p style="margin-top:14px"><button class="primary" data-act="create">Créer le salon</button></p></div>
       <div class="card"><h2>Rejoindre avec un code</h2>
         <div class="grid g3"><div><label>Code d'invitation</label><input id="j-code" maxlength="5" value="${esc(joinCode)}" style="text-transform:uppercase"></div>
@@ -453,7 +458,7 @@ function lobbyPanel() {
     <p class="muted">Lien direct : <b>${esc(location.origin + location.pathname)}#/join/${esc(game.code)}</b></p></div>
     <div class="card"><h2>Managers (${gps.length}/${game.settings.maxPlayers})</h2>
       <table>${gps.map((g) => `<tr><td><span class="dot" style="background:${esc(g.color)}"></span><b>${esc(g.club_name)}</b></td><td>${esc(g.display_name)}</td><td>${g.user_id === game.host_id ? "👑 hôte" : ""}</td></tr>`).join("")}</table>
-      <p class="muted small">Budget de départ : ${game.settings.startBudget} M€ · gloire à atteindre : ${game.settings.targetGloire} · ou 3 titres de champion.</p>
+      <p class="muted small">Budget de départ : ${game.settings.startBudget} M€ · gloire à atteindre : ${game.settings.targetGloire} · ou 3 titres de champion · joueurs ${game.settings.realPlayers ? "réels" : "fictifs"}.</p>
       <div class="row">${host ? `<button class="ok" data-act="start" ${gps.length < 2 ? "disabled" : ""}>Lancer la partie</button>` : `<span class="muted">En attente du lancement par l'hôte…</span><button data-act="leave">Quitter</button>`}</div></div>`;
 }
 
@@ -1110,9 +1115,10 @@ async function playDiceEvents() {
   const todo = L.filter((e) => e.n > DQ.seen[id] && (!e.to || e.to.includes(UID())));
   DQ.seen[id] = Math.max(DQ.seen[id], max);
   DQ.queue.push(...todo);
-  if (DQ.busy) return;
+  if (DQ.busy) return DQ.p;
   DQ.busy = true;
-  try { while (DQ.queue.length) { const e = DQ.queue.shift(); if (e.card) await showTrain(e.card); else if (e.notice) await showNotice(e.notice.text); else await showDice(e.groups, e.title, e.hand ? 1500 : 1100, !!e.hand); } } finally { DQ.busy = false; }
+  let done; DQ.p = new Promise((r) => (done = r));
+  try { while (DQ.queue.length) { const e = DQ.queue.shift(); if (e.card) await showTrain(e.card); else if (e.notice) await showNotice(e.notice.text); else await showDice(e.groups, e.title, e.hand ? 1500 : 1100, !!e.hand); } } finally { DQ.busy = false; done(); }
 }
 function showNotice(text) {
   return new Promise((resolve) => {
@@ -1183,7 +1189,7 @@ const A = {
   }),
   logout: async () => { try { await sb.auth.signOut(); } catch {} S.session = null; S.G = null; S.chId = null; location.hash = "#/"; route(); },
   create: () => run(async () => {
-    const r = await api({ action: "create_game", displayName: val("c-name"), clubName: val("c-club"), settings: { maxPlayers: +val("c-max"), startBudget: +val("c-budget"), targetGloire: +val("c-target") } });
+    const r = await api({ action: "create_game", displayName: val("c-name"), clubName: val("c-club"), settings: { maxPlayers: +val("c-max"), startBudget: +val("c-budget"), targetGloire: +val("c-target"), realPlayers: val("c-real") === "1" } });
     location.hash = "#/game/" + r.gameId;
   }),
   join: () => run(async () => { const r = await api({ action: "join_game", code: val("j-code"), displayName: val("j-name"), clubName: val("j-club") }); location.hash = "#/game/" + r.gameId; }),

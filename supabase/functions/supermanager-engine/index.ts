@@ -83,8 +83,8 @@ const STAFF: Staff[] = [
 const BUILDINGS: Record<string, string> = {
   stadium: "lvl_stadium", training: "lvl_training", scouting: "lvl_scouting", medical: "lvl_medical", // « medical » = Coaching (colonne conservée)
 };
-const FIRST = ["Luc", "Mattéo", "Ravi", "Téo", "Iker", "Nolan", "Bruno", "Dario", "Kofi", "Yann", "Joao", "Elias", "Marco", "Sven", "Idris", "Malo", "Hugo", "Zeno", "Omar", "Axel"];
-const LAST = ["Valdès", "Morel", "Okafor", "Brandt", "Carvalho", "Lemoine", "Santoro", "Kovac", "Duarte", "Nakamura", "Haddad", "Petrov", "Lindqvist", "Moreau", "Bianchi", "Abara", "Fontaine", "Rossi", "Keller", "Varga"];
+const FIRST = ["Luc", "Mattéo", "Ravi", "Téo", "Iker", "Nolan", "Bruno", "Dario", "Kofi", "Yann", "Joao", "Elias", "Marco", "Sven", "Idris", "Malo", "Hugo", "Zeno", "Omar", "Axel", "Adrien", "Alban", "Alexis", "Amaury", "Anas", "Andoni", "Anton", "Arno", "Aurel", "Baptiste", "Basile", "Bastien", "Benoit", "Brice", "Cédric", "Célian", "Charles", "Clément", "Corentin", "Cyril", "Damien", "Daniel", "David", "Diego", "Dylan", "Edgar", "Emilio", "Enzo", "Eric", "Étienne", "Fabien", "Félix", "Florian", "Gabin", "Gaël", "Gaspard", "Gaston", "Gianni", "Gilles", "Gustave", "Hakim", "Hector", "Henri", "Ilyes", "Ismaël", "Jacob", "Jules", "Julien", "Karim", "Kevin", "Kylian", "Lazare", "Léo", "Léon", "Loïc", "Lorenzo", "Louis", "Lucas", "Mathis", "Maxime", "Mehdi", "Milan", "Mohamed", "Nabil", "Nathan", "Nils", "Noé", "Oscar", "Pablo", "Pascal", "Paulo", "Pierre", "Quentin", "Rafael", "Rayan", "Rémi", "Romain", "Samir", "Sacha", "Santiago", "Selim", "Simon", "Soren", "Stefan", "Tariq", "Théo", "Thibault", "Timéo", "Tomás", "Valentin", "Victor", "Vladimir", "Xavier", "Yanis", "Youssef", "Zacharie"];
+const LAST = ["Valdès", "Morel", "Okafor", "Brandt", "Carvalho", "Lemoine", "Santoro", "Kovac", "Duarte", "Nakamura", "Haddad", "Petrov", "Lindqvist", "Moreau", "Bianchi", "Abara", "Fontaine", "Rossi", "Keller", "Varga", "Almeida", "Andersen", "Baptista", "Barbier", "Bastos", "Benali", "Berger", "Blanc", "Bonnet", "Bouchard", "Bourgeois", "Brun", "Caron", "Castillo", "Chevalier", "Costa", "Dubois", "Dumont", "Durand", "Eriksen", "Esposito", "Faure", "Fernandez", "Fischer", "Fournier", "Garnier", "Gauthier", "Gomez", "Gonzalez", "Grimaldi", "Guerin", "Hansen", "Hoffmann", "Ibrahim", "Ivanov", "Jovanovic", "Kaya", "Klein", "Kowalski", "Lacroix", "Lambert", "Laurent", "Lefebvre", "Leroy", "Lopes", "Lucas", "Mancini", "Marchand", "Martin", "Mercier", "Meyer", "Moulin", "Muller", "Navarro", "Neumann", "Nielsen", "Novak", "Olsen", "Ortega", "Pavlov", "Pereira", "Perrin", "Petit", "Picard", "Pinto", "Ramos", "Renard", "Ricci", "Rivera", "Robin", "Rodrigues", "Roussel", "Salvi", "Schmidt", "Silva", "Simon", "Sokolov", "Sousa", "Tessier", "Thomas", "Torres", "Vasseur", "Vidal", "Vincent", "Weber", "Yilmaz", "Zanetti", "Zielinski"];
 const CLUB_A = ["FC", "AS", "Sporting", "Olympique", "Athletic", "Real", "Union"];
 const CLUB_B = ["Valmont", "Brumaire", "Kerdal", "Aurelia", "Montclair", "Solaris", "Port-Sainte", "Haute-Roche", "Ostrava Nova", "Belmare"];
 // Couleurs de club (maillot / détail), choisies après le tirage de l'ordre
@@ -160,24 +160,39 @@ async function claim(id: string): Promise<any> {
 }
 
 function genName(used: Set<string>): string {
-  for (let i = 0; i < 200; i++) {
+  // Aucun doublon : on tire au hasard, puis on parcourt toutes les combinaisons restantes
+  for (let i = 0; i < 300; i++) {
     const n = `${pickOne(FIRST)} ${pickOne(LAST)}`;
     if (!used.has(n)) { used.add(n); return n; }
   }
-  const n = `${pickOne(FIRST)} ${pickOne(LAST)} ${d(99)}`;
-  used.add(n);
-  return n;
+  const start = rnd(FIRST.length * LAST.length);
+  for (let k = 0; k < FIRST.length * LAST.length; k++) {
+    const j = (start + k) % (FIRST.length * LAST.length);
+    const n = `${FIRST[Math.floor(j / LAST.length)]} ${LAST[j % LAST.length]}`;
+    if (!used.has(n)) { used.add(n); return n; }
+  }
+  for (let m = 2; ; m++) { const n = `${pickOne(FIRST)} ${pickOne(LAST)} ${["II", "III", "IV", "V", "VI"][m - 2] ?? m}`; if (!used.has(n)) { used.add(n); return n; } }
+}
+// Répartition des notes : la plupart des joueurs sont moyens, les très bons sont rares.
+// Draft : 17 % de 1-2, 80 % de 3-6, 3 % de 7-8. Autres phases : 13 % de 1-2, 80 % de 3-6, 5 % de 7-8, 1,5 % de 9, 0,5 % de 10.
+function rollRating(draft: boolean): number {
+  const x = rnd(1000);
+  const lo = draft ? 170 : 130, hi = draft ? 970 : 930;
+  if (x < lo) return 1 + rnd(2);
+  if (x < hi) return 3 + rnd(4);
+  if (draft || x < 980) return 7 + rnd(2);
+  return x < 995 ? 9 : 10;
 }
 const genPlayer = (gameId: string, position: string, used: Set<string>, rating?: number, star = false) => ({
   game_id: gameId, owner_id: null, name: genName(used), position,
-  rating: rating ?? (d(4) + d(4) + 1), injured: 0, is_star: star,
+  rating: rating ?? rollRating(false), injured: 0, is_star: star,
 });
 // Un pool = 16 nouvelles cartes, créées au moment où le pool s'ouvre.
 async function makePool(gameId: string) {
   const existing = await getPlayers(gameId);
   const used = new Set<string>(existing.map((p) => p.name));
   const out: any[] = [];
-  for (const [pos, c] of Object.entries(POOL_SPEC)) for (let i = 0; i < c; i++) out.push(genPlayer(gameId, pos, used));
+  for (const [pos, c] of Object.entries(POOL_SPEC)) for (let i = 0; i < c; i++) out.push(genPlayer(gameId, pos, used, rollRating(true)));
   await must(admin.from(T.pl).insert(out));
 }
 
@@ -1031,7 +1046,7 @@ async function repairSquads(game: any) {
         if (!surplus) break;
         await must(admin.from(T.pl).update({ owner_id: null }).eq("id", surplus.id));
         mine = mine.filter((p) => p.id !== surplus.id);
-        const card = { ...genPlayer(game.id, pos, used), owner_id: g.user_id };
+        const card = { ...genPlayer(game.id, pos, used, rollRating(true)), owner_id: g.user_id };
         const ins = await must(admin.from(T.pl).insert(card).select().single()) as any;
         mine.push(ins); pl.push(ins);
         await addLog(game.id, `Ajustement : ${g.club_name} reçoit ${ins.name} (${pos}) à la place de ${surplus.name} pour respecter les postes minimum.`, "draft");
@@ -1091,7 +1106,7 @@ async function mercatoPick(game: any, uid: string, position: string, auto = fals
   if (!auto && m.order[m.turn] !== uid) fail("Ce n'est pas ton tour de choisir un poste.");
   if (!POOL_SPEC[position]) fail("Poste inconnu.");
   const used = new Set<string>((await getPlayers(game.id)).map((p) => p.name));
-  const p = genPlayer(game.id, position, used, d(10));
+  const p = genPlayer(game.id, position, used, rollRating(false));
   const now = Date.now();
   m.status = "auction";
   m.cur = { name: p.name, position, rating: p.rating, bid: 0, leader: null, bids: [], by: m.order[m.turn], startedAt: now, endsAt: now + AUCTION_MS };
@@ -1224,6 +1239,7 @@ async function handle(user: any, b: any) {
         maxPlayers: Math.min(6, Math.max(2, Number(s.maxPlayers) || 6)),
         startBudget: Math.min(300, Math.max(60, Number(s.startBudget) || 120)),
         targetGloire: Math.min(100, Math.max(20, Number(s.targetGloire) || 40)),
+        realPlayers: !!s.realPlayers, // « Joueurs réels » : tirés de la table « joueurs » (à brancher), sinon joueurs fictifs
       };
       let game: any = null;
       for (let i = 0; i < 6 && !game; i++) {
