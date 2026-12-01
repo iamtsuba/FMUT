@@ -384,3 +384,12 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .pen.up{background:#1f8a3b;color:#fff}
 .dbox.ntc{max-width:520px;text-align:center;padding:26px 30px}.ntcb{font-size:20px;line-height:1.4;font-weight:700}
 .offer{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+
+/* Fenêtre Formation : tactique | composition | remplaçants + Staff */
+.pop.wide{max-width:1800px;width:98vw}
+.fm3{display:grid;grid-template-columns:260px minmax(0,1fr) 320px;gap:14px;align-items:start}
+.fm3 .tiles{grid-template-columns:1fr}
+.fm3 .bench{max-height:none;margin-top:0}
+.fm3 .fm-l,.fm3 .fm-r{display:flex;flex-direction:column;gap:14px}
+.fm3 .fm-r .card{margin-bottom:0}
+@media(max-width:1100px){.fm3{grid-template-columns:1fr}}

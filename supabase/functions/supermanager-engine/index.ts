@@ -1109,7 +1109,7 @@ async function mercatoPick(game: any, uid: string, position: string, auto = fals
   const p = genPlayer(game.id, position, used, rollRating(false));
   const now = Date.now();
   m.status = "auction";
-  m.cur = { name: p.name, position, rating: p.rating, bid: 0, leader: null, bids: [], by: m.order[m.turn], startedAt: now, endsAt: now + AUCTION_MS };
+  m.cur = { name: p.name, position, rating: p.rating, bid: 0, leader: null, bids: [], by: m.order[m.turn], pass: [], startedAt: now, endsAt: now + AUCTION_MS };
   await saveGame(game);
   const gps = await getGps(game.id);
   await addLog(game.id, `Mercato — tour ${m.turn + 1}/${m.order.length} : ${clubOf(gps, m.order[m.turn])} choisit un ${position}. ${p.name} (note ${p.rating}) est aux enchères pendant 30 s !`, "phase");
@@ -1129,10 +1129,25 @@ async function mercatoBid(game: any, uid: string, amount: number) {
   const size = (await getPlayers(game.id)).filter((p) => p.owner_id === uid).length;
   if (size >= MAX_SQUAD) fail("Ton effectif est complet (22 joueurs).");
   m.cur.bid = amt; m.cur.leader = uid;
+  m.cur.pass = (m.cur.pass ?? []).filter((u: string) => u !== uid);
   m.cur.bids.unshift({ uid, amount: amt });
   m.cur.bids = m.cur.bids.slice(0, 8);
   if (m.cur.endsAt - now <= EXTEND_MS) m.cur.endsAt = now + EXTEND_MS;
   await saveGame(game);
+}
+// « Pas intéressé » : si tous les managers (hors meneur) passent, l'enchère se termine aussitôt.
+async function mercatoPass(game: any, uid: string) {
+  const m = game.state.mercato;
+  if (game.phase !== "deadline" || !m || m.status !== "auction") fail("Aucune enchère en cours.");
+  if (Date.now() >= m.cur.endsAt) { await mercatoClose(game, false); return; }
+  if (m.cur.leader === uid) fail("Tu mènes l'enchère : tu ne peux pas te désintéresser.");
+  const pass: string[] = (m.cur.pass ??= []);
+  if (!pass.includes(uid)) pass.push(uid);
+  const gps = await getGps(game.id);
+  if (gps.every((g) => g.user_id === m.cur.leader || pass.includes(g.user_id))) {
+    await addLog(game.id, "Mercato : tout le monde est passé, l'enchère se termine.", "phase");
+    await mercatoClose(game, true);
+  } else await saveGame(game);
 }
 async function mercatoClose(game: any, force: boolean) {
   const m = game.state.mercato;
@@ -1371,6 +1386,10 @@ async function handle(user: any, b: any) {
     case "mercato_bid": {
       await mercatoBid(game, user.id, b.amount);
       return { ok: true, now: Date.now() };
+    }
+    case "mercato_pass": {
+      await mercatoPass(game, user.id);
+      return { ok: true };
     }
     case "mercato_close": {
       await mercatoClose(game, false);
