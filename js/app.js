@@ -652,7 +652,7 @@ function deadlinePanel() {
         <div class="tiles">${["GK", "DEF", "MID", "ATT"].map((pos) => `<div class="tile" data-act="mpick" data-pos="${pos}"><div class="ti">${{ GK: "🧤", DEF: "🛡️", MID: "⚙️", ATT: "🎯" }[pos]}</div><b>${POS_LABEL[pos].slice(0, -1)}</b></div>`).join("")}</div>`
       : `<h2>⏳ ${esc(gpOf(turnUid)?.club_name)} choisit un poste…</h2><p class="muted">Tour ${m.turn + 1} sur ${m.order.length}.</p>`;
   } else if (m.status === "auction") {
-    const lead = cur.leader ? gpOf(cur.leader) : null, min = cur.bid + 1, canBid = cur.leader !== UID() && Number(g.budget) >= min;
+    const lead = cur.leader ? gpOf(cur.leader) : null, min = cur.leader ? cur.bid + 1 : Math.ceil(value(cur.rating)), canBid = cur.leader !== UID() && Number(g.budget) >= min;
     const secs = Math.max(0, (cur.endsAt - mNow()) / 1000);
     if (!(S.ui.bid >= min)) S.ui.bid = min;
     main = `<div class="grid g2" style="align-items:center"><div class="center"><div style="zoom:1.35;display:inline-block;margin:6px 0">${pcard({ name: cur.name, position: cur.position, rating: cur.rating, owner_id: null, injured: 0 }, { full: true, sub: `valeur ${value(cur.rating)} M€` })}</div></div>
@@ -660,7 +660,7 @@ function deadlinePanel() {
       <div class="mbest">${lead ? `<b style="color:${esc(lead.color)}">${esc(lead.club_name)}</b> mène avec <b>${cur.bid} M€</b>` : `<span class="muted">Aucune enchère pour l'instant</span>`}</div>
       <div class="row" style="margin:10px 0;gap:8px"><input id="bid" type="number" min="${min}" max="${M(g.budget)}" value="${S.ui.bid}" style="width:130px;font-size:22px" ${canBid ? "" : "disabled"}>
         <button class="ok" data-act="mbid" ${canBid ? "" : "disabled"}>Enchérir</button>
-        ${[1, 5, 10].map((n) => `<button class="ghost" data-act="mquick" data-n="${n}" ${canBid && cur.bid + n <= Number(g.budget) ? "" : "disabled"}>+${n}</button>`).join("")}</div>
+        ${[1, 5, 10].map((n) => `<button class="ghost" data-act="mquick" data-n="${n}" ${canBid && (cur.leader ? cur.bid : min) + n <= Number(g.budget) ? "" : "disabled"}>+${n}</button>`).join("")}</div>
       <p class="muted small">Ton budget : <b>${M(g.budget)} M€</b>${cur.leader === UID() ? " · <b class=\"ok\">tu mènes l'enchère</b>" : ""}. Dans les 10 dernières secondes, une enchère remet le chrono à 10 s.</p>
       <div class="small">${cur.bids.map((b) => `<div>${esc(gpOf(b.uid)?.club_name)} : <b>${b.amount} M€</b></div>`).join("")}</div></div></div>`;
   } else main = `<h2>Mercato terminé</h2>`;
@@ -1087,7 +1087,7 @@ const A = {
   }),
   mpick: (el) => run(async () => { await api({ action: "mercato_pick", gameId: S.G.game.id, position: el.dataset.pos }); await loadGame(S.G.game.id); }),
   mbid: () => run(async () => { const v = +val("bid"); S.ui.bid = v; try { await api({ action: "mercato_bid", gameId: S.G.game.id, amount: v }); } finally { await loadGame(S.G.game.id); } }),
-  mquick: (el) => { S.ui.bid = (S.G.game.state.mercato?.cur?.bid || 0) + +el.dataset.n; run(async () => { await api({ action: "mercato_bid", gameId: S.G.game.id, amount: S.ui.bid }); await loadGame(S.G.game.id); }); },
+  mquick: (el) => { { const c = S.G.game.state.mercato?.cur; S.ui.bid = (c?.leader ? c.bid : Math.ceil(value(c?.rating))) + +el.dataset.n; } run(async () => { await api({ action: "mercato_bid", gameId: S.G.game.id, amount: S.ui.bid }); await loadGame(S.G.game.id); }); },
   scoutdraw: (el) => run(async () => { await api({ action: "scout_draw", gameId: S.G.game.id, position: el.dataset.pos }); await loadGame(S.G.game.id); }),
   start: () => run(async () => { await api({ action: "start_game", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   leave: () => run(async () => { await api({ action: "leave_lobby", gameId: S.G.game.id }); location.hash = "#/"; }),

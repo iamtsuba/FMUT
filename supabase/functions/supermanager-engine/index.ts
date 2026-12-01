@@ -977,6 +977,8 @@ async function mercatoBid(game: any, uid: string, amount: number) {
   const gp = (await getGps(game.id)).find((g) => g.user_id === uid)!;
   const amt = Math.floor(Number(amount));
   if (!(amt >= 1)) fail("Offre invalide.");
+  const start = Math.ceil(value(m.cur.rating)); // mise de départ = valeur du joueur
+  if (!m.cur.leader && amt < start) fail(`La mise de départ est la valeur du joueur : ${start} M€ minimum.`);
   if (amt <= m.cur.bid) fail(`Il faut dépasser l'offre actuelle (${m.cur.bid} M€).`);
   if (amt > Number(gp.budget)) fail("Ton budget ne permet pas cette offre.");
   if (m.cur.leader === uid) fail("Tu mènes déjà cette enchère.");
