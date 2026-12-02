@@ -635,7 +635,7 @@ function trainingPanel() {
   const left$ = Number(g.budget) - total;
   return `<div class="card"><div class="row sp"><h2>Choisis tes joueurs à entraîner</h2><div><b>${S.ui.sel.size}/${slots}</b> sélectionné(s) · coût estimé <b>${total} M€</b> · budget <b>${M(g.budget)} M€</b></div></div>
     <div class="help">🎲 Pour chaque joueur entraîné, 2 dés sont lancés. Total ≤ sa note : +0 · au-dessus jusqu'à 10 : <b>+1</b> · 11 : <b>−1</b> · 12 : <b>+2</b>. Note maximale : 10.</div>
-    <div class="cards" style="margin-top:14px">${r.map((p) => {
+    <div class="cards nozoom" style="margin-top:14px">${r.map((p) => {
       const on = S.ui.sel.has(p.id), full = !on && (S.ui.sel.size >= slots || trainCost(p.rating) > left$), max = p.rating >= 10;
       return pcard(p, { click: !full && !max, act: "toggle", data: { set: "sel", id: p.id, max: slots }, sel: on, dim: full || max, sub: max ? "note max" : `${trainCost(p.rating)} M€ · ${trainOdds(p.rating)}`, tag: on ? "✓" : "" });
     }).join("")}</div><p style="margin-top:16px">${readyBtn()}</p></div>`;
@@ -1418,7 +1418,7 @@ const CZ = { cur: null, t: null };
 function czHide() { clearTimeout(CZ.t); CZ.cur = null; document.getElementById("cardzoom")?.remove(); }
 document.addEventListener("mouseover", (e) => {
   const c = e.target.closest?.(".pcard");
-  if (!c || c.closest("#cardzoom") || c.closest("#dicefx") || c.closest(".cards.pool") || c.classList.contains("ghost")) { if (CZ.cur) czHide(); return; }
+  if (!c || c.closest("#cardzoom") || c.closest("#dicefx") || c.closest(".cards.pool") || c.closest(".nozoom") || c.classList.contains("ghost")) { if (CZ.cur) czHide(); return; }
   if (CZ.cur === c) return;
   czHide(); CZ.cur = c;
   CZ.t = setTimeout(() => {
