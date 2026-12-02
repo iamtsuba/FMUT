@@ -1115,14 +1115,51 @@ const DQ = { seen: {}, queue: [], busy: false };
 async function playDiceEvents() {
   const G = S.G; if (!G) return;
   const id = G.game.id, L = G.game.state?.diceLog || [], max = L.length ? L[L.length - 1].n : 0;
-  if (DQ.seen[id] === undefined) { DQ.seen[id] = max; return; }
+  if (DQ.seen[id] === undefined) { DQ.seen[id] = max; playGoals(); return; }
   const todo = L.filter((e) => e.n > DQ.seen[id] && (!e.to || e.to.includes(UID())));
   DQ.seen[id] = Math.max(DQ.seen[id], max);
   DQ.queue.push(...todo);
   if (DQ.busy) return DQ.p;
   DQ.busy = true;
   let done; DQ.p = new Promise((r) => (done = r));
-  try { while (DQ.queue.length) { const e = DQ.queue.shift(); if (e.card) { if (e.card.after !== e.card.before) await showTrain(e.card); } else if (e.notice) await showNotice(e.notice.text); else await showDice(e.groups, e.title, e.hand ? 1500 : 1100, !!e.hand); } } finally { DQ.busy = false; done(); }
+  try { for (;;) { while (DQ.queue.length) { const e = DQ.queue.shift(); if (e.card) { if (e.card.after !== e.card.before) await showTrain(e.card); } else if (e.notice) await showNotice(e.notice.text); else await showDice(e.groups, e.title, e.hand ? 1500 : 1100, !!e.hand); } await playGoals(); if (!DQ.queue.length) break; } } finally { DQ.busy = false; done(); }
+}
+
+const GS = {};
+async function playGoals() {
+  const G = S.G, st = G?.game?.state;
+  if (!st?.live) return;
+  const P = liveMine() || st.live.pairs[0]; if (!P) return;
+  const key = `${G.game.id}:${G.game.season}:${G.game.round}:${P.ids.a}`;
+  if (GS[key] === undefined) { GS[key] = P.duel; return; }
+  while (GS[key] < P.duel) {
+    const i = GS[key]++, w = P.duels[i].winner; if (!w) continue;
+    const ga = P.duels.slice(0, i + 1).filter((t) => t.winner === "A").length, gb = P.duels.slice(0, i + 1).filter((t) => t.winner === "B").length;
+    await showGoal(P.side[P.ids[w === "A" ? "a" : "b"]].name, P.side[P.ids.a].name, P.side[P.ids.b].name, ga, gb);
+  }
+}
+function showGoal(scorer, nmA, nmB, ga, gb) {
+  return new Promise((resolve) => {
+    document.getElementById("dicefx")?.remove();
+    const el = document.createElement("div");
+    el.id = "dicefx"; el.className = "solid goalfx";
+    el.innerHTML = `<div class="dbox"><div class="goalscene"><div class="gnet"></div><div class="gpost l"></div><div class="gpost r"></div><div class="gbar"></div><div class="gball">⚽</div></div><div class="gbut">BUT !</div><div class="gwho">${esc(scorer)}</div><div class="gscore"><span>${esc(nmA)}</span> <b>${ga}</b> – <b>${gb}</b> <span>${esc(nmB)}</span></div></div>`;
+    document.body.appendChild(el);
+    let done = false;
+    const close = () => { if (done) return; done = true; el.classList.add("out"); setTimeout(() => { el.remove(); resolve(); }, 250); };
+    setTimeout(close, 3600);
+    el.addEventListener("click", close);
+  });
+}
+function askConfirm(text, yes = "Confirmer") {
+  return new Promise((resolve) => {
+    document.getElementById("dicefx")?.remove();
+    const el = document.createElement("div");
+    el.id = "dicefx"; el.className = "solid";
+    el.innerHTML = `<div class="dbox ntc" style="cursor:default"><div class="ntcb">${esc(text)}</div><div class="row" style="justify-content:center;gap:10px;margin-top:18px"><button class="ok" data-y="1">${esc(yes)}</button><button class="ghost" data-y="0">Annuler</button></div></div>`;
+    document.body.appendChild(el);
+    el.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; el.remove(); resolve(b.dataset.y === "1"); });
+  });
 }
 function showNotice(text) {
   return new Promise((resolve) => {
@@ -1229,7 +1266,7 @@ const A = {
   pickcolor: (el) => run(async () => { await api({ action: "pick_color", gameId: S.G.game.id, key: el.dataset.k }); await loadGame(S.G.game.id); }),
   roll: () => run(async () => { await api({ action: "roll_order", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   watchpair: (el) => { S.view.watch = +el.dataset.k; V.liveCache = ""; renderLive(); },
-  boost: (el) => { if (!confirm(`Donner +1 à ${el.dataset.pname} pour ce match ? (une seule fois ; il aura −1 à son prochain match)`)) return; run(async () => { await api({ action: "live_boost", gameId: S.G.game.id, playerId: el.dataset.pid }); await loadGame(S.G.game.id); }); },
+  boost: async (el) => { if (!(await askConfirm(`Donner +1 à ${el.dataset.pname} pour ce match ? (une seule fois ; il aura −1 à son prochain match)`, "Donner +1"))) return; run(async () => { await api({ action: "live_boost", gameId: S.G.game.id, playerId: el.dataset.pid }); await loadGame(S.G.game.id); }); },
   minidone: () => run(async () => { await api({ action: "mini_done", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   mgive: (el) => { miniSync(); const u = mini(); u.give.has(el.dataset.id) ? u.give.delete(el.dataset.id) : u.give.add(el.dataset.id); render(); },
   mwant: (el) => { miniSync(); const u = mini(); u.want.has(el.dataset.id) ? u.want.delete(el.dataset.id) : u.want.add(el.dataset.id); render(); },

@@ -413,3 +413,16 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .fm3 .linebar .v{font-size:20px}
 .fm3 .card p.muted{margin:6px 0 0}
 .fm3 + p{margin:6px 0 0}
+
+/* Animation de but */
+.goalscene{position:relative;width:360px;height:200px;margin:0 auto 10px}
+.gnet{position:absolute;left:60px;right:60px;top:20px;height:130px;background:repeating-linear-gradient(0deg,#ffffff40 0 2px,transparent 2px 12px),repeating-linear-gradient(90deg,#ffffff40 0 2px,transparent 2px 12px);border:4px solid #fff;border-bottom:0;border-radius:4px;animation:gshake .5s 1.1s}
+.gpost{display:none}.gbar{display:none}
+.gball{position:absolute;font-size:44px;left:-20px;bottom:-10px;animation:gball 1.15s cubic-bezier(.3,.7,.4,1) forwards}
+@keyframes gball{0%{transform:translate(0,0) scale(1.6) rotate(0)}70%{transform:translate(190px,-110px) scale(.8) rotate(540deg)}100%{transform:translate(180px,-105px) scale(.6) rotate(720deg);opacity:1}}
+@keyframes gshake{0%,100%{transform:none}25%{transform:translateX(-6px) scaleY(1.04)}60%{transform:translateX(6px) scaleY(1.04)}}
+.gbut{font-size:78px;font-weight:900;letter-spacing:6px;color:var(--gold);text-shadow:0 0 28px #f6c453aa;opacity:0;animation:gbut .5s 1.1s cubic-bezier(.2,1.6,.4,1) forwards}
+@keyframes gbut{from{opacity:0;transform:scale(.2)}to{opacity:1;transform:scale(1)}}
+.gwho{font-size:22px;font-weight:800;opacity:0;animation:gfade .4s 1.5s forwards}
+.gscore{margin-top:10px;font-size:28px;opacity:0;animation:gfade .4s 1.8s forwards}.gscore b{font-size:42px;color:var(--gold);margin:0 6px}.gscore span{font-size:18px;color:var(--mut)}
+@keyframes gfade{to{opacity:1}}
