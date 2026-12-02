@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap');
 /* SuperManager — thème PC (grand écran) */
 :root{--bg:#0b1020;--bg2:#10172b;--card:#161e36;--card2:#1c2645;--line:#2b3862;--txt:#eef2fb;--mut:#93a0c4;--acc:#4f8cff;--acc2:#7aa8ff;--ok:#2fb344;--warn:#f5a524;--bad:#e5484d;--gold:#f6c453}
 *{box-sizing:border-box}
@@ -81,21 +82,13 @@ tr.me td{background:rgba(79,140,255,.12)}
 .pcard.sel{outline:3px solid #fff;transform:translateY(-6px)}
 .pcard.dim{opacity:.38;filter:grayscale(.6)}
 .pcard.inj{filter:grayscale(.8)}
-.pcard .top1{display:flex;justify-content:space-between;align-items:flex-start;position:relative}
-.pcard .rate{font-size:34px;font-weight:900;line-height:1;text-shadow:0 2px 4px #0008}
-.pcard .pp{font-size:11px;font-weight:800;letter-spacing:.06em;background:#0008;border-radius:6px;padding:2px 6px}
-.pcard .face{flex:1;display:flex;align-items:center;justify-content:center;position:relative}
-.pcard .face svg{width:78px;height:78px;filter:drop-shadow(0 4px 4px #0009)}
-.pcard .nm{font-weight:800;font-size:13px;text-align:center;text-transform:uppercase;letter-spacing:.03em;border-top:1px solid #fff5;padding-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pcard .sub{font-size:11px;text-align:center;opacity:.9;min-height:15px}
 .pcard .tag{position:absolute;right:6px;bottom:42px;font-size:10px;font-weight:800;background:#000a;border-radius:5px;padding:1px 5px}
 .pcard .cross{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:44px;background:#300a}
-.pcard.mini{width:100px;height:136px;padding:6px 7px}.pcard.mini .rate{font-size:26px}.pcard.mini .face svg{width:56px;height:56px}.pcard.mini .nm{font-size:11px}
 .slotempty{width:100px;height:136px;border:2px dashed #ffffff77;border-radius:14px;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#ffffffcc;font-weight:700;background:#0003;cursor:pointer}
 .slotempty.sel{border-color:var(--gold);background:#f6c45333}
 .squadboard .line{display:flex;gap:10px;flex-wrap:nowrap;margin-bottom:14px;align-items:flex-start}
 .squadboard .line>.cards{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:8px}
-.squadboard .pcard{width:104px;height:144px;padding:6px 7px}.squadboard .pcard .rate{font-size:26px}.squadboard .pcard .face svg{width:56px;height:56px}.squadboard .pcard .nm{font-size:11px}
+.squadboard .pcard{width:104px;height:144px;font-size:10.5px}
 .squadboard .lbl{width:78px;flex:none;color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.06em;padding-top:6px}
 .empty{width:132px;height:182px;border:2px dashed var(--line);border-radius:14px;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:13px}
 
@@ -169,9 +162,7 @@ tr.me td{background:rgba(79,140,255,.12)}
 .mvfoot{display:flex;justify-content:space-between;align-items:center;margin-top:14px}
 
 .pcard.tiny{width:84px;height:116px;padding:5px 6px;border-radius:11px}
-.pcard.tiny .rate{font-size:23px}.pcard.tiny .pp{font-size:9px;padding:1px 4px}.pcard.tiny .face svg{width:46px;height:46px}.pcard.tiny .nm{font-size:10px;padding-top:2px}.pcard.tiny .sub{display:none}
 .pcard.nano{width:64px;height:86px;padding:4px 5px;border-radius:9px}
-.pcard.nano .rate{font-size:19px}.pcard.nano .pp{display:none}.pcard.nano .face svg{width:34px;height:34px}.pcard.nano .nm{font-size:9px;border:0;padding:0}.pcard.nano .sub{display:none}
 .pcard.ghost{--c1:#6b7490;--c2:#2c3350;opacity:.7}
 .tok .pen{font-size:10px}
 .pitchwrap{margin-bottom:6px}
@@ -201,11 +192,6 @@ tr.me td{background:rgba(79,140,255,.12)}
 .mdl-left h3,.mdl-right h3{margin:0}
 .mdl .cards.pool{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:10px;flex:1;min-height:0}
 .mdl .cards.pool .pcard{width:100%;height:100%;min-height:0;padding:8px 9px}
-.mdl .cards.pool .pcard .rate{font-size:clamp(22px,2.6vw,38px)}
-.mdl .cards.pool .pcard .pp{font-size:clamp(10px,.9vw,13px)}
-.mdl .cards.pool .pcard .face{min-height:0}
-.mdl .cards.pool .pcard .face svg{width:min(70%,96px);height:auto;max-height:100%}
-.mdl .cards.pool .pcard .nm{font-size:clamp(10px,1vw,14px)}
 .mdl .cards.pool .pcard .sub{display:block;font-size:clamp(10px,.9vw,13px)}
 .mdl-right{justify-content:space-between}
 .mline{margin:0}.mline .lbl{margin-bottom:4px}
@@ -305,8 +291,6 @@ html{color-scheme:dark}
 .lside .bcard .bname{font-size:16px}
 .lside .bcard .bcost{font-size:11px;margin-bottom:6px}
 
-.pcard .fin{display:flex;justify-content:space-between;font-size:9px;padding:0 5px;color:#eef2fb;opacity:.9;line-height:1.1;white-space:nowrap}
-.pcard.tiny .fin{font-size:8px;padding:0 3px}
 button.bigdice{font-size:22px;padding:16px 34px}
 #dicefx{position:fixed;inset:0;z-index:300;background:#02050dd9;display:flex;align-items:center;justify-content:center;transition:opacity .25s;cursor:pointer}
 #dicefx.out{opacity:0}
@@ -402,8 +386,6 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .fm3 .help{padding:4px 10px;font-size:12px}
 .fm3 .pitch{aspect-ratio:auto;height:clamp(340px,calc(100vh - 330px),720px);margin:8px 0}
 .fm3 .pitch .pcard.tiny{width:68px;height:94px;padding:4px 5px}
-.fm3 .pitch .pcard.tiny .rate{font-size:19px}
-.fm3 .pitch .pcard.tiny .face svg{width:36px;height:36px}
 .fm3 .pitch .slotempty{width:68px!important;height:94px!important}
 .fm3 .tile{padding:8px 10px;display:flex;flex-direction:column;gap:2px}
 .fm3 .tile .ti{font-size:20px;line-height:1}
@@ -431,6 +413,38 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .cards.mcards{display:flex}
 .offer .mcards{margin:4px 6px}
 
-.pcard .flag{position:absolute;right:4px;bottom:2px;width:26px;height:26px;border-radius:50%;object-fit:cover;border:2px solid #fff;box-shadow:0 2px 5px #0008;background:#fff}
-.pcard.tiny .flag{width:17px;height:17px;border-width:1.5px;right:2px}
-.pcard.mini .flag{width:14px;height:14px;border-width:1px}
+
+/* ===== Cartes joueurs : nouveau design (fond teinté, nom et note en couleur, silhouette, drapeau, bandeau) ===== */
+.pcard{--bg:#ffe5e5;--ac:#ec2f3c;font-family:"Fredoka","Segoe UI",sans-serif;font-size:13px;width:132px;height:182px;padding:0;border:4px solid #fff;border-radius:16px;background:var(--bg);color:var(--ac);box-shadow:0 5px 14px #0008;overflow:hidden;align-items:stretch}
+.pcard::before{display:none}
+.pcard.pos-GK{--bg:#ffe5e5;--ac:#ec2f3c}
+.pcard.pos-DEF{--bg:#e3edff;--ac:#2f6fe4}
+.pcard.pos-MID{--bg:#fff3cf;--ac:#d99a00}
+.pcard.pos-ATT{--bg:#ddf6e5;--ac:#1fa653}
+.pcard.ghost{--bg:#e4e7ef;--ac:#6b7490;opacity:.75}
+.pcard .pp{position:absolute;top:3px;left:4px;font-size:.6em;font-weight:700;background:var(--ac);color:#fff;border-radius:5px;padding:1px 5px;z-index:2;letter-spacing:.04em}
+.pcard .top1{display:contents}
+.pcard .nm{order:1;font-weight:700;font-size:1.15em;text-align:center;text-transform:none;letter-spacing:0;border:0;padding:6px 4px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcard .rate{order:2;font-size:4em;font-weight:700;line-height:1;text-align:center;text-shadow:none;margin-top:2px}
+.pcard .face{order:3;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative;padding-bottom:1.2em}
+.pcard .face svg{height:100%;width:auto;max-width:80%;filter:none}
+.pcard .flag{position:absolute;left:50%;bottom:.1em;transform:translateX(-50%);width:2.3em;height:2.3em;border-radius:50%;object-fit:cover;border:2px solid #111;background:#fff}
+.pcard .sub{order:4;font-size:.8em;text-align:center;min-height:0;padding:0 3px 2px;color:var(--ac)}
+.pcard .fin{order:5;display:flex;justify-content:space-around;align-items:center;gap:4px;background:var(--ac);color:#fff;font-weight:700;font-size:.95em;line-height:1;padding:.5em .3em;opacity:1;margin:0}
+.pcard .fin span{display:inline-flex;align-items:center;gap:.3em}
+.pcard .fin svg{width:1.6em;height:1.6em;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pcard .tag{bottom:36px}
+.pcard.mini{width:100px;height:136px;font-size:10.5px}.pcard.mini .rate{font-size:3.4em}
+.pcard.tiny{width:84px;height:116px;font-size:9px;border-width:3px;border-radius:12px}.pcard.tiny .rate{font-size:3.3em}.pcard.tiny .sub{display:none}.pcard.tiny .fin{padding:.4em .2em}.pcard.tiny .pp{font-size:.7em}
+.pcard.nano{width:64px;height:86px;font-size:7.5px;border-width:2px;border-radius:9px}.pcard.nano .rate{font-size:3em}.pcard.nano .fin,.pcard.nano .sub,.pcard.nano .pp{display:none}.pcard.nano .face{padding-bottom:0}.pcard.nano .flag{display:none}
+.mdl .cards.pool .pcard{font-size:clamp(10px,1vw,14px)}
+.mdl .cards.pool .pcard .sub{display:block}
+.fm3 .pitch .pcard.tiny{width:68px;height:94px;font-size:7.5px}
+.pcard .face{padding:0 0 0;overflow:hidden}
+.pcard .face svg{height:112%;max-width:90%;margin-top:.4em}
+.pcard .flag{bottom:.2em}
+.pcard .nm{padding-left:1.6em;padding-right:1.6em}
+.pcard .fin{font-size:.9em}
+.pcard.tiny .fin{font-size:.82em;gap:1px;padding:.35em .1em}.pcard.tiny .fin svg{width:1.3em;height:1.3em}.pcard.tiny .nm{padding:4px 1px 0;font-size:1.05em}.pcard.tiny .pp{display:none}
+.pcard.mini .pp{display:none}.pcard.mini .nm{padding:5px 2px 0}
+.pcard.tiny,.pcard.nano,.pcard.mini,.squadboard .pcard,.mdl .cards.pool .pcard,.fm3 .pitch .pcard.tiny{padding:0!important}

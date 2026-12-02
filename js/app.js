@@ -105,6 +105,9 @@ function faceSvg(name, jersey) {
   return `<svg viewBox="0 0 64 64"><path d="M10 64c0-15 10-24 22-24s22 9 22 24z" fill="${jersey}" stroke="#0007" stroke-width="2"/><path d="M26 40l6 9 6-9" fill="#fff" opacity=".85"/><circle cx="32" cy="23" r="11" fill="${skin}"/><path d="M20.5 22c0-9 7-12.5 11.5-12.5S43.500 13 43.5 22c-4-3.500-8-4.500-11.500-4.500S24.500 18.500 20.500 22z" fill="${hair}"/></svg>`;
 }
 const tier = (r) => (r >= 10 ? "t-star" : r >= 9 ? "t-elite" : r >= 7 ? "t-gold" : r >= 5 ? "t-silver" : "t-bronze");
+const SIL = `<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 99C10 76 28 68 50 68s40 8 40 31"/><path d="M34 46C32 24 42 14 56 16c8 1 13 6 13 14 0 4-1 8-2 12 1 12-7 24-17 24s-18-12-18-20z"/><path d="M36 30c8 2 16 1 22-5 0 6 4 9 10 10M30 42c-3 0-5 3-4 6s4 4 7 3M70 42c3 0 5 3 4 6s-4 4-7 3"/></svg>`;
+const HS = `<svg viewBox="0 0 24 24"><path d="M2 8l5-2 4 2 3-1 4 1 4 1v6l-3 1-5 4-3-1-3 1-3-3-3-1z"/><path d="M8 11l3 3 3-2 4 3M11 8l4 3"/></svg>`;
+const BN = `<svg viewBox="0 0 24 24"><circle cx="6.5" cy="15.5" r="4"/><circle cx="17.5" cy="15.5" r="4"/><path d="M9 12l1-7h4l1 7M10.5 15.5h3"/></svg>`;
 const COUNTRIES = ["fr", "es", "pt", "it", "de", "gb-eng", "nl", "be", "br", "ar", "uy", "co", "ma", "sn", "ci", "ng", "gh", "cm", "dz", "tn", "hr", "rs", "pl", "se", "dk", "ch", "jp", "kr", "us", "mx", "tr", "eg"];
 const flagOf = (p) => { const c = String(p.country || p.country_code || "").toLowerCase(); return c || COUNTRIES[hash(p.name + "~") % COUNTRIES.length]; };
 function pcard(p, o = {}) {
@@ -114,9 +117,9 @@ function pcard(p, o = {}) {
   const attrs = Object.entries(o.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(" ");
   return `<div class="pcard ${o.size || ""} ${tier(p.rating)} pos-${p.position} ${o.click ? "click" : ""} ${o.sel ? "sel" : ""} ${o.dim ? "dim" : ""} ${p.injured > 0 ? "inj" : ""} ${o.ghost ? "ghost" : ""}" ${o.act ? `data-act="${o.act}"` : ""} ${attrs} ${o.drag ? 'draggable="true"' : ""}>
     <div class="top1"><div class="rate">${o.ghost ? "?" : r}</div><span class="pp">${p.position}</span></div>
-    <div class="face">${faceSvg(p.name, jersey)}${o.ghost ? "" : `<img class="flag" alt="" src="https://flagcdn.com/w40/${flagOf(p)}.png" onerror="this.remove()">`}</div>
+    <div class="face">${SIL}${o.ghost ? "" : `<img class="flag" alt="" src="https://flagcdn.com/w40/${flagOf(p)}.png" onerror="this.remove()">`}</div>
     <div class="nm">${esc(o.full ? p.name : surname(p.name))}</div>
-    ${o.ghost ? "" : `<div class="fin" title="Salaire par saison · valeur marchande"><span>💶 ${M(salary(p.rating))}</span><span>💰 ${M(value(p.rating))}</span></div>`}
+    ${o.ghost ? "" : `<div class="fin" title="Valeur marchande · salaire par saison"><span>${HS}${M(value(p.rating))}M</span><span>${BN}${M(salary(p.rating))}M</span></div>`}
     <div class="sub">${o.sub ?? ""}</div>
     ${o.tag ? `<span class="tag">${o.tag}</span>` : ""}
     ${p.injured > 0 ? `<div class="cross">🩹<span style="font-size:13px;margin-left:4px">${p.injured}</span></div>` : ""}
