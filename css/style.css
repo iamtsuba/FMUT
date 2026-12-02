@@ -513,3 +513,5 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .fm3 .pitch .tok .pcard.tiny .face{gap:.35em;justify-content:center}
 .fm3 .pitch .tok .pcard.tiny .flag,.fm3 .pitch .tok .pcard.tiny .club,.fm3 .pitch .tok .pcard.tiny img.club.logo{width:2.9em;height:2.9em}
 .fm3 .pitch .tok .pcard.tiny .club.crest{width:4.7em;height:4.7em}
+.pitch svg.links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.pitch svg.links line{stroke-width:3.5;stroke-linecap:round;vector-effect:non-scaling-stroke}

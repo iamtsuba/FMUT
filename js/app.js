@@ -109,7 +109,6 @@ const SIL = `<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke
 const HS = `<svg viewBox="0 0 24 24"><path d="M2 8l5-2 4 2 3-1 4 1 4 1v6l-3 1-5 4-3-1-3 1-3-3-3-1z"/><path d="M8 11l3 3 3-2 4 3M11 8l4 3"/></svg>`;
 const BN = `<svg viewBox="0 0 24 24"><circle cx="6.5" cy="15.5" r="4"/><circle cx="17.5" cy="15.5" r="4"/><path d="M9 12l1-7h4l1 7M10.5 15.5h3"/></svg>`;
 const COUNTRIES = ["fr", "es", "pt", "it", "de", "gb-eng", "nl", "be", "br", "ar", "uy", "co", "ma", "sn", "ci", "ng", "gh", "cm", "dz", "tn", "hr", "rs", "pl", "se", "dk", "ch", "jp", "kr", "us", "mx", "tr", "eg"];
-const flagOf = (p) => { const c = String(p.country || p.country_code || "").toLowerCase(); return c || COUNTRIES[hash(p.name + "~") % COUNTRIES.length]; };
 // Clubs réels (écusson : logo_url s'il est renseigné, sinon pastille aux couleurs du club)
 const REAL_CLUBS = {};
 async function loadClubs() {
@@ -123,7 +122,13 @@ const realBadge = (name) => {
   if (!c) return `<span class="club" title="${esc(name)}">${esc(String(name).split(/[\s-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase())}</span>`;
   return `<span class="club crest" style="background:linear-gradient(135deg,${esc(c.color1)} 55%,${esc(c.color2)} 55%)" title="${esc(name)}">${esc(c.short)}</span>`;
 };
-const clubBadge = (g) => `<span class="club" style="${g ? `background:${esc(g.color || "#4f8cff")}` : ""}" title="${g ? esc(g.club_name) : "Sans club"}">${g ? esc(String(g.club_name || "?").split(/[\s-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase()) : "–"}</span>`;
+const flagOf = (p) => countryOf(p);
+const FCLUBS = [["Valmont", "#c8102e"], ["Brumaire", "#1d4ed8"], ["Kerdal", "#f59e0b"], ["Aurelia", "#16a34a"], ["Montclair", "#7c3aed"], ["Solaris", "#ea580c"], ["Port-Sainte", "#0891b2"], ["Haute-Roche", "#475569"], ["Ostrava Nova", "#be185d"], ["Belmare", "#0f766e"]];
+const metaOf = (p) => (p && p.id && S.G?.pl?.find((x) => x.id === p.id)) || p || {};
+const clubOf = (p) => { const m = metaOf(p), real = m.club; if (real) return { name: String(real), color: REAL_CLUBS[real]?.color1 || "#4f8cff" }; const f = FCLUBS[hash(String(p.name) + "#c") % FCLUBS.length]; return { name: f[0], color: f[1] }; };
+const countryOf = (p) => { const m = metaOf(p), c = String(m.country || m.country_code || "").toLowerCase(); return c || COUNTRIES[hash(String(p.name) + "~") % COUNTRIES.length]; };
+const clubBadge = (g) => `<span class="club" style="background:${esc(g.color)}" title="${esc(g.name)}">${esc(g.name.split(/[\s-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase())}</span>`;
+
 function pcard(p, o = {}) {
   const owner = p.owner_id ? gpOf(p.owner_id) : null;
   const jersey = o.jersey || owner?.color || ["#4f8cff", "#e5484d", "#2fb344", "#f5a524"][hash(p.name) % 4];
@@ -132,7 +137,7 @@ function pcard(p, o = {}) {
   return `<div class="pcard ${o.size || ""} ${tier(p.rating)} pos-${p.position} ${o.click ? "click" : ""} ${o.sel ? "sel" : ""} ${o.dim ? "dim" : ""} ${p.injured > 0 ? "inj" : ""} ${o.ghost ? "ghost" : ""}" ${o.act ? `data-act="${o.act}"` : ""} ${attrs} data-main="${p.rating}" ${o.drag ? 'draggable="true"' : ""}>
     <div class="top1"><div class="rate">${o.ghost ? "?" : r}</div><span class="pp">${p.position}</span></div>
     ${!o.ghost && secPos(p) ? `<div class="rate2 sec-${secPos(p)}" title="Note au poste secondaire">${p.ratings[secPos(p)]}</div>` : ""}
-    <div class="face">${o.ghost ? "" : `<img class="flag" alt="" src="https://flagcdn.com/w40/${flagOf(p)}.png" onerror="this.style.visibility='hidden'">`}${SIL}${o.ghost ? "" : p.club ? realBadge(p.club) : clubBadge(owner)}</div>
+    <div class="face">${o.ghost ? "" : `<img class="flag" alt="" src="https://flagcdn.com/w40/${flagOf(p)}.png" onerror="this.style.visibility='hidden'">`}${SIL}${o.ghost ? "" : p.club ? realBadge(p.club) : clubBadge(clubOf(p))}</div>
     <div class="nm">${esc(o.full ? p.name : surname(p.name))}</div>
     ${o.ghost ? "" : `<div class="fin" title="Valeur marchande · salaire par saison"><span>${HS}${M(value(p.rating))}M</span><span>${BN}${M(salary(p.rating))}M</span></div>`}
     <div class="sub">${o.sub ?? ""}</div>
@@ -145,6 +150,27 @@ function pitchLines() {
     <rect x="1" y="1" width="103" height="66"/><line x1="52.5" y1="1" x2="52.5" y2="67"/><circle cx="52.5" cy="34" r="9.15"/><circle cx="52.5" cy="34" r=".6" fill="#fff"/>
     <rect x="1" y="13.85" width="16.5" height="40.3"/><rect x="1" y="24.85" width="5.5" height="18.3"/><circle cx="11" cy="34" r=".5" fill="#fff"/>
     <rect x="87.5" y="13.85" width="16.5" height="40.3"/><rect x="98.5" y="24.85" width="5.5" height="18.3"/><circle cx="94" cy="34" r=".5" fill="#fff"/></svg>`;
+}
+const LINKS = {
+  "4-3-3": "A1-A2,A2-A3,A1-M1,A2-M1,A2-M2,A2-M3,A3-M3,M1-M2,M2-M3,M1-D1,M1-D2,M2-D2,M2-D3,M3-D3,M3-D4,D1-D2,D2-D3,D3-D4,D2-G,D3-G",
+  "4-4-2": "A1-A2,A1-M1,A1-M2,A2-M3,A2-M4,M1-M2,M2-M3,M3-M4,M1-D1,M2-D2,M3-D3,M4-D4,D1-D2,D2-D3,D3-D4,D2-G,D3-G",
+  "3-5-2": "A1-A2,A1-M1,A1-M2,A2-M1,A2-M5,M1-M3,M1-M4,M2-M3,M3-M4,M4-M5,M2-D1,M3-D1,M3-D2,M4-D2,M4-D3,M5-D3,D1-D2,D2-D3,D1-G,D2-G,D3-G",
+  "4-5-1": "A1-M1,A1-M3,A1-M5,M1-M2,M1-M3,M2-M3,M3-M4,M3-M5,M4-M5,M1-D1,M2-D1,M2-D2,M4-D3,M5-D4,D1-D2,D2-D3,D3-D4,D2-G,D3-G",
+  "3-4-3": "A1-A2,A2-A3,A1-M1,A1-M2,A2-M2,A2-M3,A3-M3,A3-M4,M1-M2,M2-M3,M3-M4,M1-D1,M2-D1,M2-D2,M3-D2,M3-D3,M4-D3,D1-D2,D2-D3,D1-G,D2-G,D3-G",
+  "5-3-2": "A1-A2,A1-M1,A1-M2,A2-M2,A2-M3,M1-M2,M2-M3,M1-D1,M1-D2,M2-D3,M3-D4,M3-D5,D1-D2,D2-D3,D3-D4,D4-D5,D2-G,D3-G,D4-G",
+};
+// Liens entre cartes : vert = même pays et même club, orange = même pays OU même club, gris = rien en commun
+function linksSvg(P, formation, xs, mirror) {
+  const at = (k) => { const t = k[0], i = +k.slice(1) - 1; if (t === "G") return P.gk ? { p: P.gk, ...slotXY("gk", 0, 1, xs) } : null; const line = { D: "def", M: "mid", A: "att" }[t], arr = P[line] || []; return arr[i] ? { p: arr[i], ...slotXY(line, i, arr.length, xs) } : null; };
+  const out = [];
+  for (const pair of (LINKS[formation] || "").split(",").filter(Boolean)) {
+    const [ka, kb] = pair.split("-"), a = at(ka), b = at(kb); if (!a || !b) continue;
+    const sc = countryOf(a.p) === countryOf(b.p), sk = clubOf(a.p).name === clubOf(b.p).name;
+    const col = sc && sk ? "#2fb344" : sc || sk ? "#f5a524" : "#8a93a8";
+    const x1 = mirror ? 100 - a.x : a.x, x2 = mirror ? 100 - b.x : b.x;
+    out.push(`<line x1="${x1}" y1="${a.y}" x2="${x2}" y2="${b.y}" stroke="${col}" ${col === "#8a93a8" ? 'stroke-opacity=".55"' : ""}/>`);
+  }
+  return `<svg class="links" viewBox="0 0 100 100" preserveAspectRatio="none">${out.join("")}</svg>`;
 }
 const slotXY = (line, i, n, xs) => ({ x: xs[line], y: line === "gk" ? 50 : ((i + 1) / (n + 1)) * 100 });
 const EDIT_X = { gk: 7, def: 26, mid: 50, att: 75 };
@@ -826,7 +852,7 @@ function matchEditor() {
     <div class="fm-l">${tactic}${capCard}</div>
     <div class="fm-m"><div class="card"><div class="row sp"><h2>Formation et composition</h2><div class="row"><div class="chips">${Object.keys(FORMS).map((f) => `<span class="chip ${f === S.ui.formation ? "on" : ""}" data-act="formation" data-f="${f}">${f}</span>`).join("")}</div><button data-act="autolineup">✨ Composition auto</button></div></div>
       <div class="help">Formation : défenseurs-milieux-attaquants. Clique sur un emplacement puis sur un remplaçant (ou glisse-dépose). Clique sur deux joueurs placés pour les échanger. Hors de son poste : pénalité.</div>
-      <div class="pitch" style="margin:10px 0">${pitchLines()}${toks}</div>
+      <div class="pitch" style="margin:10px 0">${pitchLines()}${linksSvg({ gk: get(L.gk), def: L.def.map(get), mid: L.mid.map(get), att: L.att.map(get) }, S.ui.formation, EDIT_X, false)}${toks}</div>
       <div class="linebar">${["def", "mid", "att"].map((k) => `<div class="bar"><div class="muted small">Puissance ${LINE_NAME[k]}</div><div class="v">${pw[k].toFixed(1)}</div><div class="t"><i style="width:${Math.min(100, (pw[k] / maxP) * 100)}%"></i></div></div>`).join("")}</div>
       ${injured.length ? `<p class="bad small">🩹 Indisponibles : ${injured.map((p) => `${esc(p.name)} (${p.injured} match)`).join(", ")}</p>` : ""}</div></div>
     <div class="fm-r"><div class="card bench"><h3>Remplaçants (${bench.length})</h3>
@@ -1060,7 +1086,8 @@ function viewerPitch(view, hlThird, showHl) {
     if (!lines) return [gen("gk", 0, 1, null, true), ...Array.from({ length: F[0] }, (_, i) => gen("def", i, F[0], null, true)), ...Array.from({ length: F[1] }, (_, i) => gen("mid", i, F[1], null, true)), ...Array.from({ length: F[2] }, (_, i) => gen("att", i, F[2], null, true))].join("");
     return [gen("gk", 0, 1, lines.gk), ...lines.def.map((p, i) => gen("def", i, lines.def.length, p)), ...lines.mid.map((p, i) => gen("mid", i, lines.mid.length, p)), ...lines.att.map((p, i) => gen("att", i, lines.att.length, p))].join("");
   };
-  return `<div class="pitch">${pitchLines()}${side(VIEW_X, "L")}${side(VIEW_X, "R")}</div>`;
+  const lk = (key) => { const S2 = view[key], ln = S2.lineup; return ln ? linksSvg({ gk: ln.gk, def: ln.def, mid: ln.mid, att: ln.att }, S2.formation, VIEW_X, key === "R") : ""; };
+  return `<div class="pitch">${pitchLines()}${lk("L")}${lk("R")}${side(VIEW_X, "L")}${side(VIEW_X, "R")}</div>`;
 }
 
 function renderViewer() {
