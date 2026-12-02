@@ -129,8 +129,9 @@ function pcard(p, o = {}) {
   const jersey = o.jersey || owner?.color || ["#4f8cff", "#e5484d", "#2fb344", "#f5a524"][hash(p.name) % 4];
   const r = o.eff ?? p.rating;
   const attrs = Object.entries(o.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(" ");
-  return `<div class="pcard ${o.size || ""} ${tier(p.rating)} pos-${p.position} ${o.click ? "click" : ""} ${o.sel ? "sel" : ""} ${o.dim ? "dim" : ""} ${p.injured > 0 ? "inj" : ""} ${o.ghost ? "ghost" : ""}" ${o.act ? `data-act="${o.act}"` : ""} ${attrs} ${o.drag ? 'draggable="true"' : ""}>
+  return `<div class="pcard ${o.size || ""} ${tier(p.rating)} pos-${p.position} ${o.click ? "click" : ""} ${o.sel ? "sel" : ""} ${o.dim ? "dim" : ""} ${p.injured > 0 ? "inj" : ""} ${o.ghost ? "ghost" : ""}" ${o.act ? `data-act="${o.act}"` : ""} ${attrs} data-main="${p.rating}" ${o.drag ? 'draggable="true"' : ""}>
     <div class="top1"><div class="rate">${o.ghost ? "?" : r}</div><span class="pp">${p.position}</span></div>
+    ${!o.ghost && secPos(p) ? `<div class="rate2 sec-${secPos(p)}" title="Note au poste secondaire">${p.ratings[secPos(p)]}</div>` : ""}
     <div class="face">${o.ghost ? "" : `<img class="flag" alt="" src="https://flagcdn.com/w40/${flagOf(p)}.png" onerror="this.style.visibility='hidden'">`}${SIL}${o.ghost ? "" : p.club ? realBadge(p.club) : clubBadge(owner)}</div>
     <div class="nm">${esc(o.full ? p.name : surname(p.name))}</div>
     ${o.ghost ? "" : `<div class="fin" title="Valeur marchande · salaire par saison"><span>${HS}${M(value(p.rating))}M</span><span>${BN}${M(salary(p.rating))}M</span></div>`}
@@ -152,7 +153,9 @@ const VIEW_X = { gk: 6, def: 17.5, mid: 31, att: 44 };
 // ======================================================================
 //  Calculs côté client (aperçu des puissances — mêmes formules que le moteur)
 // ======================================================================
-const effR = (p, line) => Math.max(1, p.rating - (p.position === line ? 0 : line === "GK" ? 3 : 2));
+// Note sur une ligne : note réelle du poste (principal ou secondaire) si le joueur le tient, sinon pénalité
+const effR = (p, line) => (p.position === line ? p.rating : p.ratings?.[line] > 0 ? p.ratings[line] : Math.max(1, p.rating - (line === "GK" ? 3 : 2)));
+const secPos = (p) => (p.ratings ? ["GK", "DEF", "MID", "ATT"].find((k) => k !== p.position && p.ratings[k] > 0) : null);
 const avg = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0);
 function previewPowers(L, cap) {
   const get = (id) => S.G.pl.find((p) => p.id === id);
@@ -807,8 +810,10 @@ function matchEditor() {
     const p = id ? get(id) : null, pos = LINE_POS[line];
     const inner = p ? pcard(p, { size: "tiny", eff: effR(p, pos), act: "slot", drag: true, click: true, sel: isSel, data: { line, i, drag: `slot:${line}:${i}` } })
       : `<div class="slotempty ${isSel ? "sel" : ""}" data-act="slot" data-line="${line}" data-i="${i}" style="width:84px;height:116px"><div style="font-size:22px">＋</div>${pos}</div>`;
-    const pen = p && p.position !== pos ? `<span class="pen">hors poste −${pos === "GK" ? 3 : 2}</span>` : "";
-    return `<div class="tok" data-drop="${line}:${i}" style="left:${x}%;top:${y}%">${pen}${inner}</div>`;
+    const dp = p && p.position !== pos ? p.rating - effR(p, pos) : 0;
+    const pen = p && p.position !== pos ? `<span class="pen">${p.ratings?.[pos] > 0 ? "poste secondaire" : `hors poste −${dp}`}</span>` : "";
+    const zz = n >= 4 ? `;margin-left:calc(var(--cw) * ${i % 2 ? 0.6 : -0.6})` : "";
+    return `<div class="tok" data-drop="${line}:${i}" style="left:${x}%;top:${y}%${zz}">${pen}${inner}</div>`;
   };
   const toks = [tok("gk", 0, 1), ...L.def.map((_, i) => tok("def", i, F[0])), ...L.mid.map((_, i) => tok("mid", i, F[1])), ...L.att.map((_, i) => tok("att", i, F[2]))].join("");
   const list = roster.filter((p) => S.view.filter === "ALL" || p.position === S.view.filter).sort((a, b) => POS_ORDER.indexOf(a.position) - POS_ORDER.indexOf(b.position) || b.rating - a.rating);
@@ -1426,6 +1431,7 @@ document.addEventListener("mouseover", (e) => {
     const z = document.createElement("div"); z.id = "cardzoom";
     z.innerHTML = c.outerHTML;
     const k = z.firstElementChild; k.className = k.className.replace(/\b(tiny|mini|nano|click|sel|dim)\b/g, "") + " big"; ["data-act", "draggable"].forEach((a) => k.removeAttribute(a));
+    if (k.querySelector(".rate2") && k.dataset.main) k.querySelector(".rate").textContent = k.dataset.main;
     document.body.appendChild(z);
   }, 180);
 });
