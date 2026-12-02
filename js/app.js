@@ -722,8 +722,8 @@ function seasonTimeline() {
 // ======================================================================
 const mini = () => (S.ui.mini ??= { to: "", give: new Set(), want: new Set(), gm: "", wm: "" });
 function miniSync() { const u = mini(), v = (id) => document.getElementById(id)?.value; if (v("mgm") !== undefined) u.gm = v("mgm"); if (v("mwm") !== undefined) u.wm = v("mwm"); }
-const pchip = (p, act, on) => `<span class="chip ${on ? "on" : ""}" data-act="${act}" data-id="${p.id}">${esc(surname(p.name))} · ${p.position} ${p.rating} <span class="muted small">(${value(p.rating)} M€)</span></span>`;
-const plist = (ids) => ids.length ? ids.map((id) => { const p = S.G.pl.find((x) => x.id === id); return p ? `<b>${esc(p.name)}</b> <span class="muted small">${p.position} ${p.rating}</span>` : "?"; }).join(", ") : "";
+const pchip = (p, act, on) => pcard(p, { size: "tiny", click: true, act, data: { id: p.id }, sel: on });
+const plist = (ids) => ids.length ? `<span class="mcards">${ids.map((id) => { const p = S.G.pl.find((x) => x.id === id); return p ? pcard(p, { size: "tiny" }) : "?"; }).join("")}</span>` : "";
 function offerText(o) {
   const side = (x) => [plist(x.pids), x.money ? `<b>${M(x.money)} M€</b>` : ""].filter(Boolean).join(" + ") || "rien";
   return `<b>${esc(clubName(o.from))}</b> donne ${side(o.give)} <span class="muted">contre</span> ${side(o.want)}`;
@@ -740,8 +740,8 @@ function miniPanel() {
     <div class="row" style="margin-top:8px">${gps.map((x) => `<span class="pill ${x.ready ? "ok" : "wait"}"><span class="dot" style="background:${esc(x.color)}"></span>${esc(x.club_name)} ${x.ready ? "✓ terminé" : "…"}</span>`).join("")}</div></div>`;
   const form = `<div class="card"><h2>Faire une offre</h2>
     <div class="row" style="margin-bottom:8px"><span class="muted">À :</span><select id="mto" data-act="noop">${`<option value="">Tout le monde (vente à prix fixe)</option>` + others.map((x) => `<option value="${x.user_id}" ${u.to === x.user_id ? "selected" : ""}>${esc(x.club_name)}</option>`).join("")}</select></div>
-    <div class="small muted">Je donne (clique sur tes joueurs) :</div><div class="chips" style="margin:6px 0 10px">${mine.map((p) => pchip(p, "mgive", u.give.has(p.id))).join("")}</div>
-    ${open ? "" : `<div class="small muted">Je veux en échange (joueurs de ${esc(clubName(u.to))}) :</div><div class="chips" style="margin:6px 0 10px">${partner.map((p) => pchip(p, "mwant", u.want.has(p.id))).join("")}</div>`}
+    <div class="small muted">Je donne (clique sur tes joueurs) :</div><div class="cards mcards" style="margin:6px 0 10px">${mine.map((p) => pchip(p, "mgive", u.give.has(p.id))).join("")}</div>
+    ${open ? "" : `<div class="small muted">Je veux en échange (joueurs de ${esc(clubName(u.to))}) :</div><div class="cards mcards" style="margin:6px 0 10px">${partner.map((p) => pchip(p, "mwant", u.want.has(p.id))).join("")}</div>`}
     <div class="row">${open ? "" : `<label>J'ajoute <input id="mgm" type="number" min="0" step="1" value="${esc(u.gm)}" style="width:90px"> M€</label>`}<label>${open ? "Prix demandé" : "Je demande en plus"} <input id="mwm" type="number" min="0" step="1" value="${esc(u.wm)}" style="width:90px"> M€</label>
       <button class="ok" data-act="miniofferbtn" ${g.ready ? "disabled" : ""}>📨 Envoyer l'offre</button></div>
     <p class="muted small">${open ? "Vente ouverte à tous : le premier manager qui accepte achète le joueur au prix indiqué." : "Échange : un ou plusieurs joueurs + de l'argent contre un ou plusieurs joueurs + de l'argent. Le manager peut accepter ou refuser."}</p></div>`;

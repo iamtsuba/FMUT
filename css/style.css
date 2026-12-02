@@ -426,3 +426,7 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .gwho{font-size:22px;font-weight:800;opacity:0;animation:gfade .4s 1.5s forwards}
 .gscore{margin-top:10px;font-size:28px;opacity:0;animation:gfade .4s 1.8s forwards}.gscore b{font-size:42px;color:var(--gold);margin:0 6px}.gscore span{font-size:18px;color:var(--mut)}
 @keyframes gfade{to{opacity:1}}
+
+.mcards{display:inline-flex;gap:8px;flex-wrap:wrap;vertical-align:middle}
+.cards.mcards{display:flex}
+.offer .mcards{margin:4px 6px}
