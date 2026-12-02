@@ -1418,7 +1418,7 @@ const CZ = { cur: null, t: null };
 function czHide() { clearTimeout(CZ.t); CZ.cur = null; document.getElementById("cardzoom")?.remove(); }
 document.addEventListener("mouseover", (e) => {
   const c = e.target.closest?.(".pcard");
-  if (!c || c.closest("#cardzoom") || c.closest("#dicefx") || c.classList.contains("ghost")) { if (CZ.cur) czHide(); return; }
+  if (!c || c.closest("#cardzoom") || c.closest("#dicefx") || c.closest(".cards.pool") || c.classList.contains("ghost")) { if (CZ.cur) czHide(); return; }
   if (CZ.cur === c) return;
   czHide(); CZ.cur = c;
   CZ.t = setTimeout(() => {

@@ -481,3 +481,10 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .mdl .cards.pool{grid-template-rows:repeat(2,max(150px,calc((100vh - 170px)/4)));align-content:start;flex:none}
 .mdl .cards.pool .pcard{height:100%}
 .mdl .cards.pool .pcard.click:hover{transform:none;z-index:auto}
+/* Écussons : même taille que le drapeau (la police réduite de l'écusson ne doit pas réduire sa taille) */
+.pcard .club.crest{width:3.47em;height:3.47em;display:inline-flex;align-items:center;justify-content:center}
+.pcard.tiny .club.crest{width:3.23em;height:3.23em}
+.pcard img.club.logo{width:2.15em;height:2.15em;font-size:inherit}
+/* Draft : mêmes proportions que la carte agrandie (5/7) */
+.mdl .cards.pool{grid-template-rows:none;grid-auto-rows:auto;align-content:start}
+.mdl .cards.pool .pcard{height:auto;aspect-ratio:5/7}
