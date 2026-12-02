@@ -488,3 +488,10 @@ button.bigdice{font-size:22px;padding:16px 34px}
 /* Draft : mêmes proportions que la carte agrandie (5/7) */
 .mdl .cards.pool{grid-template-rows:none;grid-auto-rows:auto;align-content:start}
 .mdl .cards.pool .pcard{height:auto;aspect-ratio:5/7}
+/* Mon effectif (draft) : cartes plus grandes, pays et club bien visibles */
+.empty.mini{width:100px;height:136px;border-radius:12px}
+.cards.stack{min-height:136px}
+.mdl-right .pcard .flag,.mdl-right .pcard .club{width:2.9em;height:2.9em;border:2px solid #fff;box-shadow:0 0 0 1px #000a}
+.mdl-right .pcard .club.crest{width:4.7em;height:4.7em}
+.mdl-right .pcard img.club.logo{width:2.9em;height:2.9em}
+.mdl-right .pcard .face svg{max-width:34%}
