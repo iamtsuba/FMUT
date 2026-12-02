@@ -151,6 +151,7 @@ function pitchLines() {
     <rect x="1" y="13.85" width="16.5" height="40.3"/><rect x="1" y="24.85" width="5.5" height="18.3"/><circle cx="11" cy="34" r=".5" fill="#fff"/>
     <rect x="87.5" y="13.85" width="16.5" height="40.3"/><rect x="98.5" y="24.85" width="5.5" height="18.3"/><circle cx="94" cy="34" r=".5" fill="#fff"/></svg>`;
 }
+const LK = (line, i) => (line === "gk" ? "G" : { def: "D", mid: "M", att: "A" }[line] + (i + 1));
 const LINKS = {
   "4-3-3": "A1-A2,A2-A3,A1-M1,A2-M1,A2-M2,A2-M3,A3-M3,M1-M2,M2-M3,M1-D1,M1-D2,M2-D2,M2-D3,M3-D3,M3-D4,D1-D2,D2-D3,D3-D4,D2-G,D3-G",
   "4-4-2": "A1-A2,A1-M1,A1-M2,A2-M3,A2-M4,M1-M2,M2-M3,M3-M4,M1-D1,M2-D2,M3-D3,M4-D4,D1-D2,D2-D3,D3-D4,D2-G,D3-G",
@@ -160,7 +161,7 @@ const LINKS = {
   "5-3-2": "A1-A2,A1-M1,A1-M2,A2-M2,A2-M3,M1-M2,M2-M3,M1-D1,M1-D2,M2-D3,M3-D4,M3-D5,D1-D2,D2-D3,D3-D4,D4-D5,D2-G,D3-G,D4-G",
 };
 // Liens entre cartes : vert = même pays et même club, orange = même pays OU même club, gris = rien en commun
-function linksSvg(P, formation, xs, mirror) {
+function linksSvg(P, formation, xs, mirror, side = "E") {
   const at = (k) => { const t = k[0], i = +k.slice(1) - 1; if (t === "G") return P.gk ? { p: P.gk, ...slotXY("gk", 0, 1, xs) } : null; const line = { D: "def", M: "mid", A: "att" }[t], arr = P[line] || []; return arr[i] ? { p: arr[i], ...slotXY(line, i, arr.length, xs) } : null; };
   const out = [];
   for (const pair of (LINKS[formation] || "").split(",").filter(Boolean)) {
@@ -168,7 +169,7 @@ function linksSvg(P, formation, xs, mirror) {
     const sc = countryOf(a.p) === countryOf(b.p), sk = clubOf(a.p).name === clubOf(b.p).name;
     const col = sc && sk ? "#2fb344" : sc || sk ? "#f5a524" : "#8a93a8";
     const x1 = mirror ? 100 - a.x : a.x, x2 = mirror ? 100 - b.x : b.x;
-    out.push(`<line x1="${x1}" y1="${a.y}" x2="${x2}" y2="${b.y}" stroke="${col}" ${col === "#8a93a8" ? 'stroke-opacity=".55"' : ""}/>`);
+    out.push(`<line data-a="${side}:${ka}" data-b="${side}:${kb}" x1="${x1}" y1="${a.y}" x2="${x2}" y2="${b.y}" stroke="${col}" ${col === "#8a93a8" ? 'stroke-opacity=".55"' : ""}/>`);
   }
   return `<svg class="links" viewBox="0 0 100 100" preserveAspectRatio="none">${out.join("")}</svg>`;
 }
@@ -839,7 +840,7 @@ function matchEditor() {
     const dp = p && p.position !== pos ? p.rating - effR(p, pos) : 0;
     const pen = p && p.position !== pos ? `<span class="pen">${p.ratings?.[pos] > 0 ? "poste secondaire" : `hors poste −${dp}`}</span>` : "";
     const zz = n >= 4 ? `;margin-left:calc(var(--cw) * ${i % 2 ? 0.6 : -0.6})` : "";
-    return `<div class="tok" data-drop="${line}:${i}" style="left:${x}%;top:${y}%${zz}">${pen}${inner}</div>`;
+    return `<div class="tok" data-lk="E:${LK(line, i)}" data-drop="${line}:${i}" style="left:${x}%;top:${y}%${zz}">${pen}${inner}</div>`;
   };
   const toks = [tok("gk", 0, 1), ...L.def.map((_, i) => tok("def", i, F[0])), ...L.mid.map((_, i) => tok("mid", i, F[1])), ...L.att.map((_, i) => tok("att", i, F[2]))].join("");
   const list = roster.filter((p) => S.view.filter === "ALL" || p.position === S.view.filter).sort((a, b) => POS_ORDER.indexOf(a.position) - POS_ORDER.indexOf(b.position) || b.rating - a.rating);
@@ -852,7 +853,7 @@ function matchEditor() {
     <div class="fm-l">${tactic}${capCard}</div>
     <div class="fm-m"><div class="card"><div class="row sp"><h2>Formation et composition</h2><div class="row"><div class="chips">${Object.keys(FORMS).map((f) => `<span class="chip ${f === S.ui.formation ? "on" : ""}" data-act="formation" data-f="${f}">${f}</span>`).join("")}</div><button data-act="autolineup">✨ Composition auto</button></div></div>
       <div class="help">Formation : défenseurs-milieux-attaquants. Clique sur un emplacement puis sur un remplaçant (ou glisse-dépose). Clique sur deux joueurs placés pour les échanger. Hors de son poste : pénalité.</div>
-      <div class="pitch" style="margin:10px 0">${pitchLines()}${linksSvg({ gk: get(L.gk), def: L.def.map(get), mid: L.mid.map(get), att: L.att.map(get) }, S.ui.formation, EDIT_X, false)}${toks}</div>
+      <div class="pitch" style="margin:10px 0">${pitchLines()}${linksSvg({ gk: get(L.gk), def: L.def.map(get), mid: L.mid.map(get), att: L.att.map(get) }, S.ui.formation, EDIT_X, false, "E")}${toks}</div>
       <div class="linebar">${["def", "mid", "att"].map((k) => `<div class="bar"><div class="muted small">Puissance ${LINE_NAME[k]}</div><div class="v">${pw[k].toFixed(1)}</div><div class="t"><i style="width:${Math.min(100, (pw[k] / maxP) * 100)}%"></i></div></div>`).join("")}</div>
       ${injured.length ? `<p class="bad small">🩹 Indisponibles : ${injured.map((p) => `${esc(p.name)} (${p.injured} match)`).join(", ")}</p>` : ""}</div></div>
     <div class="fm-r"><div class="card bench"><h3>Remplaçants (${bench.length})</h3>
@@ -1081,12 +1082,12 @@ function viewerPitch(view, hlThird, showHl) {
         : pcard({ ...p, owner_id: null, injured: 0 }, { size: "nano", eff: p.eff, jersey: view.color[key] });
       const pen = !isGhost && p.eff < p.rating ? `<span class="pen">−${p.rating - p.eff}</span>` : !isGhost && p.eff > p.rating ? `<span class="pen up">+${p.eff - p.rating}</span>` : "";
       const dr = view.drag === key && !isGhost && p, bo = view.boost && !isGhost && p;
-      return `<div class="${cls}${dr ? " slot" : ""}${bo ? " boostable" : ""}" style="left:${x}%;top:${xy.y}%" ${dr ? `draggable="true" data-pid="${p.id}" data-line="${line}" data-i="${i}"` : ""} ${bo ? `data-act="boost" data-pid="${p.id}" data-pname="${esc(p.name)}"` : ""}>${pen}${card}</div>`;
+      return `<div class="${cls}${dr ? " slot" : ""}${bo ? " boostable" : ""}" data-lk="${key}:${LK(line, i)}" style="left:${x}%;top:${xy.y}%" ${dr ? `draggable="true" data-pid="${p.id}" data-line="${line}" data-i="${i}"` : ""} ${bo ? `data-act="boost" data-pid="${p.id}" data-pname="${esc(p.name)}"` : ""}>${pen}${card}</div>`;
     };
     if (!lines) return [gen("gk", 0, 1, null, true), ...Array.from({ length: F[0] }, (_, i) => gen("def", i, F[0], null, true)), ...Array.from({ length: F[1] }, (_, i) => gen("mid", i, F[1], null, true)), ...Array.from({ length: F[2] }, (_, i) => gen("att", i, F[2], null, true))].join("");
     return [gen("gk", 0, 1, lines.gk), ...lines.def.map((p, i) => gen("def", i, lines.def.length, p)), ...lines.mid.map((p, i) => gen("mid", i, lines.mid.length, p)), ...lines.att.map((p, i) => gen("att", i, lines.att.length, p))].join("");
   };
-  const lk = (key) => { const S2 = view[key], ln = S2.lineup; return ln ? linksSvg({ gk: ln.gk, def: ln.def, mid: ln.mid, att: ln.att }, S2.formation, VIEW_X, key === "R") : ""; };
+  const lk = (key) => { const S2 = view[key], ln = S2.lineup; return ln ? linksSvg({ gk: ln.gk, def: ln.def, mid: ln.mid, att: ln.att }, S2.formation, VIEW_X, key === "R", key) : ""; };
   return `<div class="pitch">${pitchLines()}${lk("L")}${lk("R")}${side(VIEW_X, "L")}${side(VIEW_X, "R")}</div>`;
 }
 
@@ -1464,3 +1465,22 @@ document.addEventListener("mouseover", (e) => {
 });
 document.addEventListener("dragstart", czHide);
 document.addEventListener("mousedown", czHide);
+
+// Les liens suivent la position réelle des cartes (décalages en quinconce, tailles variables)
+function fixLinks() {
+  document.querySelectorAll("svg.links").forEach((svg) => {
+    const pitch = svg.parentElement, r = pitch.getBoundingClientRect();
+    if (!r.width) return;
+    svg.setAttribute("viewBox", `0 0 ${r.width} ${r.height}`);
+    svg.querySelectorAll("line").forEach((ln) => {
+      const a = pitch.querySelector(`[data-lk="${ln.dataset.a}"]`), b = pitch.querySelector(`[data-lk="${ln.dataset.b}"]`);
+      if (!a || !b) return;
+      const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+      ln.setAttribute("x1", ra.left + ra.width / 2 - r.left); ln.setAttribute("y1", ra.top + ra.height / 2 - r.top);
+      ln.setAttribute("x2", rb.left + rb.width / 2 - r.left); ln.setAttribute("y2", rb.top + rb.height / 2 - r.top);
+    });
+  });
+}
+const _fixLater = () => { requestAnimationFrame(fixLinks); setTimeout(fixLinks, 480); };
+new MutationObserver(_fixLater).observe(document.body, { childList: true, subtree: true });
+window.addEventListener("resize", _fixLater);
