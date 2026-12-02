@@ -477,3 +477,7 @@ button.bigdice{font-size:22px;padding:16px 34px}
 /* Écussons des clubs réels */
 .pcard .club.crest{font-size:.62em;letter-spacing:-.02em;text-shadow:0 1px 2px #000c,0 0 2px #000;border-radius:38% 38% 50% 50%/22% 22% 70% 70%}
 .pcard img.club.logo{object-fit:contain;padding:1px}
+/* Écran de draft : cartes deux fois moins hautes, sans zoom au survol */
+.mdl .cards.pool{grid-template-rows:repeat(2,max(150px,calc((100vh - 170px)/4)));align-content:start;flex:none}
+.mdl .cards.pool .pcard{height:100%}
+.mdl .cards.pool .pcard.click:hover{transform:none;z-index:auto}
