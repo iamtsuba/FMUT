@@ -839,7 +839,7 @@ function matchEditor() {
       : `<div class="slotempty ${isSel ? "sel" : ""}" data-act="slot" data-line="${line}" data-i="${i}" style="width:84px;height:116px"><div style="font-size:22px">＋</div>${pos}</div>`;
     const dp = p && p.position !== pos ? p.rating - effR(p, pos) : 0;
     const pen = p && p.position !== pos ? `<span class="pen">${p.ratings?.[pos] > 0 ? "poste secondaire" : `hors poste −${dp}`}</span>` : "";
-    const zz = n >= 4 ? `;margin-left:calc(var(--cw) * ${i % 2 ? 0.6 : -0.6})` : "";
+    const zz = "";
     return `<div class="tok" data-lk="E:${LK(line, i)}" data-drop="${line}:${i}" style="left:${x}%;top:${y}%${zz}">${pen}${inner}</div>`;
   };
   const toks = [tok("gk", 0, 1), ...L.def.map((_, i) => tok("def", i, F[0])), ...L.mid.map((_, i) => tok("mid", i, F[1])), ...L.att.map((_, i) => tok("att", i, F[2]))].join("");
