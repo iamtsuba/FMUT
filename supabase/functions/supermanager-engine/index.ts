@@ -187,12 +187,41 @@ const genPlayer = (gameId: string, position: string, used: Set<string>, rating?:
   game_id: gameId, owner_id: null, name: genName(used), position,
   rating: rating ?? rollRating(false), injured: 0, is_star: star,
 });
+// ---------- Joueurs réels (championnats) ----------
+// Table supermanager_real_players : G/DEF/MIL/ATT → codes du moteur GK/DEF/MID/ATT.
+const REAL_NOTE: Record<string, string> = { GK: "note_gardien", DEF: "note_defense", MID: "note_milieu", ATT: "note_attaque" };
+const REAL_POS: Record<string, string> = { GK: "G", DEF: "DEF", MID: "MIL", ATT: "ATT" };
+const realCache = new Map<string, { at: number; rows: any[] }>();
+async function loadReal(champ: string): Promise<any[]> {
+  const c = realCache.get(champ);
+  if (c && Date.now() - c.at < 10 * 60_000) return c.rows;
+  const { data } = await admin.from("supermanager_real_players").select("*").eq("championship_id", champ);
+  const rows = data ?? [];
+  realCache.set(champ, { at: Date.now(), rows });
+  return rows;
+}
+const realName = (r: any) => `${r.firstname ? r.firstname + " " : ""}${r.surname_}`.trim();
+// Carte pour une partie : joueur réel du championnat choisi (sans doublon), sinon joueur fictif.
+async function genCard(game: any, position: string, used: Set<string>, rating?: number, star = false) {
+  const champ = game.settings?.championship;
+  if (game.settings?.realPlayers && champ) {
+    const code = REAL_POS[position], col = REAL_NOTE[position];
+    const cands = (await loadReal(champ)).filter((r) =>
+      (r.poste_principal === code || r.poste_secondaire === code) && r[col] > 0 && !used.has(realName(r)));
+    if (cands.length) {
+      const r = pickOne(cands);
+      const name = realName(r); used.add(name);
+      return { game_id: game.id, owner_id: null, name, position, rating: r[col], injured: 0, is_star: star };
+    }
+  }
+  return genPlayer(game.id, position, used, rating, star);
+}
 // Un pool = 16 nouvelles cartes, créées au moment où le pool s'ouvre.
-async function makePool(gameId: string) {
-  const existing = await getPlayers(gameId);
+async function makePool(game: any) {
+  const existing = await getPlayers(game.id);
   const used = new Set<string>(existing.map((p) => p.name));
   const out: any[] = [];
-  for (const [pos, c] of Object.entries(POOL_SPEC)) for (let i = 0; i < c; i++) out.push(genPlayer(gameId, pos, used, rollRating(true)));
+  for (const [pos, c] of Object.entries(POOL_SPEC)) for (let i = 0; i < c; i++) out.push(await genCard(game, pos, used, rollRating(true)));
   await must(admin.from(T.pl).insert(out));
 }
 
@@ -1025,7 +1054,7 @@ async function colorPick(game: any, uid: string, key: string | null, auto = fals
 async function startDraft(game: any, order: string[]) {
   game.state.draft = { order, pool: 0, pick: 0 };
   game.phase = "draft";
-  await makePool(game.id);
+  await makePool(game);
   await saveGame(game);
   await addLog(game.id, `Draft — pool 1/${order.length} : ${POOL_SIZE} cartes, Joueur 1 commence. Chacun doit finir avec ${SQUAD_SIZE} joueurs (minimum 1 gardien, 3 défenseurs, 3 milieux, 3 attaquants).`, "phase");
 }
@@ -1046,7 +1075,7 @@ async function repairSquads(game: any) {
         if (!surplus) break;
         await must(admin.from(T.pl).update({ owner_id: null }).eq("id", surplus.id));
         mine = mine.filter((p) => p.id !== surplus.id);
-        const card = { ...genPlayer(game.id, pos, used, rollRating(true)), owner_id: g.user_id };
+        const card = { ...(await genCard(game, pos, used, rollRating(true))), owner_id: g.user_id };
         const ins = await must(admin.from(T.pl).insert(card).select().single()) as any;
         mine.push(ins); pl.push(ins);
         await addLog(game.id, `Ajustement : ${g.club_name} reçoit ${ins.name} (${pos}) à la place de ${surplus.name} pour respecter les postes minimum.`, "draft");
@@ -1084,7 +1113,7 @@ async function draftPick(game: any, uid: string, playerId: string | null, auto =
   if (dr.pick >= POOL_SIZE) {
     dr.pool += 1; dr.pick = 0;
     if (dr.pool >= n) { await saveGame(game); await endDraft(game); return; }
-    await makePool(game.id);
+    await makePool(game);
     const starter = (await getGps(game.id)).find((g) => g.user_id === dr.order[dr.pool % n])!;
     await addLog(game.id, `Pool ${dr.pool + 1}/${n} : ${POOL_SIZE} nouvelles cartes. Joueur ${(dr.pool % n) + 1} (${starter.club_name}) commence.`, "phase");
   }
@@ -1106,7 +1135,7 @@ async function mercatoPick(game: any, uid: string, position: string, auto = fals
   if (!auto && m.order[m.turn] !== uid) fail("Ce n'est pas ton tour de choisir un poste.");
   if (!POOL_SPEC[position]) fail("Poste inconnu.");
   const used = new Set<string>((await getPlayers(game.id)).map((p) => p.name));
-  const p = genPlayer(game.id, position, used, rollRating(false));
+  const p = await genCard(game, position, used, rollRating(false));
   const now = Date.now();
   m.status = "auction";
   m.cur = { name: p.name, position, rating: p.rating, bid: 0, leader: null, bids: [], by: m.order[m.turn], pass: [], startedAt: now, endsAt: now + AUCTION_MS };
@@ -1254,8 +1283,15 @@ async function handle(user: any, b: any) {
         maxPlayers: Math.min(6, Math.max(2, Number(s.maxPlayers) || 6)),
         startBudget: Math.min(300, Math.max(60, Number(s.startBudget) || 120)),
         targetGloire: Math.min(100, Math.max(20, Number(s.targetGloire) || 40)),
-        realPlayers: !!s.realPlayers, // « Joueurs réels » : tirés de la table « joueurs » (à brancher), sinon joueurs fictifs
+        realPlayers: false as boolean, // « Joueurs réels » : tirés de supermanager_real_players pour le championnat choisi
+        championship: null as string | null,
+        championshipLabel: null as string | null,
       };
+      if (s.realPlayers) {
+        const { data: ch } = await admin.from("supermanager_championships").select("id,label").eq("id", String(s.championship ?? "")).eq("active", true).maybeSingle();
+        if (!ch) fail("Championnat inconnu : choisis un championnat pour jouer avec des joueurs réels.");
+        settings.realPlayers = true; settings.championship = ch.id; settings.championshipLabel = ch.label;
+      }
       let game: any = null;
       for (let i = 0; i < 6 && !game; i++) {
         const { data } = await admin.from(T.games).insert({ code: newCode(), host_id: user.id, settings }).select().maybeSingle();
@@ -1361,7 +1397,7 @@ async function handle(user: any, b: any) {
       const offers: any[] = (game.state.offers ??= {})[user.id] ??= [];
       if (offers.length >= 1 + gp.lvl_scouting) fail("Tu as utilisé tous tes tirages de recruteurs.");
       const used = new Set<string>([...(await getPlayers(gameId)).map((p) => p.name), ...Object.values(game.state.offers).flat().map((o: any) => o.name)]);
-      const pl0 = genPlayer(gameId, b.position, used);
+      const pl0 = await genCard(game, b.position, used);
       offers.push({ id: crypto.randomUUID(), name: pl0.name, position: pl0.position, rating: pl0.rating });
       await saveGame(game);
       return { ok: true };

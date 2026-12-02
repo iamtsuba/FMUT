@@ -270,7 +270,8 @@ function homeView() {
         <div class="grid g3"><div><label>Joueurs max</label><select id="c-max">${[2, 3, 4, 5, 6].map((n) => `<option ${n === 6 ? "selected" : ""}>${n}</option>`).join("")}</select></div>
         <div><label>Budget de départ (M€)</label><input id="c-budget" type="number" value="120" min="60" max="300"></div>
         <div><label>Gloire à atteindre</label><input id="c-target" type="number" value="40" min="20" max="100"></div></div>
-        <div style="margin-top:10px"><label>Mode de jeu</label><select id="c-real"><option value="0">Joueurs fictifs (noms générés)</option><option value="1">Joueurs réels (table « joueurs »)</option></select></div>
+        <div style="margin-top:10px"><label>Mode de jeu</label><select id="c-real"><option value="0">Joueurs fictifs</option><option value="1">Joueurs réels</option></select></div>
+        <div id="c-champ-wrap" style="margin-top:10px;display:none"><label>Championnat</label><select id="c-champ"><option value="">Chargement…</option></select></div>
         <p style="margin-top:14px"><button class="primary" data-act="create">Créer le salon</button></p></div>
       <div class="card"><h2>Rejoindre avec un code</h2>
         <div class="grid g3"><div><label>Code d'invitation</label><input id="j-code" maxlength="5" value="${esc(joinCode)}" style="text-transform:uppercase"></div>
@@ -464,7 +465,7 @@ function lobbyPanel() {
     <p class="muted">Lien direct : <b>${esc(location.origin + location.pathname)}#/join/${esc(game.code)}</b></p></div>
     <div class="card"><h2>Managers (${gps.length}/${game.settings.maxPlayers})</h2>
       <table>${gps.map((g) => `<tr><td><span class="dot" style="background:${esc(g.color)}"></span><b>${esc(g.club_name)}</b></td><td>${esc(g.display_name)}</td><td>${g.user_id === game.host_id ? "👑 hôte" : ""}</td></tr>`).join("")}</table>
-      <p class="muted small">Budget de départ : ${game.settings.startBudget} M€ · gloire à atteindre : ${game.settings.targetGloire} · ou 3 titres de champion · joueurs ${game.settings.realPlayers ? "réels" : "fictifs"}.</p>
+      <p class="muted small">Budget de départ : ${game.settings.startBudget} M€ · gloire à atteindre : ${game.settings.targetGloire} · ou 3 titres de champion · joueurs ${game.settings.realPlayers ? "réels" + (game.settings.championshipLabel ? " (" + esc(game.settings.championshipLabel) + ")" : "") : "fictifs"}.</p>
       <div class="row">${host ? `<button class="ok" data-act="start" ${gps.length < 2 ? "disabled" : ""}>Lancer la partie</button>` : `<span class="muted">En attente du lancement par l'hôte…</span><button data-act="leave">Quitter</button>`}</div></div>`;
 }
 
@@ -1244,7 +1245,7 @@ const A = {
   }),
   logout: async () => { try { await sb.auth.signOut(); } catch {} S.session = null; S.G = null; S.chId = null; location.hash = "#/"; route(); },
   create: () => run(async () => {
-    const r = await api({ action: "create_game", displayName: val("c-name"), clubName: val("c-club"), settings: { maxPlayers: +val("c-max"), startBudget: +val("c-budget"), targetGloire: +val("c-target"), realPlayers: val("c-real") === "1" } });
+    const r = await api({ action: "create_game", displayName: val("c-name"), clubName: val("c-club"), settings: { maxPlayers: +val("c-max"), startBudget: +val("c-budget"), targetGloire: +val("c-target"), realPlayers: val("c-real") === "1", championship: val("c-real") === "1" ? val("c-champ") : null } });
     location.hash = "#/game/" + r.gameId;
   }),
   join: () => run(async () => { const r = await api({ action: "join_game", code: val("j-code"), displayName: val("j-name"), clubName: val("j-club") }); location.hash = "#/game/" + r.gameId; }),
@@ -1355,6 +1356,17 @@ document.getElementById("drafter").addEventListener("click", onClick);
 document.getElementById("topright").addEventListener("click", onClick);
 $app.addEventListener("change", (e) => { if (e.target.dataset.act === "toggle") A.toggle(e.target); });
 $app.addEventListener("change", (e) => { if (e.target.id === "mto") { miniSync(); const u = mini(); u.to = e.target.value; u.want.clear(); render(); } });
+$app.addEventListener("change", async (e) => {
+  if (e.target.id !== "c-real") return;
+  const wrap = document.getElementById("c-champ-wrap"), sel = document.getElementById("c-champ");
+  const real = e.target.value === "1";
+  wrap.style.display = real ? "" : "none";
+  if (!real || sel.dataset.loaded) return;
+  const { data, error } = await sb.from("supermanager_championships").select("id,label").eq("active", true).order("sort_order");
+  if (error || !data?.length) { sel.innerHTML = `<option value="">Aucun championnat disponible</option>`; return; }
+  sel.innerHTML = data.map((c) => `<option value="${esc(c.id)}">${esc(c.label)}</option>`).join("");
+  sel.dataset.loaded = "1";
+});
 $app.addEventListener("input", (e) => { if (e.target.id === "bid") S.ui.bid = +e.target.value || 0; });
 document.addEventListener("keydown", (e) => {
   if (!V.open) return;
