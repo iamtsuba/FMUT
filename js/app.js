@@ -1122,7 +1122,7 @@ async function playDiceEvents() {
   if (DQ.busy) return DQ.p;
   DQ.busy = true;
   let done; DQ.p = new Promise((r) => (done = r));
-  try { for (;;) { while (DQ.queue.length) { const e = DQ.queue.shift(); if (e.card) { if (e.card.after !== e.card.before) await showTrain(e.card); } else if (e.notice) await showNotice(e.notice.text); else await showDice(e.groups, e.title, e.hand ? 1500 : 1100, !!e.hand); } await playGoals(); if (!DQ.queue.length) break; } } finally { DQ.busy = false; done(); }
+  try { for (;;) { while (DQ.queue.length) { const e = DQ.queue.shift(); if (e.card) { if (e.card.after !== e.card.before) await showTrain(e.card); } else if (e.notice) { const bc = e.notice.text.startsWith("🎯") ? boostCard(e.notice.text) : null; if (bc) await showTrain(bc); else await showNotice(e.notice.text); } else await showDice(e.groups, e.title, e.hand ? 1500 : 1100, !!e.hand); } await playGoals(); if (!DQ.queue.length) break; } } finally { DQ.busy = false; done(); }
 }
 
 const GS = {};
@@ -1161,6 +1161,15 @@ function askConfirm(text, yes = "Confirmer") {
     el.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; el.remove(); resolve(b.dataset.y === "1"); });
   });
 }
+const BS = new Set();
+function boostCard(text) {
+  const bo = S.G?.game?.state?.live?.boosts || {};
+  const k = Object.keys(bo).find((u) => !BS.has(S.G.game.round + u + bo[u].pid) && text.includes((S.G.pl.find((p) => p.id === bo[u].pid) || {}).name || "\u0000"));
+  if (!k) return null;
+  BS.add(S.G.game.round + k + bo[k].pid);
+  const p = S.G.pl.find((x) => x.id === bo[k].pid);
+  return { title: "🎯 Coup de pouce", name: p.name, position: p.position, before: p.rating, after: p.rating + 1, fxText: "▲ +1 ce match", note: text.replace(/^🎯\s*/, "") };
+}
 function showNotice(text) {
   return new Promise((resolve) => {
     document.getElementById("dicefx")?.remove();
@@ -1181,7 +1190,7 @@ function showTrain(c) {
     el.id = "dicefx"; el.className = "solid";
     const mk = (r) => pcard({ name: c.name, position: c.position, rating: r, owner_id: UID(), injured: 0 }, { full: true });
     const up = c.after > c.before, down = c.after < c.before, d = c.after - c.before;
-    el.innerHTML = `<div class="dbox"><div class="dtitle">🏋️ Entraînement</div><div class="trainwrap"><div class="trainc">${mk(c.before)}</div><div class="trainfx"></div></div><div class="trainres"></div><div class="dhint muted small">Clique pour continuer</div></div>`;
+    el.innerHTML = `<div class="dbox"><div class="dtitle">${c.title || "🏋️ Entraînement"}</div><div class="trainwrap"><div class="trainc">${mk(c.before)}</div><div class="trainfx"></div></div><div class="trainres"></div><div class="dhint muted small">Clique pour continuer</div></div>`;
     document.body.appendChild(el);
     const box = el.querySelector(".trainc"), fx = el.querySelector(".trainfx"), res = el.querySelector(".trainres");
     let done = false;
@@ -1189,9 +1198,9 @@ function showTrain(c) {
     setTimeout(() => {
       box.innerHTML = mk(c.after);
       box.classList.add(up ? "up" : down ? "down" : "same");
-      fx.textContent = up ? `▲ +${d}` : down ? `▼ ${d}` : "= Aucun progrès";
+      fx.textContent = c.fxText || (up ? `▲ +${d}` : down ? `▼ ${d}` : "= Aucun progrès");
       fx.className = "trainfx show " + (up ? "up" : down ? "down" : "same");
-      res.innerHTML = `${esc(c.name)} : note <b>${c.before}</b> → <b>${c.after}</b><br><span class="paid">−${c.paid} M€</span> <span class="muted">${c.worked ? "(entraînement facturé à 100 %)" : `(entraînement raté : facturé à 50 % de ${c.full} M€)`}</span>`;
+      if (c.note) res.innerHTML = esc(c.note); else res.innerHTML = `${esc(c.name)} : note <b>${c.before}</b> → <b>${c.after}</b><br><span class="paid">−${c.paid} M€</span> <span class="muted">${c.worked ? "(entraînement facturé à 100 %)" : `(entraînement raté : facturé à 50 % de ${c.full} M€)`}</span>`;
     }, 900);
     setTimeout(close, 5200);
     el.addEventListener("click", () => { if (box.classList.contains("up") || box.classList.contains("down") || box.classList.contains("same")) close(); });
