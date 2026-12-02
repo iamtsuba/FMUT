@@ -202,7 +202,7 @@ async function loadReal(champ: string): Promise<any[]> {
 }
 const realName = (r: any) => `${r.firstname ? r.firstname + " " : ""}${r.surname_}`.trim();
 // Carte pour une partie : joueur réel du championnat choisi (sans doublon), sinon joueur fictif.
-async function genCard(game: any, position: string, used: Set<string>, rating?: number, star = false) {
+async function genCard(game: any, position: string, used: Set<string>, rating?: number, star = false): Promise<any> {
   const champ = game.settings?.championship;
   if (game.settings?.realPlayers && champ) {
     const code = REAL_POS[position], col = REAL_NOTE[position];
@@ -211,7 +211,7 @@ async function genCard(game: any, position: string, used: Set<string>, rating?: 
     if (cands.length) {
       const r = pickOne(cands);
       const name = realName(r); used.add(name);
-      return { game_id: game.id, owner_id: null, name, position, rating: r[col], injured: 0, is_star: star };
+      return { game_id: game.id, owner_id: null, name, position, rating: r[col], injured: 0, is_star: star, country_code: r.country_code, club: r.club_id };
     }
   }
   return genPlayer(game.id, position, used, rating, star);
@@ -396,7 +396,7 @@ async function forcedSell(game: any, uid: string, ids: string[]) {
   const gps = await getGps(game.id);
   for (const id of list) {
     const p = mine.find((x) => x.id === id)!;
-    F.listings.push({ id: crypto.randomUUID(), pid: p.id, seller: uid, name: p.name, position: p.position, rating: p.rating, price: r2(value(p.rating) * 0.75) });
+    F.listings.push({ id: crypto.randomUUID(), pid: p.id, seller: uid, name: p.name, position: p.position, rating: p.rating, country_code: p.country_code ?? null, club: p.club ?? null, price: r2(value(p.rating) * 0.75) });
   }
   F.sold[uid] = true;
   await addLog(game.id, `Vente forcée : ${clubOf(gps, uid)} met ${list.length} joueur(s) sur le marché (75 % de leur valeur).`, "finance");
@@ -517,7 +517,7 @@ const DUEL_LINES: { a: string[]; b: string[] }[] = [
 const MAX_SUBS = 2, MAX_FORMATION_CHANGES = 1;
 const isGhost = (id: string | null | undefined) => !id || id === GHOST;
 const idsOfLineup = (L: any) => ({ gk: L.gk.id, def: L.def.map((p: any) => p.id), mid: L.mid.map((p: any) => p.id), att: L.att.map((p: any) => p.id) });
-const spOf = (p: any, line: string, cap?: any, adj?: any) => ({ id: p.id, name: p.name, position: p.position, rating: p.rating, eff: effC(p, line, cap, adj), cap: cap && cap.id === p.id ? cap.bonus : undefined, adj: adj?.[p.id] || undefined });
+const spOf = (p: any, line: string, cap?: any, adj?: any) => ({ id: p.id, name: p.name, position: p.position, rating: p.rating, country_code: p.country_code ?? undefined, club: p.club ?? undefined, eff: effC(p, line, cap, adj), cap: cap && cap.id === p.id ? cap.bonus : undefined, adj: adj?.[p.id] || undefined });
 const snapOf = (L: any, cap?: any, adj?: any) => ({ gk: spOf(L.gk, "GK", cap, adj), def: L.def.map((p: any) => spOf(p, "DEF", cap, adj)), mid: L.mid.map((p: any) => spOf(p, "MID", cap, adj)), att: L.att.map((p: any) => spOf(p, "ATT", cap, adj))});
 const duelLabels = (nmA: string, nmB: string) => ["Milieu de terrain", `Attaque de ${nmA} contre défense de ${nmB}`, `Attaque de ${nmB} contre défense de ${nmA}`];
 const livePair = (game: any, uid: string) => (game.state.live?.pairs ?? []).find((p: any) => p.ids.a === uid || p.ids.b === uid);
@@ -896,7 +896,7 @@ async function resolvePhase(game: any) {
         const size = pl.filter((x) => x.owner_id === g.user_id).length;
         if (!o || size >= MAX_SQUAD || Number(g.budget) < value(o.rating)) continue;
         g.budget = Number(g.budget) - value(o.rating);
-        const ins = await must(admin.from(T.pl).insert({ game_id: game.id, owner_id: g.user_id, name: o.name, position: o.position, rating: o.rating, injured: 0, is_star: false }).select().single()) as any;
+        const ins = await must(admin.from(T.pl).insert({ game_id: game.id, owner_id: g.user_id, name: o.name, position: o.position, rating: o.rating, injured: 0, is_star: false, country_code: o.country_code ?? null, club: o.club ?? null }).select().single()) as any;
         pl.push(ins);
         await log(`Recrutement : ${g.club_name} signe ${o.name} (${o.position}, ${o.rating}) pour ${value(o.rating)} M€.`);
       }
@@ -1138,7 +1138,7 @@ async function mercatoPick(game: any, uid: string, position: string, auto = fals
   const p = await genCard(game, position, used, rollRating(false));
   const now = Date.now();
   m.status = "auction";
-  m.cur = { name: p.name, position, rating: p.rating, bid: 0, leader: null, bids: [], by: m.order[m.turn], pass: [], startedAt: now, endsAt: now + AUCTION_MS };
+  m.cur = { name: p.name, position, rating: p.rating, country_code: p.country_code ?? null, club: p.club ?? null, bid: 0, leader: null, bids: [], by: m.order[m.turn], pass: [], startedAt: now, endsAt: now + AUCTION_MS };
   await saveGame(game);
   const gps = await getGps(game.id);
   await addLog(game.id, `Mercato — tour ${m.turn + 1}/${m.order.length} : ${clubOf(gps, m.order[m.turn])} choisit un ${position}. ${p.name} (note ${p.rating}) est aux enchères pendant 30 s !`, "phase");
@@ -1188,7 +1188,7 @@ async function mercatoClose(game: any, force: boolean) {
     const w = gps.find((g) => g.user_id === c.leader)!;
     // Porte d'idempotence : id déterministe, donc une seule requête parmi celles qui clôturent en parallèle crée le joueur
     const pid = await detId(`${game.id}:${game.season}:mercato:${m.turn}`);
-    const ins = await must(admin.from(T.pl).upsert({ id: pid, game_id: game.id, owner_id: w.user_id, name: c.name, position: c.position, rating: c.rating, injured: 0, is_star: false }, { onConflict: "id", ignoreDuplicates: true }).select()) as any[];
+    const ins = await must(admin.from(T.pl).upsert({ id: pid, game_id: game.id, owner_id: w.user_id, name: c.name, position: c.position, rating: c.rating, injured: 0, is_star: false, country_code: c.country_code ?? null, club: c.club ?? null }, { onConflict: "id", ignoreDuplicates: true }).select()) as any[];
     if (!ins.length) return;
     const fresh = (await getGps(game.id)).find((g) => g.user_id === c.leader)!;
     fresh.budget = Number(fresh.budget) - c.bid;
@@ -1398,7 +1398,7 @@ async function handle(user: any, b: any) {
       if (offers.length >= 1 + gp.lvl_scouting) fail("Tu as utilisé tous tes tirages de recruteurs.");
       const used = new Set<string>([...(await getPlayers(gameId)).map((p) => p.name), ...Object.values(game.state.offers).flat().map((o: any) => o.name)]);
       const pl0 = await genCard(game, b.position, used);
-      offers.push({ id: crypto.randomUUID(), name: pl0.name, position: pl0.position, rating: pl0.rating });
+      offers.push({ id: crypto.randomUUID(), name: pl0.name, position: pl0.position, rating: pl0.rating, country_code: pl0.country_code ?? null, club: pl0.club ?? null });
       await saveGame(game);
       return { ok: true };
     }

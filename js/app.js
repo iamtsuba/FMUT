@@ -110,6 +110,19 @@ const HS = `<svg viewBox="0 0 24 24"><path d="M2 8l5-2 4 2 3-1 4 1 4 1v6l-3 1-5 
 const BN = `<svg viewBox="0 0 24 24"><circle cx="6.5" cy="15.5" r="4"/><circle cx="17.5" cy="15.5" r="4"/><path d="M9 12l1-7h4l1 7M10.5 15.5h3"/></svg>`;
 const COUNTRIES = ["fr", "es", "pt", "it", "de", "gb-eng", "nl", "be", "br", "ar", "uy", "co", "ma", "sn", "ci", "ng", "gh", "cm", "dz", "tn", "hr", "rs", "pl", "se", "dk", "ch", "jp", "kr", "us", "mx", "tr", "eg"];
 const flagOf = (p) => { const c = String(p.country || p.country_code || "").toLowerCase(); return c || COUNTRIES[hash(p.name + "~") % COUNTRIES.length]; };
+// Clubs réels (écusson : logo_url s'il est renseigné, sinon pastille aux couleurs du club)
+const REAL_CLUBS = {};
+async function loadClubs() {
+  if (REAL_CLUBS.__ok) return;
+  const { data } = await sb.from("supermanager_real_clubs").select("*");
+  if (data) { data.forEach((c) => { REAL_CLUBS[c.club_id] = c; }); REAL_CLUBS.__ok = true; }
+}
+const realBadge = (name) => {
+  const c = REAL_CLUBS[name];
+  if (c?.logo_url) return `<img class="club logo" alt="" title="${esc(name)}" src="${esc(c.logo_url)}">`;
+  if (!c) return `<span class="club" title="${esc(name)}">${esc(String(name).split(/[\s-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase())}</span>`;
+  return `<span class="club crest" style="background:linear-gradient(135deg,${esc(c.color1)} 55%,${esc(c.color2)} 55%)" title="${esc(name)}">${esc(c.short)}</span>`;
+};
 const clubBadge = (g) => `<span class="club" style="${g ? `background:${esc(g.color || "#4f8cff")}` : ""}" title="${g ? esc(g.club_name) : "Sans club"}">${g ? esc(String(g.club_name || "?").split(/[\s-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase()) : "–"}</span>`;
 function pcard(p, o = {}) {
   const owner = p.owner_id ? gpOf(p.owner_id) : null;
@@ -118,7 +131,7 @@ function pcard(p, o = {}) {
   const attrs = Object.entries(o.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(" ");
   return `<div class="pcard ${o.size || ""} ${tier(p.rating)} pos-${p.position} ${o.click ? "click" : ""} ${o.sel ? "sel" : ""} ${o.dim ? "dim" : ""} ${p.injured > 0 ? "inj" : ""} ${o.ghost ? "ghost" : ""}" ${o.act ? `data-act="${o.act}"` : ""} ${attrs} ${o.drag ? 'draggable="true"' : ""}>
     <div class="top1"><div class="rate">${o.ghost ? "?" : r}</div><span class="pp">${p.position}</span></div>
-    <div class="face">${o.ghost ? "" : `<img class="flag" alt="" src="https://flagcdn.com/w40/${flagOf(p)}.png" onerror="this.style.visibility='hidden'">`}${SIL}${o.ghost ? "" : clubBadge(owner)}</div>
+    <div class="face">${o.ghost ? "" : `<img class="flag" alt="" src="https://flagcdn.com/w40/${flagOf(p)}.png" onerror="this.style.visibility='hidden'">`}${SIL}${o.ghost ? "" : p.club ? realBadge(p.club) : clubBadge(owner)}</div>
     <div class="nm">${esc(o.full ? p.name : surname(p.name))}</div>
     ${o.ghost ? "" : `<div class="fin" title="Valeur marchande · salaire par saison"><span>${HS}${M(value(p.rating))}M</span><span>${BN}${M(salary(p.rating))}M</span></div>`}
     <div class="sub">${o.sub ?? ""}</div>
@@ -172,6 +185,7 @@ async function loadHome() {
   render();
 }
 async function loadGame(id) {
+  loadClubs().then(() => { if (REAL_CLUBS.__ok && !REAL_CLUBS.__drawn) { REAL_CLUBS.__drawn = true; render(); } });
   const prevPhase = S.G?.game?.id === id ? S.G.game.phase : null;
   const [g, gps, pl, ma, lg] = await Promise.all([
     sb.from("supermanager_games").select("*").eq("id", id).maybeSingle(),
@@ -698,7 +712,7 @@ function deadlinePanel() {
     const secs = Math.max(0, (cur.endsAt - mNow()) / 1000);
     if (S.ui.bidKey !== m.turn || !(S.ui.bid >= min)) { S.ui.bid = min; S.ui.bidKey = m.turn; }
     if (S.ui.bidBase !== cur.bid) { if (S.ui.bidBase !== undefined) S.ui.bid = min; S.ui.bidBase = cur.bid; }
-    main = `<div class="grid g2" style="align-items:center"><div class="center"><div style="zoom:1.35;display:inline-block;margin:6px 0">${pcard({ name: cur.name, position: cur.position, rating: cur.rating, owner_id: null, injured: 0 }, { full: true, sub: `valeur ${value(cur.rating)} M€` })}</div></div>
+    main = `<div class="grid g2" style="align-items:center"><div class="center"><div style="zoom:1.35;display:inline-block;margin:6px 0">${pcard({ name: cur.name, position: cur.position, rating: cur.rating, country_code: cur.country_code, club: cur.club, owner_id: null, injured: 0 }, { full: true, sub: `valeur ${value(cur.rating)} M€` })}</div></div>
       <div><div class="mtimer ${secs <= 10 ? "hot" : ""}" id="mtimer">${Math.ceil(secs)}</div>
       <div class="mbest">${lead ? `<b style="color:${esc(lead.color)}">${esc(lead.club_name)}</b> mène avec <b>${cur.bid} M€</b>` : `<span class="muted">Aucune enchère pour l'instant</span>`}</div>
       <div class="row" style="margin:10px 0;gap:8px"><input id="bid" type="number" min="${min}" max="${M(g.budget)}" value="${S.ui.bid}" style="width:130px;font-size:22px" ${canBid ? "" : "disabled"}>
