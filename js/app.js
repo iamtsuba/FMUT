@@ -183,8 +183,8 @@ async function loadGame(id) {
   // Changement de phase : on laisse finir les animations de dés avant d'afficher l'écran suivant
   if (prevPhase && prevPhase !== g.data.phase) { S.hold = true; try { await playDiceEvents(); } finally { S.hold = false; } }
   render();
+  await playDiceEvents(); // l'écran de score final attend la fin de l'animation des dés (et du but)
   maybeOpenReplay();
-  playDiceEvents();
 }
 async function resetUi(key, gameId) {
   S.ui = { key, gameId, sel: new Set(), sign: new Set(), sell: new Set(), build: new Set(), bid: 0, staff: new Set(), lineup: null, formation: me()?.formation || "4-3-3", tactic: "balance", selSlot: null, selCard: null };
