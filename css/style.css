@@ -495,3 +495,9 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .mdl-right .pcard .club.crest{width:4.7em;height:4.7em}
 .mdl-right .pcard img.club.logo{width:2.9em;height:2.9em}
 .mdl-right .pcard .face svg{max-width:34%}
+/* Mon effectif : uniquement nom, note, pays et club */
+.mdl-right .pcard .face svg,.mdl-right .pcard .fin,.mdl-right .pcard .sub,.mdl-right .pcard .pp,.mdl-right .pcard .tag{display:none!important}
+.mdl-right .pcard .face{gap:.5em;justify-content:center;align-items:center;padding:0 0 .3em}
+.mdl-right .pcard .flag,.mdl-right .pcard .club{width:3.3em;height:3.3em}
+.mdl-right .pcard .club.crest{width:5.3em;height:5.3em}
+.mdl-right .pcard img.club.logo{width:3.3em;height:3.3em}
