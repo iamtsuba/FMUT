@@ -181,7 +181,7 @@ const VIEW_X = { gk: 6, def: 17.5, mid: 31, att: 44 };
 //  Calculs côté client (aperçu des puissances — mêmes formules que le moteur)
 // ======================================================================
 // Note sur une ligne : note réelle du poste (principal ou secondaire) si le joueur le tient, sinon pénalité
-const effR = (p, line) => (p.position === line ? p.rating : p.ratings?.[line] > 0 ? p.ratings[line] : Math.max(1, p.rating - (line === "GK" ? 3 : 2)));
+const effR = (p, line) => (p.position === line ? p.rating : p.ratings ? (p.ratings[line] > 0 ? p.ratings[line] : 0) : Math.max(1, p.rating - (line === "GK" ? 3 : 2)));
 const secPos = (p) => (p.ratings ? ["GK", "DEF", "MID", "ATT"].find((k) => k !== p.position && p.ratings[k] > 0) : null);
 const avg = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0);
 function previewPowers(L, cap) {
@@ -838,7 +838,7 @@ function matchEditor() {
     const inner = p ? pcard(p, { size: "tiny", eff: effR(p, pos), act: "slot", drag: true, click: true, sel: isSel, data: { line, i, drag: `slot:${line}:${i}` } })
       : `<div class="slotempty ${isSel ? "sel" : ""}" data-act="slot" data-line="${line}" data-i="${i}" style="width:84px;height:116px"><div style="font-size:22px">＋</div>${pos}</div>`;
     const dp = p && p.position !== pos ? p.rating - effR(p, pos) : 0;
-    const pen = p && p.position !== pos ? `<span class="pen">${p.ratings?.[pos] > 0 ? "poste secondaire" : `hors poste −${dp}`}</span>` : "";
+    const pen = p && p.position !== pos ? `<span class="pen">${p.ratings?.[pos] > 0 ? "poste secondaire" : p.ratings ? "hors poste : 0" : `hors poste −${dp}`}</span>` : "";
     const zz = "";
     return `<div class="tok" data-lk="E:${LK(line, i)}" data-drop="${line}:${i}" style="left:${x}%;top:${y}%${zz}">${pen}${inner}</div>`;
   };

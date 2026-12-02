@@ -234,9 +234,9 @@ function orderGps(game: any, gps: any[]): any[] {
 }
 
 // ---------- Composition et puissance ----------
-// Note effective sur une ligne : note du poste si le joueur le tient (principal ou secondaire, notes réelles), sinon pénalité.
+// Note effective sur une ligne : note du poste si le joueur le tient (principal ou secondaire). Joueur réel hors de ses postes : 0 ; joueur fictif : pénalité.
 const eff = (p: any, line: string) =>
-  p.position === line ? p.rating : (p.ratings?.[line] > 0 ? p.ratings[line] : Math.max(1, p.rating - (line === "GK" ? 3 : 2)));
+  p.position === line ? p.rating : p.ratings ? (p.ratings[line] > 0 ? p.ratings[line] : 0) : Math.max(1, p.rating - (line === "GK" ? 3 : 2));
 
 function buildLineup(roster: any[], formation: string, pick?: any) {
   const F = FORMS[formation] ?? fail("Formation inconnue.");
@@ -268,7 +268,7 @@ function buildLineup(roster: any[], formation: string, pick?: any) {
   if (!res.gk) fail("Aucun gardien disponible.");
   return res;
 }
-const effC = (p: any, line: string, cap?: any, adj?: any) => Math.max(1, eff(p, line) + (cap && cap.id === p.id ? cap.bonus : 0) + (adj?.[p.id] ?? 0));
+const effC = (p: any, line: string, cap?: any, adj?: any) => Math.max(p.ratings ? 0 : 1, eff(p, line) + (cap && cap.id === p.id ? cap.bonus : 0) + (adj?.[p.id] ?? 0));
 function capFor(game: any, uid: string, chosen: string | undefined, L: any) {
   const b = game.state.captains?.[uid];
   if (!b) return null;
