@@ -105,6 +105,8 @@ function faceSvg(name, jersey) {
   return `<svg viewBox="0 0 64 64"><path d="M10 64c0-15 10-24 22-24s22 9 22 24z" fill="${jersey}" stroke="#0007" stroke-width="2"/><path d="M26 40l6 9 6-9" fill="#fff" opacity=".85"/><circle cx="32" cy="23" r="11" fill="${skin}"/><path d="M20.5 22c0-9 7-12.5 11.5-12.5S43.500 13 43.5 22c-4-3.500-8-4.500-11.500-4.500S24.500 18.500 20.500 22z" fill="${hair}"/></svg>`;
 }
 const tier = (r) => (r >= 10 ? "t-star" : r >= 9 ? "t-elite" : r >= 7 ? "t-gold" : r >= 5 ? "t-silver" : "t-bronze");
+const COUNTRIES = ["fr", "es", "pt", "it", "de", "gb-eng", "nl", "be", "br", "ar", "uy", "co", "ma", "sn", "ci", "ng", "gh", "cm", "dz", "tn", "hr", "rs", "pl", "se", "dk", "ch", "jp", "kr", "us", "mx", "tr", "eg"];
+const flagOf = (p) => { const c = String(p.country || p.country_code || "").toLowerCase(); return c || COUNTRIES[hash(p.name + "~") % COUNTRIES.length]; };
 function pcard(p, o = {}) {
   const owner = p.owner_id ? gpOf(p.owner_id) : null;
   const jersey = o.jersey || owner?.color || ["#4f8cff", "#e5484d", "#2fb344", "#f5a524"][hash(p.name) % 4];
@@ -112,7 +114,7 @@ function pcard(p, o = {}) {
   const attrs = Object.entries(o.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(" ");
   return `<div class="pcard ${o.size || ""} ${tier(p.rating)} pos-${p.position} ${o.click ? "click" : ""} ${o.sel ? "sel" : ""} ${o.dim ? "dim" : ""} ${p.injured > 0 ? "inj" : ""} ${o.ghost ? "ghost" : ""}" ${o.act ? `data-act="${o.act}"` : ""} ${attrs} ${o.drag ? 'draggable="true"' : ""}>
     <div class="top1"><div class="rate">${o.ghost ? "?" : r}</div><span class="pp">${p.position}</span></div>
-    <div class="face">${faceSvg(p.name, jersey)}</div>
+    <div class="face">${faceSvg(p.name, jersey)}${o.ghost ? "" : `<img class="flag" alt="" src="https://flagcdn.com/w40/${flagOf(p)}.png" onerror="this.remove()">`}</div>
     <div class="nm">${esc(o.full ? p.name : surname(p.name))}</div>
     ${o.ghost ? "" : `<div class="fin" title="Salaire par saison · valeur marchande"><span>💶 ${M(salary(p.rating))}</span><span>💰 ${M(value(p.rating))}</span></div>`}
     <div class="sub">${o.sub ?? ""}</div>

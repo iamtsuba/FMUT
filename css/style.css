@@ -218,7 +218,7 @@ tr.me td{background:rgba(79,140,255,.12)}
 button.danger{background:#5a1620;border-color:#a3303f;color:#ffd7dc}button.danger:hover{background:#7a1d2b}
 
 /* Couleur de carte selon le poste */
-.pcard.pos-GK{--c1:#aeb4bd;--c2:#4a4f58}
+.pcard.pos-GK{--c1:#ffb3b3;--c2:#e0585f}
 .pcard.pos-DEF{--c1:#ef5350;--c2:#6e1416}
 .pcard.pos-MID{--c1:#f6d33c;--c2:#7d6205}
 .pcard.pos-ATT{--c1:#3fcf6b;--c2:#0f5a2a}
@@ -430,3 +430,7 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .mcards{display:inline-flex;gap:8px;flex-wrap:wrap;vertical-align:middle}
 .cards.mcards{display:flex}
 .offer .mcards{margin:4px 6px}
+
+.pcard .flag{position:absolute;right:4px;bottom:2px;width:26px;height:26px;border-radius:50%;object-fit:cover;border:2px solid #fff;box-shadow:0 2px 5px #0008;background:#fff}
+.pcard.tiny .flag{width:17px;height:17px;border-width:1.5px;right:2px}
+.pcard.mini .flag{width:14px;height:14px;border-width:1px}
