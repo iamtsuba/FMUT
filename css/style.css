@@ -338,7 +338,7 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .lchip{background:#1b2547;border:1px solid var(--line);color:inherit;border-radius:8px;padding:4px 8px;font-size:12px;cursor:pointer;text-align:left}
 .lchip:hover:not(:disabled){border-color:var(--gold)}.lchip.on{border-color:var(--gold);background:#3a3010}.lchip:disabled{opacity:.45;cursor:default}
 .lchip small{opacity:.75}
-.lbottom{max-width:820px;margin:14px auto 0}
+.lbottom{max-width:none;margin:10px 0 0}
 #dicefx.solid{background:#02050df5}
 .handfx{font-size:110px;line-height:1;animation:handshake .22s infinite;display:inline-block;margin-bottom:6px}
 .handfx.open{animation:handopen .5s ease-out forwards}

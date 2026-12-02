@@ -901,10 +901,9 @@ function liveHtml(P) {
     <div class="score">${tcard(P.side[ids.a], "a", view.color.L)}<div class="big"><span class="${V.liveScore !== undefined && V.liveScore !== gl + "-" + gr ? "goal" : ""}">${gl} – ${gr}</span></div>${tcard(P.side[ids.b], "b", view.color.R)}</div>
     <div class="lgrid">
       <div class="lcol">${livePanel(P, "a")}${mineKey === "a" ? liveCtl(P, "a") : ""}</div>
-      <div>${viewerPitch(view, done ? null : di, !done)}</div>
+      <div>${viewerPitch(view, done ? null : di, !done)}<div class="narr lbottom">${done ? "" : `<div class="stp">Duel ${di + 1} / 3</div><h2>${esc(label)}</h2><p>${LIVE_WHY[di]}</p><p class="muted small">Total = puissance de la ligne + bonus de tactique + carte événement + carte Staff jouée + 2 dés. Plus haut total gagne ; égalité : pas de but.</p>`}${status}${hist}</div></div>
       <div class="lcol">${livePanel(P, "b")}${mineKey === "b" ? liveCtl(P, "b") : ""}</div>
     </div>
-    <div class="narr lbottom">${done ? "" : `<div class="stp">Duel ${di + 1} / 3</div><h2>${esc(label)}</h2><p>${LIVE_WHY[di]}</p><p class="muted small">Total = puissance de la ligne + bonus de tactique + carte événement + carte Staff jouée + 2 dés. Plus haut total gagne ; égalité : pas de but.</p>`}${status}${hist}</div>
   </div>`;
 }
 let LIVE_DRAG = null;
