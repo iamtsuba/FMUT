@@ -683,3 +683,6 @@ button.bigdice{font-size:22px;padding:16px 34px}
 @keyframes vtv{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
 @keyframes vref{from{transform:translateY(30px) scale(.5);opacity:0}to{transform:none;opacity:1}}
 @keyframes vwh{from{transform:rotate(-12deg)}to{transform:rotate(12deg) scale(1.15)}}
+/* Composition : tout tient dans l'écran (le bouton Valider reste visible sans défiler) */
+.fm3 .pitch{height:clamp(260px,calc(100vh - 430px),720px)}
+.fm3 .pitch{--ch:clamp(52px,calc((100vh - 430px)/6),108px)}
