@@ -1060,8 +1060,8 @@ function liveBench(P) {
     const mine = id === me, inL = new Set([S2.lineup.gk, ...S2.lineup.def, ...S2.lineup.mid, ...S2.lineup.att]);
     const bench = S.G.pl.filter((p) => p.owner_id === id && p.injured <= 0 && !inL.has(p.id) && !S2.spent.includes(p.id)).sort((a, b) => POS_ORDER.indexOf(a.position) - POS_ORDER.indexOf(b.position) || b.rating - a.rating);
     const left = 3 - S2.subs, can = mine && left > 0;
-    return `<div class="lbside ${k === "b" ? "away" : ""} ${mine ? "mine" : ""}"><div class="small muted lbl">${esc(S2.name)} — remplaçants · ${left > 0 ? `${left} remplacement(s) possible(s)${mine ? " : clique sur un remplaçant, puis sur le joueur du terrain qu'il remplace" : ""}` : "plus de remplacement possible"}</div>
-      <div class="benchrow">${bench.length ? bench.map((p) => `<div data-side="${k}" class="lc benchc ${mine && LIVE.sub === p.id ? "sel" : ""} ${can ? "elig" : "used"}" ${can ? `data-act="livebench" data-pid="${p.id}"` : ""}>${pcard(p, { size: "tiny", eff: p.rating })}</div>`).join("") : `<span class="muted small">Aucun remplaçant disponible.</span>`}</div></div>`;
+    return `<div class="lbside ${k === "b" ? "away" : ""} ${mine ? "mine" : ""}"><div class="small muted lbl">${esc(S2.name)} — remplaçants · ${left > 0 ? `${left} remplacement(s) possible(s)${mine ? " : glisse un remplaçant sur le joueur du terrain qu'il remplace (ou clique sur l'un puis sur l'autre)" : ""}` : "plus de remplacement possible"}</div>
+      <div class="benchrow">${bench.length ? bench.map((p) => `<div data-side="${k}" class="lc benchc ${mine && LIVE.sub === p.id ? "sel" : ""} ${can ? "elig" : "used"}" ${can ? `data-act="livebench" data-pid="${p.id}" draggable="true"` : ""}>${pcard(p, { size: "tiny", eff: p.rating })}</div>`).join("") : `<span class="muted small">Aucun remplaçant disponible.</span>`}</div></div>`;
   };
   return `<div class="lbench">${one("a")}${one("b")}</div>`;
 }
@@ -1816,13 +1816,23 @@ new MutationObserver(_fixLater).observe(document.body, { childList: true, subtre
 window.addEventListener("resize", _fixLater);
 
 // Match : glisser un joueur sur un autre pour échanger leurs postes (les liens se recalculent)
-let LDRAG = null;
-$viewer.addEventListener("dragstart", (e) => { const t = e.target.closest?.('.livepitch .tok.lt[draggable="true"]'); if (!t) return; LDRAG = { line: t.dataset.line, i: +t.dataset.i }; try { e.dataTransfer.setData("text/plain", "lt"); e.dataTransfer.effectAllowed = "move"; } catch {} });
-$viewer.addEventListener("dragover", (e) => { if (LDRAG && e.target.closest?.('.livepitch .tok.lt[draggable="true"]')) e.preventDefault(); });
+let LDRAG = null, BDRAG = null;
+const TOKSEL = '.livepitch .tok.lt[draggable="true"]';
+$viewer.addEventListener("dragstart", (e) => { const b = e.target.closest?.('.benchc[draggable="true"]'); if (b) { BDRAG = b.dataset.pid; LIVE.sub = null; try { e.dataTransfer.setData("text/plain", "bench"); e.dataTransfer.effectAllowed = "move"; } catch {} document.body.classList.add("benchdrag"); return; } const t = e.target.closest?.('.livepitch .tok.lt[draggable="true"]'); if (!t) return; LDRAG = { line: t.dataset.line, i: +t.dataset.i }; try { e.dataTransfer.setData("text/plain", "lt"); e.dataTransfer.effectAllowed = "move"; } catch {} });
+$viewer.addEventListener("dragover", (e) => { if ((LDRAG || BDRAG) && e.target.closest?.(TOKSEL)) e.preventDefault(); });
 $viewer.addEventListener("drop", (e) => {
-  const t = e.target.closest?.('.livepitch .tok.lt[draggable="true"]'); if (!t || !LDRAG) return; e.preventDefault();
+  const t = e.target.closest?.(TOKSEL);
+  if (t && BDRAG) {
+    e.preventDefault(); const sp = BDRAG; BDRAG = null; document.body.classList.remove("benchdrag");
+    const P = liveMine(); if (!liveOk(P) || P.stage === "done") return;
+    const S2 = P.side[UID()], p = liveSnapById(S2, t.dataset.pid), nb = S.G.pl.find((x) => x.id === sp), line = t.dataset.line, idx = +t.dataset.i;
+    if (S2.subs >= 3) return toast("Tu as déjà utilisé tes 3 remplacements.", true);
+    askConfirm(`Remplacer ${p?.name} par ${nb?.name} ? (${3 - S2.subs} remplacement(s) restant(s))`, "Remplacer").then((ok) => { if (!ok) return; run(async () => { await api({ action: "live_sub", gameId: S.G.game.id, line, index: idx, playerId: sp }); await loadGame(S.G.game.id); }); });
+    return;
+  }
+  if (!t || !LDRAG) return; e.preventDefault();
   const a = LDRAG, b = { line: t.dataset.line, i: +t.dataset.i }; LDRAG = null;
   if (a.line === b.line && a.i === b.i) return;
   run(async () => { await api({ action: "live_swap", gameId: S.G.game.id, line: a.line, index: a.i, line2: b.line, index2: b.i }); await loadGame(S.G.game.id); });
 });
-$viewer.addEventListener("dragend", () => { LDRAG = null; });
+$viewer.addEventListener("dragend", () => { LDRAG = null; BDRAG = null; document.body.classList.remove("benchdrag"); });
