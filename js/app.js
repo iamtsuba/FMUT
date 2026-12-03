@@ -870,15 +870,17 @@ function matchEditor() {
     const dp = p && p.position !== pos ? p.rating - effR(p, pos) : 0;
     const pen = p && p.position !== pos && !(p.ratings?.[pos] > 0) ? `<span class="pen">${p.ratings ? "hors poste : 0" : `hors poste −${dp}`}</span>` : "";
     const zz = "";
-    return `<div class="tok" data-lk="E:${LK(line, i)}" data-drop="${line}:${i}" style="left:${x}%;top:${y}%${zz}">${pen}${inner}</div>`;
+    const cb = capB && p && p.id === S.ui.captain ? `<span class="capb">C</span>` : "";
+    return `<div class="tok" data-lk="E:${LK(line, i)}" data-drop="${line}:${i}" style="left:${x}%;top:${y}%${zz}">${cb}${pen}${inner}</div>`;
   };
   const toks = [tok("gk", 0, 1), ...L.def.map((_, i) => tok("def", i, F[0])), ...L.mid.map((_, i) => tok("mid", i, F[1])), ...L.att.map((_, i) => tok("att", i, F[2]))].join("");
   const list = roster.filter((p) => S.view.filter === "ALL" || p.position === S.view.filter).sort((a, b) => POS_ORDER.indexOf(a.position) - POS_ORDER.indexOf(b.position) || b.rating - a.rating);
   const bench = list.filter((p) => !placed.has(p.id));
   const tactic = `<div class="card"><h2>Tactique <span class="muted small">(secrète jusqu'au coup de sifflet)</span></h2>
       <div class="tiles">${Object.entries(TACTICS).map(([k, t]) => `<div class="tile ${k === S.ui.tactic ? "on" : ""}" data-act="tactic" data-k="${k}"><div class="ti">${t.ico}</div><b>${t.name}</b><span class="muted small">${t.fx}</span></div>`).join("")}</div>
-      <p class="muted small" style="margin-top:10px">🎴 Au coup d'envoi, chaque manager tire une carte événement au hasard (bonus ou malus sur une ligne).</p></div>`;
-  const capCard = capB ? `<div class="card"><h2>🎖️ Capitaine <span class="pill ok">+${capB}</span></h2><div class="row" style="flex-wrap:wrap;gap:6px">${xi.map((p) => `<span class="chip ${S.ui.captain === p.id ? "on" : ""}" data-act="captain" data-id="${p.id}">${esc(surname(p.name))} · ${p.position} ${p.rating}</span>`).join("")}</div><p class="muted small">+${capB} sur sa ligne pour ce match.</p></div>` : "";
+      <p class="muted small" style="margin-top:6px">🎴 Au coup d'envoi, carte événement tirée au hasard.</p></div>`;
+  const capP = capB ? get(S.ui.captain) : null;
+  const capCard = capB ? `<div class="card capslot" data-drop="cap:0"><div class="caph">🎖️ Capitaine <span class="pill ok">+${capB}</span></div>${capP ? `<div class="capp"><b>${esc(surname(capP.name))}</b><span>${capP.position} · ${capP.rating} → <b class="gold">${capP.rating + capB}</b></span></div>` : `<div class="capp muted">—</div>`}<div class="muted small">Glisse ici un joueur du terrain pour le nommer capitaine.</div></div>` : "";
   return header + `<div class="fm3">
     <div class="fm-l">${tactic}${capCard}</div>
     <div class="fm-m"><div class="card"><div class="row sp"><h2>Formation et composition</h2><div class="row"><div class="chips">${Object.keys(FORMS).map((f) => `<span class="chip ${f === S.ui.formation ? "on" : ""}" data-act="formation" data-f="${f}">${f}</span>`).join("")}</div><button data-act="autolineup">✨ Composition auto</button></div></div>
@@ -1748,12 +1750,18 @@ document.addEventListener("keydown", (e) => {
 });
 // Glisser-déposer pour la composition
 $app.addEventListener("dragstart", (e) => { const el = e.target.closest("[data-drag]"); if (el) e.dataTransfer.setData("text/plain", el.dataset.drag); });
-$app.addEventListener("dragover", (e) => { if (e.target.closest("[data-drop]")) e.preventDefault(); });
+$app.addEventListener("dragover", (e) => { const t = e.target.closest("[data-drop]"); if (t) { e.preventDefault(); if (t.classList.contains("capslot")) t.classList.add("over"); } });
+$app.addEventListener("dragleave", (e) => e.target.closest?.(".capslot")?.classList.remove("over"));
 $app.addEventListener("drop", (e) => {
   const t = e.target.closest("[data-drop]");
   if (!t) return;
   e.preventDefault();
   const [line, i] = t.dataset.drop.split(":"), src = e.dataTransfer.getData("text/plain").split(":");
+  if (line === "cap") {
+    if (src[0] === "slot") { const id = getSlot(src[1], +src[2]); if (id) S.ui.captain = id; }
+    else toast("Le capitaine doit être un joueur du terrain : glisse une carte placée sur le terrain.", true);
+    render(); return;
+  }
   if (src[0] === "card") place(src[1], line, +i);
   else if (src[0] === "slot") { const a = getSlot(src[1], +src[2]), b = getSlot(line, +i); setSlot(src[1], +src[2], b ?? null); setSlot(line, +i, a ?? null); }
   render();

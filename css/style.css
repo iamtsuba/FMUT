@@ -747,3 +747,22 @@ body.benchdrag .livepitch .tok.lt[draggable="true"]{outline:2px dashed var(--gol
 
 /* Barre d'action collée en bas : le bouton « Valider » reste toujours visible, sans scroller */
 .actbar{position:sticky;bottom:0;z-index:12;margin:16px -4px -4px;padding:12px 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:linear-gradient(180deg,#0e153000,#0e1530 38%);border-top:1px solid var(--line);border-radius:0 0 14px 14px}
+
+/* Fenêtre Formation : tout tient dans l'écran, sans défilement */
+.pop.wide{display:flex;flex-direction:column;overflow:hidden;height:97vh;max-height:97vh}
+.pop.wide .popbody{flex:1;min-height:0;display:flex;flex-direction:column}
+.pop.wide .fm3{flex:1;min-height:0;align-items:stretch}
+.fm3 .fm-l,.fm3 .fm-m,.fm3 .fm-r{min-height:0}
+.fm3 .fm-l{overflow:hidden}.fm3 .fm-r{overflow:auto;scrollbar-width:none}
+.fm3 .fm-m>.card{height:100%;display:flex;flex-direction:column;margin:0;min-height:0}
+.fm3 .fm-m .pitch{flex:1;height:auto;min-height:0}
+.fm3 .tiles{grid-template-columns:1fr 1fr;gap:6px}
+.fm3 .tile{padding:6px 8px}.fm3 .tile .muted{font-size:11px;line-height:1.25}
+.pop.wide .actbar{position:static;justify-content:center;margin:6px 0 0;padding:6px 0;background:none;border:none;border-radius:0}
+.pop.wide .actbar .ok{min-width:320px;font-size:17px;padding:10px 26px}
+.capslot{border:2px dashed var(--gold,#f5c542)!important;text-align:center;transition:background .15s}
+.capslot.over{background:#f5c54222}
+.capslot .caph{font-weight:800}.capslot .capp{display:flex;flex-direction:column;align-items:center;font-size:20px;margin:4px 0}
+.capslot .capp span{font-size:14px}
+.tok .capb{position:absolute;top:-6px;right:-6px;z-index:5;width:22px;height:22px;border-radius:50%;background:var(--gold,#f5c542);color:#10131f;font-weight:900;font-size:13px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #10131f}
+.actbar{justify-content:center}
