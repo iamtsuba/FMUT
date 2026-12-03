@@ -92,7 +92,7 @@ Victoire = 3 points, nul = 1, défaite = 0. Départage : différence de buts, pu
 
 ### Blessures
 
-Après chaque match, un dé à 12 faces : sur un résultat ≤ 4 − niveau médical, un titulaire au hasard se blesse pour 1 à 3 matchs. Les blessures guérissent entre les saisons.
+Les blessures et les expulsions n'existent **que par les dés du match** (dé 1 : blessure légère = ce match, blessure grave = toute la saison, carton rouge = ce match et le suivant). Il n'y a **aucune blessure aléatoire** en fin de match. Les cartes Staff « Kinésithérapeute » et « Médecin du sport » ont été supprimées.
 
 ## Notes pour les développeurs
 
@@ -102,7 +102,7 @@ Après chaque match, un dé à 12 faces : sur un résultat ≤ 4 − niveau méd
 
 ### Cartes Staff (Coaching)
 
-Dès qu'un manager coche l'amélioration du Coaching pendant l'investissement, on lui propose des cartes Staff tirées au hasard parmi 20 (2, 3 ou 4 selon le niveau atteint). Cliquer sur Coaching est **gratuit** : il peut en **acheter 0 ou 1** (de 10 à 30 M€). Il ne paie (l'amélioration du Coaching + la carte, à la validation) **que s'il choisit une carte** ; sans carte, rien n'est facturé et le niveau ne change pas. La carte reste à lui **tant qu'il ne l'a pas jouée** : elle se **joue pendant le match en direct**, avant son lancer de dés, une par confrontation. Effets : bonus/malus sur le milieu, l'attaque ou la défense (de +1 à +4), relance d'une ou deux confrontations perdues, victoire en cas d'égalité, ou aucune blessure après le match. Les blessures arrivent désormais sur un 1-3 d'un dé à 12 (25 %) pour tout le monde.
+Dès qu'un manager coche l'amélioration du Coaching pendant l'investissement, on lui propose des cartes Staff tirées au hasard parmi 20 (2, 3 ou 4 selon le niveau atteint). Cliquer sur Coaching est **gratuit** : il peut en **acheter 0 ou 1** (de 10 à 30 M€). Il ne paie (l'amélioration du Coaching + la carte, à la validation) **que s'il choisit une carte** ; sans carte, rien n'est facturé et le niveau ne change pas. La carte reste à lui **tant qu'il ne l'a pas jouée** : elle se **joue pendant le match en direct**, avant son lancer de dés, une par confrontation. Effets : bonus/malus sur le milieu, l'attaque ou la défense (de +1 à +4), relance d'une ou deux confrontations perdues, victoire en cas d'égalité, ou victoire en cas d'égalité en attaque.
 
 
 ## Saison aller-retour, spectateur et Mini-Mercato
@@ -110,3 +110,12 @@ Dès qu'un manager coche l'amélioration du Coaching pendant l'investissement, o
 - **Calendrier** : chaque manager affronte chacun des autres **une fois à l'aller**, puis **une fois au retour** (plus d'équipe fantôme). À 3 joueurs : aller J1-J2, J1-J3, J2-J3, puis retour dans le même ordre. Les matchs d'une même journée se jouent en parallèle.
 - **Spectateur** (nombre impair de managers) : le manager qui ne joue pas la journée est prêt d'office et assiste au match. **Une fois par match**, il clique sur un titulaire d'une des deux équipes : ce joueur gagne **+1** pour le reste de ce match (une fenêtre prévient tout le monde et nomme le manager). À son **prochain match**, ce même joueur aura **−1** (uniquement pour ce match).
 - **Mini-Mercato** (entre l'aller et le retour) : chaque manager peut proposer un joueur à **prix fixe** à tout le monde (le premier qui accepte l'achète) ou faire une offre d'**échange** à un manager précis : un ou plusieurs joueurs + de l'argent contre un ou plusieurs joueurs + de l'argent (acceptée ou refusée par le destinataire). Après un accord, chaque club garde 11 à 22 joueurs dont un gardien, et personne n'est dans le rouge. Les matchs retour commencent quand tous les managers ont cliqué sur « J'ai terminé ».
+
+
+## Page « Règles » dans le jeu
+
+Le bouton « 📖 Règles » ouvre les règles complètes (`js/rules.js`) : sommaire, illustrations et **champ de recherche**. Le bouton « Classement » du bandeau a été supprimé (le classement reste dans l'onglet du même nom).
+
+## Spectateur en match en direct
+
+Le manager qui ne joue pas la journée regarde le match ; **une fois par match** il clique sur un titulaire d'une des deux équipes pour lui donner **+1** (action `live_spec`). Ce joueur aura **−1** à son prochain match (`state.specPen`).

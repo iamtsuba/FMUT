@@ -724,3 +724,20 @@ button.bigdice{font-size:22px;padding:16px 34px}
 /* Dés : le chiffre d'abord, puis le texte qui explique son effet */
 #dicefx .dgrp .dlbl{opacity:0;transition:opacity .5s}
 #dicefx .dgrp.shown .dlbl{opacity:1;transition-delay:.45s}
+
+/* Règles du jeu : recherche, sommaire, sections, illustrations */
+.pop.rules{max-width:980px;width:96vw;max-height:92vh;display:flex;flex-direction:column;overflow:hidden}
+.pop.rules .popbody{overflow:auto;padding-right:6px;min-height:0}
+.rsearch{position:sticky;top:0;z-index:3;background:var(--card);padding:4px 0 8px;display:flex;gap:10px;align-items:center}
+.rsearch input{flex:1;padding:10px 14px;font-size:15px;border-radius:10px}
+.rtoc{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px}
+.rchip{cursor:pointer;font-size:12px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:#0b1229;color:var(--text,#e8ecf8);user-select:none}
+.rchip:hover{border-color:var(--gold);color:var(--gold)}
+.rnow{border:1px solid var(--gold);border-radius:10px;padding:8px 12px;margin-bottom:14px;background:#1a1530}
+.rsec{padding:14px 0;border-top:1px solid var(--line);scroll-margin-top:60px}
+.rsec h3{margin:0 0 8px;font-size:19px}
+.rsec p,.rsec li{line-height:1.5}
+.rsec[hidden],.rchip[hidden],#rnone[hidden]{display:none}
+.rfig{margin:10px 0;text-align:center}.rfig svg{width:100%;max-width:640px;height:auto;background:#0b1229;border:1px solid var(--line);border-radius:12px}
+.rfig figcaption{font-size:12px;color:var(--mut);margin-top:4px}
+.rtab{width:100%;border-collapse:collapse;margin:8px 0;font-size:13px}.rtab th,.rtab td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}.rtab th{background:#0b1229}

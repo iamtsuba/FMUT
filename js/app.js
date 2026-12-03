@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { SUPABASE_URL, SUPABASE_KEY } from "./config.js";
+import { RULES_SECTIONS } from "./rules.js";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $app = document.getElementById("app");
@@ -49,7 +50,7 @@ const GUIDE = {
   scouting: { ico: "🔎", title: "Intersaison · étape 3/5 — Recrutement", what: "Tes recruteurs te proposent des joueurs au hasard. Tu choisis le poste du joueur à tirer, tu découvres sa note, puis tu décides de l'acheter ou non. Chaque manager reçoit des joueurs différents.", todo: "Choisis un poste pour tirer un joueur, coche ceux que tu veux acheter, éventuellement vends des joueurs, puis valide.", more: ["Tu as 1 tirage, +1 par niveau de recruteurs.", "Un joueur proposé coûte sa valeur (note² ÷ 4 M€). Un joueur vendu rapporte la moitié de sa valeur.", "Effectif maximum : 22 joueurs.", "Les joueurs proposés que tu n'achètes pas disparaissent."] },
   invest: { ico: "🏗️", title: "Intersaison · étape 4/5 — Investissements", what: "Améliore les infrastructures de ton club. Ce sont des gains durables, mais tu ne peux en améliorer que 2 sur 4 à chaque intersaison.", todo: "Coche au maximum 2 bâtiments à améliorer, puis valide.", more: ["Coût : 20 M€ (niveau 1), 35 M€ (niveau 2), 50 M€ (niveau 3).", "Stade : +15 M€ de revenus par saison et par niveau (0, 15, 30, 45). Entraînement : plus de joueurs entraînés. Recruteurs : plus de tirages de joueurs.", "Coaching : dès que tu le coches, on te propose des cartes Staff (2 pour le niveau 1, 3 pour le niveau 2, 4 pour le niveau 3). Tu peux en acheter 0 ou 1 ; elle reste à toi, avant ou pendant tes matchs, tant que tu ne l'as pas jouée.", "Niveau maximum : 3."] },
   deadline: { ico: "⚡", title: "Intersaison · étape 5/5 — Dernier jour du mercato", what: "Chaque manager choisit à son tour un poste : un joueur (note de 1 à 10) est alors mis aux enchères en direct pendant 30 secondes. Celui qui propose le plus l'emporte et le paie.", todo: "Quand c'est ton tour, choisis un poste. Sur chaque enchère, tu peux surenchérir tant que le chrono tourne. Le bouton « Pas intéressé » te retire de l'enchère : si tous les managers (sauf celui qui mène) passent, elle se termine aussitôt.", more: ["Chaque manager joue un tour, dans l'ordre Joueur 1, 2, 3… puis le Joueur 1 rejoue : lui seul a 2 tours.", "Dans les 10 dernières secondes, chaque nouvelle enchère remet le chrono à 10 secondes, jusqu'à ce qu'il y ait un gagnant.", "Tu ne peux pas enchérir au-delà de ton budget, ni mener deux fois de suite contre toi-même.", "À chaque nouvelle saison, l'ordre tourne : le Joueur 1 devient le dernier, le Joueur 2 devient Joueur 1, etc.", "Si personne n'enchérit, le joueur repart sans club."] },
-  match: { ico: "⚽", title: "La saison : prépare ton match", what: "Choisis ta formation, place tes 11 joueurs sur le terrain et choisis ta tactique. Tout est secret jusqu'au coup de sifflet, puis le match se joue en direct, tour par tour, en trois confrontations.", todo: "1) Choisis une formation. 2) Clique un joueur puis un emplacement (ou glisse-dépose). 3) Choisis une tactique. 4) Valide.", more: ["Trois confrontations : milieu contre milieu, ton attaque contre leur défense, leur attaque contre ta défense. L'équipe à domicile lance ses dés en premier.","Avant de lancer tes dés : 1 changement de système (modifiable ou annulable tant que tu n'as pas lancé tes dés) et 2 remplacements max par match (glisser-déposer ; réorganiser les titulaires est gratuit), et une carte Staff (si tu en as achetée).","Le vainqueur du milieu choisit qui lance en premier au duel suivant.", "Dans chacune : puissance de la ligne + bonus de tactique + bonus de carte + 2 dés. Le plus haut total marque un but.", "Un joueur hors de son poste perd 2 points de note (3 dans les buts).", "Victoire = 3 points, nul = 1, défaite = 0. Une saison = des matchs aller (chacun affronte chaque autre manager), un Mini-Mercato, puis les matchs retour.", "Le manager qui ne joue pas une journée (nombre impair de joueurs) assiste au match en spectateur : une fois par match, il peut cliquer sur un titulaire pour lui donner +1. Ce joueur aura −1 à son prochain match.", "Les blessés sont indisponibles pendant 1 à 3 matchs."] },
+  match: { ico: "⚽", title: "La saison : prépare ton match", what: "Choisis ta formation, place tes 11 joueurs sur le terrain et choisis ta tactique. Tout est secret jusqu'au coup de sifflet, puis le match se joue en direct, tour par tour, en trois confrontations.", todo: "1) Choisis une formation. 2) Clique un joueur puis un emplacement (ou glisse-dépose). 3) Choisis une tactique. 4) Valide.", more: ["Trois confrontations : milieu contre milieu, ton attaque contre leur défense, leur attaque contre ta défense. L'équipe à domicile lance ses dés en premier.","Avant de lancer tes dés : 1 changement de système (modifiable ou annulable tant que tu n'as pas lancé tes dés) et 2 remplacements max par match (glisser-déposer ; réorganiser les titulaires est gratuit), et une carte Staff (si tu en as achetée).","Le vainqueur du milieu choisit qui lance en premier au duel suivant.", "Dans chacune : puissance de la ligne + bonus de tactique + bonus de carte + 2 dés. Le plus haut total marque un but.", "Un joueur hors de son poste perd 2 points de note (3 dans les buts).", "Victoire = 3 points, nul = 1, défaite = 0. Une saison = des matchs aller (chacun affronte chaque autre manager), un Mini-Mercato, puis les matchs retour.", "Le manager qui ne joue pas une journée (nombre impair de joueurs) assiste au match en spectateur : une fois par match, il peut cliquer sur un titulaire pour lui donner +1. Ce joueur aura −1 à son prochain match.", "Les blessures et expulsions n'existent que par les dés du match (dé 1 et dé 2) : aucune blessure au hasard après un match."] },
   mini: { ico: "🤝", title: "Mini-Mercato : vendre et échanger", what: "Les matchs aller sont terminés. Avant les matchs retour, vous pouvez vous vendre des joueurs à prix fixe ou vous proposer des échanges : un ou plusieurs joueurs + de l'argent contre un ou plusieurs joueurs + de l'argent.", todo: "Crée une offre (à un manager précis, ou à tout le monde pour une vente à prix fixe), accepte celles qu'on te fait, puis clique sur « J'ai terminé ».", more: ["Une offre ouverte à tous propose un joueur contre un prix fixe : le premier manager qui l'accepte l'achète.", "Un échange est adressé à un manager précis : il peut l'accepter ou la refuser.", "Après un accord, il doit rester à chaque club entre 11 et 22 joueurs dont au moins un gardien, et personne ne peut être dans le rouge.", "Les matchs retour commencent quand tous les managers ont terminé."] },
   finished: { ico: "🏆", title: "Partie terminée", what: "Un manager a atteint la gloire cible ou gagné 3 titres.", todo: "Tu peux revoir tous les matchs dans l'onglet Résultats.", more: [] },
 };
@@ -290,12 +291,15 @@ function render() {
   const user = S.session?.user;
   document.getElementById("topright").innerHTML = user ? `<span class="muted small">${esc(user.email)}</span> &nbsp; <button data-act="logout">Déconnexion</button>` : "";
   if (!user) return void ($app.innerHTML = authView());
+  const pb0 = document.querySelector(".popbody"), pst = pb0 ? pb0.scrollTop : 0, pq0 = document.activeElement?.id === "rulesq";
   const m = location.hash.match(/^#\/game\/(.+)$/);
   if (m && S.G && S.G.game.id === m[1]) $app.innerHTML = gameView();
   else if (m) $app.innerHTML = `<p class="muted">Chargement de la partie…</p>`;
   else $app.innerHTML = homeView();
   renderDrafter();
   renderLive();
+  if (pst) { const pb = document.querySelector(".popbody"); if (pb) pb.scrollTop = pst; }
+  if (pq0) { const q = document.getElementById("rulesq"); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
 }
 
 function authView() {
@@ -423,7 +427,7 @@ function formationTile() {
 }
 function topActs() {
   const r = recapAvail();
-  return `<div class="hbtn"><button class="ghost" data-act="popup" data-p="rules">📖 Règles</button><button class="ghost" data-act="popup" data-p="rank">🏆 Classement</button>${r ? `<button class="hot" data-act="popup" data-p="recap">🧾 Résultat précédent</button>` : ""}</div>`;
+  return `<div class="hbtn"><button class="ghost" data-act="popup" data-p="rules">📖 Règles</button>${r ? `<button class="hot" data-act="popup" data-p="recap">🧾 Résultat précédent</button>` : ""}</div>`;
 }
 function todoLine() {
   const { game } = S.G, g = GUIDE[game.phase], gp = me();
@@ -433,6 +437,24 @@ function todoLine() {
   if (game.phase === "scouting") todo = `Tu as <b>${1 + gp.lvl_scouting}</b> tirage(s) de joueur. ${g.todo}`;
   return `<div class="todoline"><span>${g.ico}</span><div><b>${esc(g.title)}</b> — 👉 ${todo}</div></div>`;
 }
+// Règles : recherche (le filtre est appliqué au rendu, puis en direct pendant la frappe)
+const rnorm = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function rulesBody() {
+  const q = rnorm(S.view.rq || "").trim(), g = GUIDE[S.G.game.phase];
+  const secs = RULES_SECTIONS.map((r) => `<section class="rsec" id="r-${r.id}" data-t="${esc(rnorm(r.title + " " + r.html.replace(/<[^>]+>/g, " ")))}" ${q && !rnorm(r.title + " " + r.html.replace(/<[^>]+>/g, " ")).includes(q) ? 'hidden' : ""}><h3>${r.ico} ${r.title}</h3>${r.html}</section>`).join("");
+  return `<div class="rsearch"><input id="rulesq" type="search" placeholder="🔎 Rechercher une règle (lien, blessure, VAR, salaire…)" value="${esc(S.view.rq || "")}" autocomplete="off"><span id="rcount" class="muted small"></span></div>
+    <div class="rtoc">${RULES_SECTIONS.map((r) => `<span class="rchip" data-act="rgo" data-id="${r.id}">${r.ico} ${r.title.replace(/^(Intersaison \d — |Le match, étape \d : )/, "")}</span>`).join("")}</div>
+    ${g ? `<div class="rnow"><b>Tu en es à : ${g.ico} ${g.title}</b><br><span class="muted small">${g.what}</span></div>` : ""}
+    <div id="rsecs">${secs}</div><p id="rnone" class="muted" hidden>Aucune règle ne correspond à cette recherche.</p>`;
+}
+function rulesFilter() {
+  const q = rnorm(S.view.rq || "").trim(); let n = 0;
+  document.querySelectorAll("#rsecs .rsec").forEach((s) => { const ok = !q || s.dataset.t.includes(q); s.hidden = !ok; if (ok) n++; });
+  document.querySelectorAll(".rtoc .rchip").forEach((a) => (a.hidden = !!q && document.getElementById("r-" + a.dataset.id)?.hidden));
+  const none = document.getElementById("rnone"); if (none) none.hidden = n > 0;
+  const c = document.getElementById("rcount"); if (c) c.textContent = q ? `${n} section(s)` : "";
+}
+document.addEventListener("input", (e) => { if (e.target.id === "rulesq") { S.view.rq = e.target.value; rulesFilter(); } });
 function popupBox() {
   const F = S.G.game.phase === "finance" ? S.G.game.state.finance : null;
   if (F?.stage === "sell" && F.need.includes(UID()) && !F.sold[UID()]) return forcedSellBox();
@@ -440,16 +462,15 @@ function popupBox() {
   if (!k) return "";
   let title = "", body = "";
   if (k === "rules") {
-    const g = GUIDE[S.G.game.phase];
-    title = g ? `${g.ico} ${g.title}` : "Règles";
-    body = g ? `<p>${g.what}</p>${g.more.length ? `<ul>${g.more.map((m) => `<li>${m}</li>`).join("")}</ul>` : ""}` : `<p class="muted">Pas de règle pour cette étape.</p>`;
+    title = "📖 Règles du jeu";
+    body = rulesBody();
   } else if (k === "rank") { title = "🏆 Classement"; body = standings(); }
   else if (k === "formation") {
     title = "🏟️ Ma formation";
     body = liveMine() ? `<p class="muted">Ton match est en cours : gère ta formation depuis l'écran du match.</p>` : S.G.game.phase !== "match" ? `<p class="muted">Ta formation se prépare avant chaque match.</p>` : me().ready ? waitBox() : matchEditor();
   }
   else if (k === "recap") { const r = recapAvail(); title = r ? `🧾 Résultat de ${r.lbl}` : "Résultat"; body = r ? (r.lines.length ? r.lines.map((l) => `<div class="rl">• ${esc(l)}</div>`).join("") : `<div class="muted">Aucun changement.</div>`) : ""; }
-  return `<div class="popback" data-act="popclose"><div class="pop ${k === "formation" ? "wide" : ""}" data-act="noop"><div class="row sp pophead"><h2>${title}</h2><button class="ghost" data-act="popclose">✕ Fermer</button></div><div class="popbody">${body}</div></div></div>`;
+  return `<div class="popback" data-act="popclose"><div class="pop ${k === "formation" ? "wide" : k === "rules" ? "rules" : ""}" data-act="noop"><div class="row sp pophead"><h2>${title}</h2><button class="ghost" data-act="popclose">✕ Fermer</button></div><div class="popbody">${body}</div></div></div>`;
 }
 
 function gameView() {
@@ -917,15 +938,17 @@ function liveEst(P, S2, role) {
   return { sum, links, lk, tac, card, st, total: Math.max(0, Math.round((sum + lk + tac + card + st) * 10) / 10) };
 }
 // Jeton d'un joueur sur le terrain
+// Spectateur (manager qui ne joue pas la journée) : une fois par match, +1 à un titulaire de son choix
+const specOk = (P) => !liveMine() && P.stage !== "done" && !(P.spec && P.spec[UID()]);
 function liveTok(P, S2, p, line, i, n, mirror, mine) {
   const used = S2.spent.includes(p.id), role = mine ? liveRole(P) : null, can = role && !used && lineRoles[role].includes(line), sel = mine && LIVE.sel.includes(p.id);
   const pk = P.pend?.[0]?.by === UID() ? P.pend[0] : null, sid = S2.uid || "ghost", out = S2.out?.[p.id];
   const pickable = pk && sid === pk.of && (pk.kind === "return" ? used && !out : !out);
-  const tgt = (mine && (LIVE.boost || LIVE.sub) && !used) || pickable;
+  const spec = !mine && !pickable && specOk(P) && !S2.out?.[p.id], tgt = (mine && (LIVE.boost || LIVE.sub) && !used) || pickable;
   const xy = slotXY(line, i, n, VIEW_X, S2.formation), x = mirror ? 100 - xy.x : xy.x;
-  const cls = ["tok", "lt", used ? "used" : "", sel ? "sel" : "", can || tgt ? "elig" : "", tgt ? "tgt" : "", p.adj > 0 ? "boosted" : ""].join(" ");
+  const cls = ["tok", "lt", used ? "used" : "", sel ? "sel" : "", can || tgt || spec ? "elig" : "", tgt ? "tgt" : "", p.adj > 0 ? "boosted" : ""].join(" ");
   const pen = p.eff < p.rating ? `<span class="pen">−${p.rating - p.eff}</span>` : p.eff > p.rating ? `<span class="pen up">+${p.eff - p.rating}</span>` : "";
-  return `<div class="${cls}" ${pickable ? `data-act="livepick"` : mine ? `data-act="livecard"` : ""} ${mine && P.stage !== "done" ? `draggable="true"` : ""} data-pid="${p.id}" data-line="${line}" data-i="${i}" data-side="${mirror ? "b" : "a"}" style="left:${x}%;top:${xy.y}%">${pen}${pcard({ ...p, owner_id: null, injured: 0 }, { size: "nano", slot: { gk: "GK", def: "DEF", mid: "MID", att: "ATT" }[line], eff: p.eff, jersey: lcol(S2.uid || "ghost") })}${p.adj > 0 ? `<span class="bolt" title="Boost +${p.adj}">⚡</span>` : ""}${out ? `<span class="usedtag out">${{ light: "🩹 blessé", serious: "🚑 blessé", red: "🟥 expulsé" }[out]}</span>` : used ? `<span class="usedtag">joué</span>` : ""}${sel ? `<span class="seltag">✓</span>` : ""}</div>`;
+  return `<div class="${cls}" ${pickable ? `data-act="livepick"` : mine ? `data-act="livecard"` : spec ? `data-act="livespec"` : ""} ${mine && P.stage !== "done" ? `draggable="true"` : ""} data-pid="${p.id}" data-line="${line}" data-i="${i}" data-side="${mirror ? "b" : "a"}" style="left:${x}%;top:${xy.y}%">${pen}${pcard({ ...p, owner_id: null, injured: 0 }, { size: "nano", slot: { gk: "GK", def: "DEF", mid: "MID", att: "ATT" }[line], eff: p.eff, jersey: lcol(S2.uid || "ghost") })}${p.adj > 0 ? `<span class="bolt" title="Boost +${p.adj}">⚡</span>` : ""}${out ? `<span class="usedtag out">${{ light: "🩹 blessé", serious: "🚑 blessé", red: "🟥 expulsé" }[out]}</span>` : used ? `<span class="usedtag">joué</span>` : ""}${sel ? `<span class="seltag">✓</span>` : ""}</div>`;
 }
 // Liens d'une équipe : tous les liens de la formation, ceux des joueurs engagés sont mis en valeur
 function liveLinks(S2, mirror, hi) {
@@ -1046,7 +1069,7 @@ function liveHtml(P) {
   const me = UID(), mineKey = P.ids.a === me ? "a" : P.ids.b === me ? "b" : null, watching = mineKey === null;
   const myId = watching ? P.ids.a : me, oppId = P.ids[mineKey === "a" || watching ? "b" : "a"];
   const pairs = S.G.game.state.live.pairs;
-  const bar = watching ? `<div class="watchbar">👀 <b>Tu es spectateur.</b> ${pairs.length > 1 ? pairs.map((q, k) => `<button class="${q === P ? "ok" : "ghost"}" data-act="watchpair" data-k="${k}">${esc(q.side[q.ids.a].name)} – ${esc(q.side[q.ids.b].name)}</button>`).join(" ") : ""}${P.stage === "done" ? ` <button class="ok" data-act="livequit">Quitter</button>` : ""}</div>` : "";
+  const bar = watching ? `<div class="watchbar">👀 <b>Tu es spectateur.</b> ${pairs.length > 1 ? pairs.map((q, k) => `<button class="${q === P ? "ok" : "ghost"}" data-act="watchpair" data-k="${k}">${esc(q.side[q.ids.a].name)} – ${esc(q.side[q.ids.b].name)}</button>`).join(" ") : ""}${P.stage === "done" ? ` <button class="ok" data-act="livequit">Quitter</button>` : P.spec?.[me] ? ` <span class="muted small">✅ Bonus offert pour ce match.</span>` : ` <span class="small">🎁 Clique sur un titulaire pour lui offrir <b>+1</b> (une fois par match ; il aura −1 à son prochain match).</span>`}</div>` : "";
   return `<div class="mv live">${bar}
     <div class="row sp" style="margin-bottom:8px"><b>⚽ Journée ${S.G.game.round} · Saison ${S.G.game.season} — match en direct</b><button class="ghost" data-act="livemid">⚔️ Revoir le duel des milieux</button></div>
     <div class="score"><div class="tm" style="border-color:${esc(lcol(P.ids.a))}"><span class="dot" style="background:${esc(lcol(P.ids.a))};width:18px;height:18px"></span><div><div class="nm">${esc(P.side[P.ids.a].name)}</div><div class="muted small">${esc(P.side[P.ids.a].formation)} · à domicile</div></div></div>
@@ -1622,6 +1645,11 @@ const A = {
     const P = liveMine(); if (!liveOk(P) || P.stage === "done") return; const S2 = P.side[UID()], f = el.dataset.f;
     askConfirm(`Passer en ${f} ? Un seul changement de système par match.`, "Changer").then((ok) => { if (!ok) return; run(async () => { await api({ action: "live_form", gameId: S.G.game.id, formation: f, lineup: liveReform(S2, f) }); await loadGame(S.G.game.id); }); });
   },
+  livespec: (el) => {
+    const P = liveWatch(); if (!P || !liveOk(P) || !specOk(P)) return;
+    const S2 = P.side[el.dataset.side === "b" ? P.ids.b : P.ids.a], p = liveSnapById(S2, el.dataset.pid); if (!p) return;
+    askConfirm(`Offrir +1 à ${p.name} (${S2.name}) pour la fin du match ? Il aura −1 à son prochain match. Tu ne peux le faire qu'une fois par match.`, "Offrir +1").then((ok) => { if (!ok) return; run(async () => { await api({ action: "live_spec", gameId: S.G.game.id, k: S.G.game.state.live.pairs.indexOf(P), playerId: el.dataset.pid }); await loadGame(S.G.game.id); }); });
+  },
   livebench: (el) => { LIVE.sub = LIVE.sub === el.dataset.pid ? null : el.dataset.pid; LIVE.boost = false; V.liveCache = ""; renderLive(); },
   liveboostmode: () => { LIVE.boost = !LIVE.boost; LIVE.sub = null; V.liveCache = ""; renderLive(); },
   liveattack: () => run(async () => { await api({ action: "live_attack", gameId: S.G.game.id, ids: [...LIVE.sel] }); LIVE.sel = []; await loadGame(S.G.game.id); }),
@@ -1681,6 +1709,7 @@ const A = {
   vnext: () => { if (V.rolling) return; if (V.stage >= 8) return closeViewer(); gotoStage(V.stage + 1); },
   vskip: () => gotoStage(8),
   vclose: () => closeViewer(),
+  rgo: (el) => { document.getElementById("r-" + el.dataset.id)?.scrollIntoView({ behavior: "smooth", block: "start" }); },
 };
 function onClick(e) {
   const el = e.target.closest("[data-act]");

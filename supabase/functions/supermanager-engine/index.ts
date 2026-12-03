@@ -67,8 +67,6 @@ const STAFF: Staff[] = [
   { k: "nutri", name: "Odile Brandão", role: "Nutritionniste", text: "+1 milieu, +1 défense", cost: 12, mods: { mid: 1, def: 1 } },
   { k: "video", name: "Tomasz Wirth", role: "Analyste vidéo", text: "+2 en attaque", cost: 12, mods: { att: 2 } },
   { k: "gkcoach", name: "Hanae Mizuno", role: "Entraîneur des gardiens", text: "+2 en défense", cost: 12, mods: { def: 2 } },
-  { k: "kine", name: "Basile Ferrand", role: "Kinésithérapeute", text: "Aucune blessure à l'issue du match", cost: 10, mods: {}, noInjury: true },
-  { k: "medecin", name: "Ilaria Costa", role: "Médecin du sport", text: "Aucune blessure, +1 au milieu", cost: 14, mods: { mid: 1 }, noInjury: true },
   { k: "tacticien", name: "Mikael Sorensen", role: "Tacticien", text: "Relance les dés d'une confrontation perdue", cost: 16, mods: {}, reroll: 1 },
   { k: "stratege", name: "Léonie Gauthier", role: "Stratège", text: "Relance les dés de deux confrontations perdues", cost: 28, mods: {}, reroll: 2 },
   { k: "delegue", name: "Hector Daval", role: "Délégué du club", text: "Tu gagnes les confrontations à égalité", cost: 12, mods: {}, tie: true },
@@ -624,6 +622,9 @@ async function startLive(game: any, chsIn?: Record<string, any>) {
       P.ghost = ghostRoster(Math.min(10, base));
       P.side[GHOST] = mk(null, "Équipe fantôme", "4-4-2", pickOne(Object.keys(TACTICS)), idsOfLineup(buildLineup(P.ghost, "4-4-2")), null, []);
     }
+    // Joueurs bonifiés par un spectateur lors d'un match précédent : −1 pour ce match seulement
+    const pen = (game.state.specPen ??= {});
+    for (const u of [P.ids.a, P.ids.b]) if (!isGhost(u)) for (const p of rosterOf(P, u, pl)) if (pen[p.id]) { P.adj[p.id] = (P.adj[p.id] ?? 0) - 1; delete pen[p.id]; }
     liveRefresh(game, P, pl);
     // Duel des milieux (sans dés)
     const duel: any = {};
@@ -910,6 +911,26 @@ async function liveVar(game: any, uid: string) {
   await addLog(game.id, `📺 VAR ! ${S.name} fait annuler le but encaissé : BUT ANNULÉ.`, "match");
   await liveAfter(game);
 }
+// Spectateur : une fois par match, +1 à un titulaire d'une des deux équipes (ce joueur aura −1 à son prochain match)
+async function liveSpec(game: any, uid: string, k: number, pid: string) {
+  await liveGuard(game);
+  const pairs = game.state.live.pairs;
+  if (pairs.some((P: any) => P.ids.a === uid || P.ids.b === uid)) fail("Tu joues ce match : seul un spectateur peut offrir ce bonus.");
+  const P = pairs[k] ?? pairs[0];
+  if (P.stage === "done") fail("Ce match est terminé.");
+  P.spec ??= {};
+  if (P.spec[uid]) fail("Tu as déjà offert ton bonus pour ce match.");
+  const owner = [P.ids.a, P.ids.b].find((u: string) => fieldIds(P.side[u]).includes(pid)) ?? fail("Choisis un titulaire d'une des deux équipes.");
+  if (P.side[owner].out?.[pid]) fail("Ce joueur est écarté du match.");
+  const pl = await getPlayers(game.id), gps = await getGps(game.id), p = rosterOf(P, owner, pl).find((x: any) => x.id === pid);
+  P.adj[pid] = (P.adj[pid] ?? 0) + 1; P.spec[uid] = pid;
+  if (!isGhost(owner)) (game.state.specPen ??= {})[pid] = true;
+  const text = `👀 ${clubOf(gps, uid)} (spectateur) offre +1 à ${p?.name ?? "un joueur"} (${P.side[owner].name}) pour la fin du match. Il aura −1 à son prochain match.`;
+  pushEvent(game, uid, "👀 Bonus du spectateur", []);
+  game.state.diceLog[game.state.diceLog.length - 1].notice = { text };
+  await addLog(game.id, text, "match");
+  await liveAfter(game);
+}
 async function liveStaff(game: any, uid: string, key: string | null) {
   await liveGuard(game);
   const P = livePair(game, uid) ?? fail("Tu ne joues pas ce match."), S = P.side[uid];
@@ -1038,15 +1059,7 @@ async function finishLive(game: any) {
       const g = byUid(uid);
       g.season_pts += pts[i]; g.season_gf += gf; g.season_ga += gaa;
       if (S.used.length) game.state.staffInv[uid] = (game.state.staffInv?.[uid] ?? []).filter((x: Staff) => !S.used.some((u: any) => u.k === x.k));
-      const noInj = [...S.used, ...S.staff].some((c: Staff) => c.noInjury);
-      if (!noInj && d(12) <= 3) {
-        const ids = [S.lineup.gk, ...S.lineup.def, ...S.lineup.mid, ...S.lineup.att] as string[];
-        const v = pl.find((p) => p.id === pickOne(ids))!, dur = d(3);
-        injuredNow.push(v.id);
-        injuries[i] = { id: v.id, name: v.name, duration: dur };
-        await must(admin.from(T.pl).update({ injured: dur }).eq("id", v.id));
-        await addLog(game.id, `🩹 ${v.name} (${S.name}) se blesse pour ${dur} match(s).`, "injury");
-      }
+      // Les blessures n'existent que par le dé 1 / dé 2 du match (voir S.out) : aucune blessure aléatoire.
     }
     for (const [S, uid] of [[A, ua], [B, ub]] as any[]) {
       if (!uid) continue;
@@ -1609,6 +1622,7 @@ async function handle(user: any, b: any) {
     case "live_die": { await liveDie(game, user.id, Number(b.which)); return { ok: true }; }
     case "live_pick": { await livePick(game, user.id, String(b.playerId)); return { ok: true }; }
     case "live_var": { await liveVar(game, user.id); return { ok: true }; }
+    case "live_spec": { await liveSpec(game, user.id, Number(b.k) || 0, String(b.playerId)); return { ok: true }; }
     case "live_boost": { await liveBoost(game, user.id, String(b.playerId)); return { ok: true }; }
     case "mini_offer": { await miniOffer(game, user.id, b); return { ok: true }; }
     case "mini_accept": { await miniAccept(game, user.id, String(b.offerId)); return { ok: true }; }
