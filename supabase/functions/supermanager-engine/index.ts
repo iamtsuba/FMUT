@@ -633,12 +633,17 @@ async function startLive(game: any, chsIn?: Record<string, any>) {
       const bonus = links.reduce((s, l) => s + l.v, 0), tactic = (TACTICS[S.tactic] as any).mid, card = S.card.mods.mid ?? 0;
       duel[k] = { base: round1(base), links, bonus, tactic, card, total: round1(base + bonus + tactic + card) };
     }
-    const win = duel.a.total > duel.b.total ? "a" : duel.a.total < duel.b.total ? "b" : pickOne(["a", "b"]);
-    duel.winner = P.ids[win]; duel.tie = duel.a.total === duel.b.total;
+    // Égalité parfaite : le plus de liens, puis la meilleure note sans lien, puis un lancer de dé
+    let win: "a" | "b", tb: string | null = null;
+    if (duel.a.total !== duel.b.total) win = duel.a.total > duel.b.total ? "a" : "b";
+    else if (duel.a.bonus !== duel.b.bonus) { win = duel.a.bonus > duel.b.bonus ? "a" : "b"; tb = "links"; }
+    else if (duel.a.base !== duel.b.base) { win = duel.a.base > duel.b.base ? "a" : "b"; tb = "notes"; }
+    else { let da = 0, db = 0; while (da === db) { da = d(6); db = d(6); } win = da > db ? "a" : "b"; tb = "dice"; duel.dice = { a: da, b: db }; }
+    duel.winner = P.ids[win]; duel.tie = duel.a.total === duel.b.total; duel.tb = tb;
     P.mid = duel;
     P.side[P.ids[win]].boost = { value: drawBoost(), used: false, target: null };
     P.attacker = P.ids[win]; P.turn = P.ids[win];
-    await addLog(game.id, `⚔️ Duel des milieux : ${P.side[P.ids.a].name} ${duel.a.total} – ${duel.b.total} ${P.side[P.ids.b].name} → ${P.side[P.ids[win]].name} attaque en premier (carte Boost +${P.side[P.ids[win]].boost.value}).`, "match");
+    await addLog(game.id, `⚔️ Duel des milieux : ${P.side[P.ids.a].name} ${duel.a.total} – ${duel.b.total} ${P.side[P.ids.b].name} ${tb ? ` (égalité : ${tb === "links" ? "plus de liens" : tb === "notes" ? "meilleures notes sans lien" : `dé ${duel.dice.a}–${duel.dice.b}`})` : ""} → ${P.side[P.ids[win]].name} attaque en premier (carte Boost +${P.side[P.ids[win]].boost.value}).`, "match");
     pairs.push(P);
   }
   for (const g of gps) { g.ready = false; await saveGp(g); }

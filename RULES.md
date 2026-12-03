@@ -71,7 +71,7 @@ Chaque manager tire aussi une **carte événement** (bonus ou malus sur une lign
 
 Une fois que tous les managers ont validé, les matchs se jouent **en direct, tour par tour**.
 
-1. **Duel des milieux (automatique)** : chaque camp additionne les notes de ses milieux, plus **+1 par lien orange** (même pays OU même club) et **+2 par lien vert** (même pays ET même club) entre deux milieux, plus la tactique et la carte événement « milieu ». Le plus haut total gagne (égalité : tirage au sort). Une animation montre les cartes, les liens et les totaux.
+1. **Duel des milieux (automatique)** : chaque camp additionne les notes de ses milieux, plus **+1 par lien orange** (même pays OU même club) et **+2 par lien vert** (même pays ET même club) entre deux milieux, plus la tactique et la carte événement « milieu ». Le plus haut total gagne (égalité : liens, puis notes sans lien, puis dé). Une animation montre les cartes, les liens et les totaux.
 2. **Carte Boost** : le vainqueur du milieu tire une carte Boost : **+1 (60 %), +2 (30 %), +3 (9 %), +4 (1 %)**. Il peut la poser **à tout moment du match** sur un de ses joueurs : sa note est augmentée de la valeur de la carte pour tout le match (⚡ en haut à droite de sa carte).
 3. **Tours de jeu** : le vainqueur du milieu attaque en premier. Un tour = une attaque d'un camp contre une défense de l'autre :
    - **Attaque** : l'attaquant choisit **1 à 3 joueurs non utilisés**, uniquement des **milieux et attaquants** (MIL/ATT).
