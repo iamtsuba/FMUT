@@ -719,3 +719,4 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .atkfx .lkc{opacity:0;animation:gfade .3s 1.5s forwards}
 @keyframes atkdraw{to{stroke-dashoffset:0}}
 .atkfx .atkbd{font-size:20px;opacity:0;animation:gfade .4s 1.7s forwards}.atkfx .atkbd b{font-size:34px}
+.atkfx.deffx .atkt{color:#7ee0ff;text-shadow:0 0 26px #4f8cffaa}

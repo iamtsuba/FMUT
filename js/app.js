@@ -1133,17 +1133,27 @@ async function playLastGoals() {
   GS.last = null;
   if (!m?.detail?.turns) return;
   const T = m.detail.turns, A = m.detail.a, B = m.detail.b;
-  AS[L.key] ??= GS[L.key];
-  while (AS[L.key] < T.length || GS[L.key] < T.length) {
+  AS[L.key] ??= GS[L.key]; DS[L.key] ??= GS[L.key];
+  const find = (S2, names) => { const sn = S2.lineup, all = sn ? [sn.gk, ...sn.def, ...sn.mid, ...sn.att] : []; return names.map((n) => all.find((x) => x.name === n)).filter(Boolean); };
+  const lk = (S2, cards) => (S2.lineup ? liveSelLinks({ snap: S2.lineup, formation: S2.formation }, cards.map((x) => x.id)) : []);
+  while (AS[L.key] < T.length || DS[L.key] < T.length || GS[L.key] < T.length) {
     if (AS[L.key] <= GS[L.key] && AS[L.key] < T.length) {
-      const t = T[AS[L.key]++], S2 = t.att === "a" ? A : B, snap = S2.lineup, all = snap ? [snap.gk, ...snap.def, ...snap.mid, ...snap.att] : [];
-      const cards = t.a.names.map((n) => all.find((x) => x.name === n)).filter(Boolean), ids = cards.map((x) => x.id);
-      await showAttack({ team: S2.name, col: lcol((t.att === "a" ? m.home_id : m.away_id) || "ghost"), cards, links: snap ? liveSelLinks({ snap, formation: S2.formation }, ids) : [], total: t.a.total });
+      const t = T[AS[L.key]++], S2 = t.att === "a" ? A : B, cards = find(S2, t.a.names);
+      await showAttack({ team: S2.name, col: lcol((t.att === "a" ? m.home_id : m.away_id) || "ghost"), cards, links: lk(S2, cards), total: t.a.total });
       continue;
     }
-    const i = GS[L.key]++, t = T[i]; if (!t.goal) continue;
-    const ga = T.slice(0, i + 1).filter((x) => x.goal && x.att === "a").length, gb = T.slice(0, i + 1).filter((x) => x.goal && x.att === "b").length;
-    await showGoal(t.att === "a" ? A.name : B.name, A.name, B.name, ga, gb);
+    if (DS[L.key] < T.length && DS[L.key] < AS[L.key]) {
+      const t = T[DS[L.key]++], S2 = t.att === "a" ? B : A, cards = find(S2, t.d.names);
+      await showAttack({ def: true, team: S2.name, col: lcol((t.att === "a" ? m.away_id : m.home_id) || "ghost"), cards, links: lk(S2, cards), total: t.d.total, vs: t.a.total });
+      continue;
+    }
+    if (GS[L.key] < T.length && GS[L.key] < DS[L.key]) {
+      const i = GS[L.key]++, t = T[i]; if (!t.goal) continue;
+      const ga = T.slice(0, i + 1).filter((x) => x.goal && x.att === "a").length, gb = T.slice(0, i + 1).filter((x) => x.goal && x.att === "b").length;
+      await showGoal(t.att === "a" ? A.name : B.name, A.name, B.name, ga, gb);
+      continue;
+    }
+    break;
   }
 }
 async function playGoals() {
@@ -1153,21 +1163,31 @@ async function playGoals() {
   const P = liveMine() || liveWatch() || st.live.pairs[0]; if (!liveOk(P)) return;
   const key = `${G.game.id}:${G.game.season}:${G.game.round}:${P.ids.a}`;
   GS.last = { key, id: G.game.id, season: G.game.season, round: G.game.round, a: P.ids.a };
-  if (GS[key] === undefined) { GS[key] = P.turns.length; AS[key] = P.turns.length + (P.cur ? 1 : 0); return; }
-  AS[key] ??= GS[key];
+  if (GS[key] === undefined) { GS[key] = P.turns.length; DS[key] = P.turns.length; AS[key] = P.turns.length + (P.cur ? 1 : 0); return; }
+  AS[key] ??= GS[key]; DS[key] ??= GS[key];
+  const brk = (e) => `notes ${e.sum} · liens ${sign(e.linkSum || 0)} · tactique ${sign(e.tactic)} · carte ${sign(e.card)} · Staff ${sign(e.staff)}`;
   for (;;) {
     const total = P.turns.length + (P.cur ? 1 : 0);
     if (AS[key] <= GS[key] && AS[key] < total) {
       const j = AS[key]++, e = j < P.turns.length ? P.turns[j].a : P.cur.atk, att = j < P.turns.length ? P.turns[j].att : P.attacker, S2 = P.side[att];
       while (LIVE.intro) await new Promise((r) => setTimeout(r, 300));
-      await showAttack({ team: S2.name, col: lcol(S2.uid || "ghost"), cards: e.ids.map((id) => liveSnapById(S2, id)).filter(Boolean), links: e.links || [], total: e.total, bd: `notes ${e.sum} · liens ${sign(e.linkSum || 0)} · tactique ${sign(e.tactic)} · carte ${sign(e.card)} · Staff ${sign(e.staff)}` });
+      await showAttack({ team: S2.name, col: lcol(S2.uid || "ghost"), cards: e.ids.map((id) => liveSnapById(S2, id)).filter(Boolean), links: e.links || [], total: e.total, bd: brk(e) });
       continue;
     }
-    if (GS[key] >= P.turns.length) break;
-    const i = GS[key]++, t = P.turns[i]; if (!t.goal) continue;
-    const ga = P.turns.slice(0, i + 1).filter((x) => x.goal && x.att === P.ids.a).length, gb = P.turns.slice(0, i + 1).filter((x) => x.goal && x.att === P.ids.b).length;
-    while (LIVE.intro) await new Promise((r) => setTimeout(r, 300));
-    await showGoal(P.side[t.att].name, P.side[P.ids.a].name, P.side[P.ids.b].name, ga, gb);
+    if (DS[key] < P.turns.length && DS[key] < AS[key]) {
+      const t = P.turns[DS[key]++], e = t.d, S2 = P.side[t.def];
+      while (LIVE.intro) await new Promise((r) => setTimeout(r, 300));
+      await showAttack({ def: true, team: S2.name, col: lcol(S2.uid || "ghost"), cards: e.ids.map((id) => liveSnapById(S2, id)).filter(Boolean), links: e.links || [], total: e.total, vs: t.a.total, bd: e.ids.length ? brk(e) : "" });
+      continue;
+    }
+    if (GS[key] < P.turns.length && GS[key] < DS[key]) {
+      const i = GS[key]++, t = P.turns[i]; if (!t.goal) continue;
+      const ga = P.turns.slice(0, i + 1).filter((x) => x.goal && x.att === P.ids.a).length, gb = P.turns.slice(0, i + 1).filter((x) => x.goal && x.att === P.ids.b).length;
+      while (LIVE.intro) await new Promise((r) => setTimeout(r, 300));
+      await showGoal(P.side[t.att].name, P.side[P.ids.a].name, P.side[P.ids.b].name, ga, gb);
+      continue;
+    }
+    break;
   }
 }
 // Animation « Attaque lancée ! » : les cartes qui attaquent et leurs liens
@@ -1175,10 +1195,10 @@ function showAttack(o) {
   return new Promise((resolve) => {
     document.getElementById("dicefx")?.remove();
     const el = document.createElement("div");
-    el.id = "dicefx"; el.className = "solid atkfx";
-    el.innerHTML = `<div class="dbox"><div class="atkt">🗡️ Attaque lancée !</div><div class="gwho atkwho">${esc(o.team)}</div>
-      <div class="atkrow">${o.cards.map((p, i) => `<div class="lc atkc" data-id="${esc(p.id)}" style="animation-delay:${0.25 + i * 0.18}s">${pcard({ ...p, owner_id: null, injured: 0 }, { size: "tiny", eff: p.eff, jersey: o.col })}</div>`).join("")}<svg class="atklk"></svg></div>
-      <div class="atkbd">${o.bd ? esc(o.bd) + " → " : ""}total <b class="gold">${o.total}</b></div></div>`;
+    el.id = "dicefx"; el.className = "solid atkfx" + (o.def ? " deffx" : "");
+    el.innerHTML = `<div class="dbox"><div class="atkt">${o.def ? "🛡️ Défense en place !" : "🗡️ Attaque lancée !"}</div><div class="gwho atkwho">${esc(o.team)}</div>
+      <div class="atkrow">${o.cards.length ? "" : `<div class="muted" style="padding:30px 0 0">Aucun défenseur disponible…</div>`}${o.cards.map((p, i) => `<div class="lc atkc" data-id="${esc(p.id)}" style="animation-delay:${0.25 + i * 0.18}s">${pcard({ ...p, owner_id: null, injured: 0 }, { size: "tiny", eff: p.eff, jersey: o.col })}</div>`).join("")}<svg class="atklk"></svg></div>
+      <div class="atkbd">${o.bd ? esc(o.bd) + " → " : ""}total <b class="gold">${o.total}</b>${o.vs !== undefined ? ` <span class="muted">contre ${o.vs} à l'attaque</span>` : ""}</div></div>`;
     document.body.appendChild(el);
     requestAnimationFrame(() => setTimeout(() => {
       const row = el.querySelector(".atkrow"), svg = el.querySelector(".atklk"); if (!row || !svg) return;
