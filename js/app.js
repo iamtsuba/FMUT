@@ -993,7 +993,7 @@ function liveCtl(P) {
   const bench = S.G.pl.filter((p) => p.owner_id === me && p.injured <= 0 && !inL.has(p.id) && !S2.spent.includes(p.id)).sort((a, b) => POS_ORDER.indexOf(a.position) - POS_ORDER.indexOf(b.position) || b.rating - a.rating);
   const left = 3 - S2.subs;
   parts.push(`<div class="lsec"><div class="small muted">Banc — ${left > 0 ? `${left} remplacement(s) possible(s) : clique sur un remplaçant, puis sur le joueur de ton terrain qu'il remplace.` : "plus de remplacement possible."}</div>
-    <div class="benchrow">${bench.length ? bench.map((p) => `<div class="lc benchc ${LIVE.sub === p.id ? "sel" : ""} ${left > 0 ? "elig" : "used"}" ${left > 0 ? `data-act="livebench" data-pid="${p.id}"` : ""}>${pcard(p, { size: "tiny", eff: p.rating })}</div>`).join("") : `<span class="muted small">Aucun remplaçant disponible.</span>`}</div></div>`);
+    <div class="benchrow">${bench.length ? bench.map((p) => `<div data-side="${P.ids.a === me ? "a" : "b"}" class="lc benchc ${LIVE.sub === p.id ? "sel" : ""} ${left > 0 ? "elig" : "used"}" ${left > 0 ? `data-act="livebench" data-pid="${p.id}"` : ""}>${pcard(p, { size: "tiny", eff: p.rating })}</div>`).join("") : `<span class="muted small">Aucun remplaçant disponible.</span>`}</div></div>`);
   return `<div class="lctl mine">${parts.join("")}</div>`;
 }
 function liveHtml(P) {
@@ -1593,7 +1593,7 @@ document.addEventListener("mouseover", (e) => {
     if (CZ.cur !== c || !document.body.contains(c)) return;
     const z = document.createElement("div"); z.id = "cardzoom";
     z.innerHTML = c.outerHTML;
-    const tk = c.closest(".livepitch .tok.lt"); // match : la carte s'affiche sur le bloc de l'équipe, sans assombrir le reste
+    const tk = c.closest(".livepitch .tok.lt, .benchc[data-side]"); // match : la carte s'affiche sur le bloc de l'équipe, sans assombrir le reste
     if (tk) {
       const cols = document.querySelectorAll(".mv.live .lgrid > .lcol"), col = tk.dataset.side === "b" ? cols[cols.length - 1] : cols[0], pan = col?.querySelector(".lpan") || col;
       if (pan) { const r = pan.getBoundingClientRect(), w = r.width, h = Math.min(w * 1.4, window.innerHeight - r.top - 6); z.className = "pz"; z.style.cssText = `left:${r.left}px;top:${r.top}px;width:${w}px;height:${h}px;font-size:${Math.min(w * 0.075, h / 18.7)}px`; }
