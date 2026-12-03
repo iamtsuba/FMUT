@@ -500,7 +500,18 @@ function squadBoard(roster, opts = {}) {
 }
 function squadPanel() {
   const r = myRoster();
-  return `<div class="card"><h2>Mon effectif (${r.length} joueurs)</h2><p class="muted small">Masse salariale : ${M(r.reduce((s, p) => s + (SALARY[Math.max(1, Math.min(10, Math.round(p.rating)))] || 0), 0))} M€ par saison.</p>${squadBoard(r)}</div>`;
+  return `<div class="card"><h2>Mon effectif (${r.length} joueurs)</h2><p class="muted small">Masse salariale : ${M(r.reduce((s, p) => s + (SALARY[Math.max(1, Math.min(10, Math.round(p.rating)))] || 0), 0))} M€ par saison.</p><div style="zoom:${squadZoom(r)}">${squadBoard(r)}</div></div>`;
+}
+// Effectif sans scroll : réduit l'échelle des cartes pour que toutes les lignes tiennent dans la fenêtre
+function squadZoom(r) {
+  const W = Math.min(window.innerWidth, 1760) - 56 - 40, H = window.innerHeight - 250;
+  const counts = POS_ORDER.map((pos) => r.filter((p) => p.position === pos).length);
+  for (let z = 1; z >= 0.35; z -= 0.05) {
+    const per = Math.max(1, Math.floor((W / z - 90) / 112));
+    const rows = counts.reduce((s, n) => s + Math.max(1, Math.ceil(n / per)), 0);
+    if (z * (rows * 152 + 4 * 14) <= H) return z.toFixed(2);
+  }
+  return "0.35";
 }
 
 const clubName = (uid, away) => (uid ? gpOf(uid)?.club_name ?? "?" : away ? "Équipe fantôme" : "—");
