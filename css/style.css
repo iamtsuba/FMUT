@@ -517,3 +517,75 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .pitch svg.links line{stroke-width:3.5;stroke-linecap:round;vector-effect:non-scaling-stroke}
 .pitch svg.links line{stroke-width:3px}
 .fm3 .pitch .tok .pcard.tiny{opacity:.97}
+
+/* ---------- Match v2 : duel des milieux, attaques / défenses ---------- */
+.mv.live .lstage{display:flex;flex-direction:column;gap:12px;margin-top:10px}
+.lboard{background:#0b1a33;border:2px solid var(--tc,#2a3a66);border-radius:14px;padding:8px 12px}
+.lboard.mine{background:#0d2a1e}
+.lbh{display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap}
+.lbh .dot{width:14px;height:14px;border-radius:50%}
+.lbg{margin-left:auto;font-size:28px;font-weight:900}
+.lbchip{border-radius:999px;padding:2px 10px;font-size:12px;background:#3a3010;border:1px solid var(--gold)}.lbchip.dim{opacity:.55}
+.lrow{display:flex;align-items:center;gap:10px;margin:4px 0}
+.lrl{width:34px;font-size:11px;font-weight:800;color:var(--mut);letter-spacing:.06em}
+.lcs{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;flex:1}
+.lc{position:relative;--ch:clamp(84px,9vw,118px);--cw:calc(var(--ch)*.72);border-radius:10px;transition:transform .15s,filter .2s,opacity .2s}
+.lc .pcard.tiny{width:var(--cw)!important;height:var(--ch)!important;font-size:calc(var(--ch)/12);padding:0!important}
+.lc .pcard.tiny .face svg,.lc .pcard.tiny .fin,.lc .pcard.tiny .sub{display:none!important}
+.lc .pcard.tiny .face{gap:.35em;justify-content:center}
+.lc .pcard.tiny .flag,.lc .pcard.tiny .club,.lc .pcard.tiny img.club.logo{width:2.9em;height:2.9em}
+.lc .pcard.tiny .club.crest{width:4.7em;height:4.7em}
+.lc.elig{cursor:pointer}.lc.elig:hover{transform:translateY(-4px)}
+.lc.elig .pcard{outline:2px dashed #ffffff55;outline-offset:2px}
+.lc.sel .pcard{outline:3px solid var(--gold);outline-offset:2px;box-shadow:0 0 18px #f5c84299}
+.lc.tgt{cursor:crosshair}.lc.tgt .pcard{outline:3px dashed #7ee0ff;outline-offset:2px}
+.lc.used{filter:grayscale(1) brightness(.7);opacity:.5}
+.lc.boosted .pcard{box-shadow:0 0 16px #ffd84a}
+.lc .bolt{position:absolute;top:-8px;right:-6px;font-size:22px;filter:drop-shadow(0 0 6px #ffd84a);animation:boltp 1.2s infinite}
+@keyframes boltp{50%{transform:scale(1.2)}}
+.lc .usedtag{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-12deg);background:#000b;border:1px solid #fff5;border-radius:6px;padding:1px 7px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.lc .seltag{position:absolute;left:-6px;top:-8px;background:var(--gold);color:#222;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px}
+.lbanner{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px 16px;text-align:center}
+.lbanner h2,.lbanner h3{margin:0 0 4px}
+.lbanner .gold,.gold{color:var(--gold)}
+.lastt{margin-top:6px;font-size:13px;color:var(--mut)}.lastt.g{color:#7ef0a0}
+.lctl .lsec{margin-top:10px;display:flex;flex-direction:column;gap:5px;align-items:flex-start}
+.lctl .lsec .benchrow{margin-top:2px}
+.lchip.boostbtn{font-size:14px;padding:7px 12px;border-color:#ffd84a}.lchip.boostbtn.on{background:#5a4a00}
+.lc.benchc{--ch:92px}
+/* Animation du duel des milieux */
+#dicefx.midfx{overflow:auto;align-items:flex-start;padding:20px 0}
+.mdbox{width:min(980px,96vw);margin:0 auto;text-align:center}
+.mdtitle{font-size:28px;font-weight:900;margin-bottom:12px}
+.mdside{background:#0b1a33;border:2px solid var(--tc);border-radius:14px;padding:10px 14px;margin:8px 0;transition:box-shadow .5s}
+.mdside.win{animation:mdwin 1s forwards;animation-delay:var(--wd,6s)}
+.mdname{font-size:16px;margin-bottom:4px}
+.mdrow{position:relative;padding-top:48px}
+.mdlinks{position:absolute;left:0;right:0;top:0;width:100%;height:48px;overflow:visible}
+.mdlinks path{fill:none;stroke-width:4;stroke-linecap:round;vector-effect:non-scaling-stroke;stroke-dasharray:1;stroke-dashoffset:1;animation:mddraw .5s forwards}
+@keyframes mddraw{to{stroke-dashoffset:0}}
+.mlchip{position:absolute;transform:translate(-50%,-50%) scale(0);border-radius:999px;padding:1px 9px;font-weight:900;font-size:15px;color:#fff;animation:mlpop .4s forwards}
+.mlchip.v1{background:#c47d0a}.mlchip.v2{background:#1f8a30}
+@keyframes mlpop{to{transform:translate(-50%,-50%) scale(1)}}
+.mdcards{display:flex;justify-content:space-around;gap:6px}
+.mdcards .lc{--ch:clamp(78px,8vw,104px)}
+.fxin{opacity:0;transform:translateY(8px);animation:fxin .5s forwards;animation-delay:var(--d,0s)}
+@keyframes fxin{to{opacity:1;transform:none}}
+.mdcalc{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-top:6px;font-size:15px;color:var(--mut)}.mdcalc b{color:#fff}.mdcalc .o b{color:#f5a524}
+.mdtot{font-size:54px;font-weight:900;line-height:1.1}
+.mdside.win .mdtot{color:var(--gold)}
+@keyframes mdwin{to{box-shadow:0 0 28px 4px #f5c842aa}}
+.mdvs{font-size:22px;font-weight:900;color:var(--mut);margin:0}
+.mdres{font-size:20px;margin:10px 0}
+.mdboost{margin:8px 0;perspective:900px}
+.bcard{position:relative;width:150px;height:200px;margin:0 auto;transform-style:preserve-3d;animation:bflip .9s forwards;animation-delay:var(--fd);transform:rotateY(180deg)}
+@keyframes bflip{to{transform:rotateY(0)}}
+.bcard>div{position:absolute;inset:0;border-radius:14px;backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;border:3px solid #fff8}
+.bback{transform:rotateY(180deg);background:repeating-linear-gradient(45deg,#1a2a66,#1a2a66 8px,#22358a 8px,#22358a 16px);font-size:64px}
+.bfront{background:linear-gradient(160deg,#666,#999);color:#fff}
+.bfront b{font-size:72px;line-height:1}.bfront small{letter-spacing:.2em;font-size:12px}
+.bcard.r2 .bfront{background:linear-gradient(160deg,#1f5fbf,#4fa3ff)}
+.bcard.r3 .bfront{background:linear-gradient(160deg,#6a1fbf,#c04fff);box-shadow:0 0 30px #c04fff}
+.bcard.r4 .bfront{background:linear-gradient(160deg,#b8860b,#ffe45a);color:#3a2a00;box-shadow:0 0 50px #ffd84a}
+.bnote{font-size:14px;color:var(--mut);margin-top:8px}
+.mdgo{margin:14px 0 24px}

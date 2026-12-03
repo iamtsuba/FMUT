@@ -67,27 +67,20 @@ Avant chaque match, chaque manager choisit **en secret** :
 
 Chaque manager tire aussi une **carte événement** (bonus ou malus sur une ligne : « Coup de génie », « Gaffe du gardien », etc.).
 
-### Le match : trois tiers (rejoué étape par étape)
+### Le match : duel des milieux, puis attaques et défenses (sans dés)
 
-Une fois que tous les managers ont validé, les matchs se jouent **en direct, tour par tour**, sur un écran avec le terrain au centre et les statistiques de chaque équipe sur les côtés.
+Une fois que tous les managers ont validé, les matchs se jouent **en direct, tour par tour**.
 
-### Match en direct
-- Les trois confrontations se jouent l'une après l'autre. Dans chacune, **l'équipe à domicile lance ses 2 dés en premier** (l'adversaire est bloqué), puis l'équipe à l'extérieur lance les siens. L'animation d'une main qui lance les dés s'affiche pour les deux managers.
-- **Avant de lancer ses dés**, un manager peut, dans son encadré de coaching (sous les stats de son équipe) : changer de système (par ex. 4-4-2 → 4-3-3, **1 changement max par match**), remplacer des joueurs en glisser-déposer depuis les cartes des remplaçants (**2 changements de joueurs max par match** : un remplaçant sur le banc coûte 1, un échange entre deux titulaires coûte 2) et jouer une carte Staff qu'il possède (1 par confrontation).
-- **Le vainqueur du duel du milieu de terrain** gagne le droit de **choisir qui lance en premier** pour la confrontation suivante. En cas d'égalité, l'ordre ne change pas.
-- À la fin des trois confrontations, le score, les points et les blessures sont attribués ; le match reste consultable dans l'onglet « Résultats & replays ».
+1. **Duel des milieux (automatique)** : chaque camp additionne les notes de ses milieux, plus **+1 par lien orange** (même pays OU même club) et **+2 par lien vert** (même pays ET même club) entre deux milieux, plus la tactique et la carte événement « milieu ». Le plus haut total gagne (égalité : tirage au sort). Une animation montre les cartes, les liens et les totaux.
+2. **Carte Boost** : le vainqueur du milieu tire une carte Boost : **+1 (60 %), +2 (30 %), +3 (9 %), +4 (1 %)**. Il peut la poser **à tout moment du match** sur un de ses joueurs : sa note est augmentée de la valeur de la carte pour tout le match (⚡ en haut à droite de sa carte).
+3. **Tours de jeu** : le vainqueur du milieu attaque en premier. Un tour = une attaque d'un camp contre une défense de l'autre :
+   - **Attaque** : l'attaquant choisit **1 à 3 joueurs non utilisés**, uniquement des **milieux et attaquants** (MIL/ATT).
+   - **Défense** : le défenseur voit le total d'attaque, puis choisit **1 à 3 joueurs non utilisés** parmi **gardien, défenseurs et milieux**. Les attaquants ne défendent jamais.
+   - **Résolution** : **but si l'attaque est strictement supérieure à la défense** ; à égalité, la défense l'emporte. Total = somme des notes effectives des joueurs engagés + bonus de tactique (attaque ou défense) + carte événement (une fois par rôle) + carte Staff jouée.
+   - **Après le tour** : tous les joueurs engagés sont **utilisés** (grisés) et ne rejouent plus, sauf s'ils sont remplacés par un joueur du banc (**3 remplacements max par match**, un joueur déjà utilisé ne peut pas revenir). Le défenseur devient l'attaquant du tour suivant (qu'il y ait eu but ou non).
+4. **Fin du match** : quand plus personne ne peut attaquer ni remplacer. Un camp sans attaquant disponible passe la main. L'équipe fantôme (nombre impair de managers) joue seule.
 
-Un match se joue en trois confrontations. Dans chacune, chaque camp obtient :
-
-> **puissance de la ligne + tactique + carte + 2 dés à six faces**
-
-Le plus haut total gagne la confrontation et marque **un but** (égalité : pas de but).
-
-1. **Milieu contre milieu** ;
-2. **Attaque de A contre défense de B** ;
-3. **Attaque de B contre défense de A**.
-
-Puissance des lignes (notes effectives) : **addition** des notes des joueurs de la ligne ; pour la défense, on ajoute aussi la note du gardien. La formation compte donc naturellement (plus de joueurs sur une ligne = plus de puissance). Le club fantôme a une note moyenne de 6 (+1 par saison).
+Le système de jeu ne change plus en cours de match ; les cartes Staff se jouent avant une attaque ou une défense (les cartes « relance » donnent désormais +1 par relance).
 
 Victoire = 3 points, nul = 1, défaite = 0. Départage : différence de buts, puis buts marqués.
 

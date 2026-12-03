@@ -814,7 +814,7 @@ function calendarPanel() {
 const resting = () => { const { game } = S.G; return game.phase === "match" && !(game.state.schedule?.[game.round - 1] || []).some(([a, b]) => a === UID() || b === UID()); };
 function matchStatus() {
   const { game } = S.G, g = me();
-  if (resting()) return `<div class="card center"><h2>👀 Tu ne joues pas cette journée</h2><p class="muted">Tu assistes au match en spectateur. Une fois par match, tu peux cliquer sur un titulaire de l'une des deux équipes pour lui donner <b>+1</b> pendant ce match : il aura <b>−1</b> à son prochain match.</p>${game.state.live ? `<button class="ok" data-act="livereturn">👀 Regarder le match</button>` : `<p class="muted small">En attente du coup d'envoi…</p>`}</div>`;
+  if (resting()) return `<div class="card center"><h2>👀 Tu ne joues pas cette journée</h2><p class="muted">Tu assistes au match en spectateur.</p>${game.state.live ? `<button class="ok" data-act="livereturn">👀 Regarder le match</button>` : `<p class="muted small">En attente du coup d'envoi…</p>`}</div>`;
   if (liveMine()) return `<div class="card center"><h2>⚽ Match en cours</h2><p class="muted">${liveMine().stage === "done" ? "Ton match est terminé. En attente des autres matchs de la journée…" : "Ton match se joue en direct."}</p><button class="ok" data-act="livereturn">Revenir au match</button></div>`;
   if (g.ready) return waitBox();
   return `<div class="card"><div class="row sp"><div><h2>⚽ Journée ${game.round} : prépare ton match</h2><p class="muted">Formation, composition, remplaçants et tactique se règlent dans la fenêtre « Formation » (panneau à gauche). Tout reste secret jusqu'au coup d'envoi.</p></div><button class="ok" data-act="openform">🏟️ Ouvrir ma formation</button></div>
@@ -869,14 +869,10 @@ function finishedPanel() {
 }
 
 // ======================================================================
-//  Match en direct, tour par tour
+//  Match en direct : duel des milieux, puis attaques / défenses
 // ======================================================================
-const LIVE_LINES = [{ a: "mid", b: "mid" }, { a: "att", b: "def" }, { a: "def", b: "att" }];
-const LIVE_WHY = [
-  "Les deux milieux se disputent le ballon. Le vainqueur gagne aussi le droit de choisir qui lance en premier pour le duel suivant.",
-  "Une équipe attaque, l'autre défend : attaquants contre défenseurs + gardien. Le plus haut total marque un but.",
-  "Le sens s'inverse : l'autre équipe attaque. Le plus haut total marque un but.",
-];
+const LIVE = { sel: [], key: "", boost: false, sub: null, sync: {}, intro: false };
+const liveOk = (P) => !!P && P.v === 2;
 function liveMine() {
   const g = S.G?.game;
   if (!g || g.phase !== "match" || !g.state?.live) return null;
@@ -888,101 +884,194 @@ function liveWatch() {
   const pairs = g.state.live.pairs;
   return pairs[S.view.watch || 0] || pairs[0] || null;
 }
-function liveView(P) {
-  const mkSide = (S2) => ({ name: S2.name, uid: S2.uid, sim: S2.sim, formation: S2.formation, tactic: S2.tactic, lineup: S2.snap });
-  const col = (id) => (id === "ghost" ? "#8b96b3" : gpOf(id)?.color || "#4f8cff");
-  return { drag: P.stage === "act" && P.turn === UID() && true ? (P.ids.a === UID() ? "L" : "R") : null, L: mkSide(P.side[P.ids.a]), R: mkSide(P.side[P.ids.b]), color: { L: col(P.ids.a), R: col(P.ids.b) },
-    boost: !!liveWatch() && P.stage !== "done" && !S.G.game.state.live.boosts?.[UID()], thirds: [0, 1, 2].map((i) => ({ i, lineL: LIVE_LINES[i].a, lineR: LIVE_LINES[i].b })) };
+const lcol = (id) => (id === "ghost" ? "#8b96b3" : gpOf(id)?.color || "#4f8cff");
+const lineRoles = { att: ["mid", "att"], def: ["gk", "def", "mid"] };
+// Joueurs encore utilisables pour un rôle (ids)
+const liveElig = (S2, role) => (role === "att" ? [...S2.lineup.mid, ...S2.lineup.att] : [S2.lineup.gk, ...S2.lineup.def, ...S2.lineup.mid]).filter((id) => !S2.spent.includes(id));
+function liveSnapById(S2, id) { const sn = S2.snap; return [sn.gk, ...sn.def, ...sn.mid, ...sn.att].find((p) => p.id === id); }
+function liveRole(P) { const me = UID(); if (P.turn !== me || P.stage === "done") return null; return P.stage === "attack" ? "att" : "def"; }
+function liveEst(P, S2, role) {
+  const sum = LIVE.sel.reduce((s, id) => s + (liveSnapById(S2, id)?.eff ?? 0), 0);
+  const tac = LIVE.sel.length ? TACTICS[S2.tactic].mod[role] : 0, card = LIVE.sel.length && !S2.cardDone[role] ? S2.card?.mods?.[role] ?? 0 : 0;
+  const st = LIVE.sel.length ? (S2.playing?.mods?.[role] ?? 0) + (S2.playing?.reroll ?? 0) : 0;
+  return { sum, tac, card, st, total: Math.max(0, Math.round((sum + tac + card + st) * 10) / 10) };
 }
-function livePanel(P, key) {
-  const id = P.ids[key], S2 = P.side[id], di = Math.min(P.duel, 2), duel = P.duels[di], rec = key === "a" ? duel.ra : duel.rb;
-  const prev = P.prev?.[key] || { power: 0, tactic: 0, card: 0, staff: 0 }, line = LIVE_LINES[di][key];
-  const active = P.stage === "act" && P.turn === id, mine = id === UID(), t = TACTICS[S2.tactic];
-  const faces = rec ? rec.dice.map((v) => `<div class="ldie">${v}</div>`).join("") : `<div class="ldie empty"></div><div class="ldie empty"></div>`;
-  const act = P.stage === "done" ? `<div class="muted small center">Match terminé</div>`
-    : active && mine ? `<button class="ok bigdice" data-act="liveroll" style="width:100%">🎲 Lancer les dés</button>`
-    : active ? `<div class="muted small center">⏳ ${esc(S2.name)} va lancer ses dés…</div>`
-    : rec ? `<div class="small center ok">✓ dés lancés${rec.tries ? ` (meilleur de ${rec.tries.length})` : ""}</div>`
-    : `<div class="muted small center">en attente…</div>`;
-  return `<div class="lpan ${active ? "turn" : ""}"><h4>${esc(S2.name)}</h4>
-    <table class="calc"><tr><td>Puissance ${LINE_NAME[line]}</td><td class="n">${prev.power}</td></tr>
-    <tr><td>Tactique ${t.ico}</td><td class="n">${sign(prev.tactic)}</td></tr>
-    <tr><td>Carte 🎴</td><td class="n">${sign(prev.card)}</td></tr>
-    ${prev.staff || S2.playing ? `<tr><td>Staff 🧢</td><td class="n">${sign(prev.staff)}</td></tr>` : ""}
-    <tr><td>2 dés 🎲</td><td class="n">${rec ? rec.roll : "?"}</td></tr>
-    <tr class="tot"><td>TOTAL</td><td class="n">${rec ? rec.total : "…"}</td></tr></table>
-    <div class="ldice">${faces}</div>${act}</div>`;
+function lcard(P, S2, p, line, i, mine) {
+  const used = S2.spent.includes(p.id), role = mine ? liveRole(P) : null;
+  const can = role && !used && lineRoles[role].includes(line), sel = LIVE.sel.includes(p.id);
+  const tgt = mine && (LIVE.boost || LIVE.sub) && !(LIVE.sub && false);
+  const cls = ["lc", used ? "used" : "", sel ? "sel" : "", can ? "elig" : "", tgt ? "tgt" : "", p.adj > 0 ? "boosted" : ""].join(" ");
+  return `<div class="${cls}" ${mine ? `data-act="livecard"` : ""} data-pid="${p.id}" data-line="${line}" data-i="${i}">
+    ${pcard({ ...p, owner_id: null, injured: 0 }, { size: "tiny", eff: p.eff, jersey: lcol(S2.uid || "ghost"), full: false })}
+    ${p.adj > 0 ? `<span class="bolt" title="Boost +${p.adj}">⚡</span>` : ""}${used ? `<span class="usedtag">joué</span>` : ""}${sel ? `<span class="seltag">✓</span>` : ""}</div>`;
 }
-function liveCtl(P, key) {
-  const id = P.ids[key], S2 = P.side[id], myTurn = P.turn === id && P.stage !== "done";
-  const subsLeft = 2 - S2.changes.players;
-  const head = `<h4>Ton coaching</h4><div class="small muted">Changements de joueurs : ${S2.changes.players}/2 · système : ${(S2.changes.formation || 0) + (S2.formation !== (S2.committed ?? S2.formation) ? 1 : 0)}/1</div>`;
-  if (P.stage === "done") return `<div class="lctl">${head}<p class="muted small">Ton match est terminé.</p></div>`;
-  if (!myTurn) return `<div class="lctl">${head}<p class="muted small">⏳ C'est à ton adversaire. Prépare-toi : tu pourras modifier ta tactique, ta composition ou jouer une carte Staff avant de lancer tes dés.</p>
-    ${S2.staff.length ? `<div class="small">🧢 ${S2.staff.map((c) => esc(c.name)).join(" · ")}</div>` : ""}</div>`;
-  if (P.stage === "choose") return `<div class="lctl mine">${head}<p><b>Tu as gagné le duel précédent !</b> Choisis qui lance en premier pour le prochain duel :</p>
-    <div class="row"><button class="ok" data-act="livechoose" data-first="me">Je lance en premier</button><button data-act="livechoose" data-first="opp">Mon adversaire lance en premier</button></div>
-    <p class="muted small">Lancer en second permet de réagir (changement, carte Staff) en connaissant le total adverse.</p></div>`;
-  const lu = S2.lineup, ids = new Set([lu.gk, ...lu.def, ...lu.mid, ...lu.att]);
-  const bench = S.G.pl.filter((p) => p.owner_id === UID() && p.injured <= 0 && !ids.has(p.id)).sort((a, b) => POS_ORDER.indexOf(a.position) - POS_ORDER.indexOf(b.position) || b.rating - a.rating);
-  const canSub = subsLeft > 0;
-  const benchHtml = bench.length ? bench.map((p) => `<div class="benchc ${canSub ? "drag" : ""}" ${canSub ? 'draggable="true"' : ""} data-pid="${p.id}">${pcard(p, { size: "mini" })}</div>`).join("") : `<span class="muted small">Aucun remplaçant disponible.</span>`;
-  const staff = S2.staff.length ? `<div class="small muted" style="margin-top:8px">Cartes Staff (1 par duel, effet sur ce duel) :</div><div class="row" style="gap:4px;flex-direction:column;align-items:stretch">${S2.staff.map((c) => `<button class="lchip ${S2.playing?.k === c.k ? "on" : ""}" data-act="livestaff" data-k="${c.k}">🧢 <b>${esc(c.name)}</b> <small>${esc(c.text)}</small></button>`).join("")}</div>` : `<div class="muted small" style="margin-top:8px">Aucune carte Staff possédée.</div>`;
-  const fLeft = 1 - (S2.changes.formation || 0);
-  return `<div class="lctl mine">${head}
-    <div class="small muted" style="margin-top:6px">Système de jeu (${fLeft > 0 ? "1 changement possible, modifiable jusqu'au lancer des dés" : "changement utilisé"}) :</div><div class="row" style="gap:4px;flex-wrap:wrap">${Object.keys(FORMS).map((k) => `<button class="lchip ${k === S2.formation ? "on" : ""}" data-act="liveform" data-f="${k}" ${k === S2.formation || (fLeft <= 0 && k !== (S2.committed ?? S2.formation)) ? "disabled" : ""}>${k}</button>`).join("")}</div>
-    <div class="small muted" style="margin-top:8px">Remplaçants — ${canSub ? "glisse une carte sur un titulaire du terrain (1 remplacement). Échanger deux titulaires sur le terrain est gratuit." : "plus de changement possible."}</div>
-    <div class="benchrow">${benchHtml}</div>${staff}</div>`;
+function liveBoard(P, id, mine) {
+  const S2 = P.side[id], sn = S2.snap, t = TACTICS[S2.tactic];
+  const rows = [["att", sn.att, "ATT"], ["mid", sn.mid, "MIL"], ["def", sn.def, "DÉF"], ["gk", [sn.gk], "GK"]];
+  const ord = mine ? rows : rows.slice().reverse();
+  const bo = S2.boost ? `<span class="lbchip ${S2.boost.used ? "dim" : "on"}">⚡ Boost +${S2.boost.value}${S2.boost.used ? " (posé)" : ""}</span>` : "";
+  const goals = P.goals[P.ids.a === id ? "a" : "b"];
+  return `<div class="lboard ${mine ? "mine" : "opp"}" style="--tc:${esc(lcol(id))}">
+    <div class="lbh"><span class="dot" style="background:${esc(lcol(id))}"></span><b>${esc(S2.name)}</b><span class="muted small">${esc(S2.formation)} · ${t.ico} ${t.name}</span>${bo}<span class="lbg">${goals}</span></div>
+    ${ord.map(([line, arr, lab]) => `<div class="lrow"><span class="lrl">${lab}</span><div class="lcs">${arr.map((p, i) => lcard(P, S2, p, line, i, mine)).join("")}</div></div>`).join("")}</div>`;
+}
+function liveBanner(P) {
+  const nm = (u) => esc(P.side[u].name), last = P.turns[P.turns.length - 1];
+  const names = (e) => e.parts.map((x) => esc(x.name)).join(", ") || "personne";
+  let main;
+  if (P.stage === "done") main = `<h2>🏁 Coup de sifflet final : ${nm(P.ids.a)} ${P.goals.a} – ${P.goals.b} ${nm(P.ids.b)}</h2><p class="muted">En attente de la fin des autres matchs…</p>`;
+  else if (P.stage === "attack") main = `<h3>🗡️ Phase d'attaque — <b>${nm(P.attacker)}</b> attaque</h3><p class="muted small">1 à 3 joueurs parmi les milieux et attaquants non utilisés.</p>`;
+  else main = `<h3>🛡️ Phase de défense — <b>${nm(P.turn)}</b> défend</h3><p>${nm(P.attacker)} attaque avec <b>${names(P.cur.atk)}</b> : total <b class="gold">${P.cur.atk.total}</b>. Il faut un total <b>strictement supérieur</b> pour marquer : à égalité, la défense l'emporte.</p>`;
+  const lt = last ? `<div class="lastt ${last.goal ? "g" : ""}">Dernier tour : ${nm(last.att)} ${names(last.a)} (${last.a.total}) contre ${nm(last.def)} ${names(last.d)} (${last.d.total}) → ${last.goal ? "⚽ BUT !" : "arrêt, pas de but"}</div>` : "";
+  return `<div class="lbanner">${main}${lt}</div>`;
+}
+function liveCtl(P) {
+  const me = UID(), S2 = P.side[me], role = liveRole(P), done = P.stage === "done";
+  if (done) return `<div class="lctl"><p class="muted small">Ton match est terminé.</p><div class="center" style="margin-top:8px"><button class="ok" data-act="livequit">Quitter le match</button></div></div>`;
+  const parts = [];
+  if (role === "att") {
+    const e = liveEst(P, S2, "att"), n = liveElig(S2, "att").length;
+    parts.push(n ? `<p><b>À toi d'attaquer !</b> Clique sur 1 à 3 de tes joueurs (milieux ou attaquants).</p>
+      <p class="small">Sélection : <b>${LIVE.sel.length}/3</b> · notes ${e.sum} · tactique ${sign(e.tac)} · carte ${sign(e.card)} · Staff ${sign(e.st)} → total <b class="gold">${e.total}</b></p>
+      <button class="ok" data-act="liveattack" ${LIVE.sel.length ? "" : "disabled"}>🗡️ Lancer l'attaque</button>`
+      : `<p><b>Tu n'as plus d'attaquant disponible.</b> Fais entrer un remplaçant, ou passe la main.</p><button data-act="livepass">Passer la main</button>`);
+  } else if (role === "def") {
+    const e = liveEst(P, S2, "def"), n = liveElig(S2, "def").length;
+    parts.push(n ? `<p><b>À toi de défendre !</b> Attaque adverse : <b class="gold">${P.cur.atk.total}</b>. Clique sur 1 à 3 de tes joueurs (gardien, défenseurs ou milieux).</p>
+      <p class="small">Sélection : <b>${LIVE.sel.length}/3</b> · notes ${e.sum} · tactique ${sign(e.tac)} · carte ${sign(e.card)} · Staff ${sign(e.st)} → total <b class="${e.total > P.cur.atk.total ? "ok" : "bad"}">${e.total}</b> ${e.total > P.cur.atk.total ? "(but encaissé)" : "(arrêt)"}</p>
+      <button class="ok" data-act="livedefend" ${LIVE.sel.length ? "" : "disabled"}>🛡️ Défendre</button>`
+      : `<p><b>Plus aucun défenseur disponible.</b> Fais entrer un remplaçant, ou laisse passer l'attaque.</p><button data-act="livedefend">Laisser passer</button>`);
+  } else parts.push(`<p class="muted">⏳ ${esc(P.side[P.turn].name)} est en train de jouer. Prépare-toi : remplacements, carte Boost et Staff restent possibles.</p>`);
+  // Carte Boost
+  if (S2.boost && !S2.boost.used) parts.push(`<div class="lsec"><button class="lchip boostbtn ${LIVE.boost ? "on" : ""}" data-act="liveboostmode">⚡ Carte Boost +${S2.boost.value} ${LIVE.boost ? "— clique sur un de tes joueurs" : "(à poser sur un joueur)"}</button></div>`);
+  else if (S2.boost) parts.push(`<div class="lsec muted small">⚡ Boost +${S2.boost.value} posé sur ${esc(liveSnapById(S2, S2.boost.target)?.name || "un joueur")}.</div>`);
+  // Staff
+  if (S2.staff.length) parts.push(`<div class="lsec"><div class="small muted">Cartes Staff (jouée sur ta prochaine attaque ou défense) :</div>${S2.staff.map((c) => `<button class="lchip ${S2.playing?.k === c.k ? "on" : ""}" data-act="livestaff" data-k="${c.k}">🧢 ${esc(c.name)} <small>${esc(c.text)}</small></button>`).join("")}</div>`);
+  // Remplaçants
+  const inL = new Set([S2.lineup.gk, ...S2.lineup.def, ...S2.lineup.mid, ...S2.lineup.att]);
+  const bench = S.G.pl.filter((p) => p.owner_id === me && p.injured <= 0 && !inL.has(p.id) && !S2.spent.includes(p.id)).sort((a, b) => POS_ORDER.indexOf(a.position) - POS_ORDER.indexOf(b.position) || b.rating - a.rating);
+  const left = 3 - S2.subs;
+  parts.push(`<div class="lsec"><div class="small muted">Banc — ${left > 0 ? `${left} remplacement(s) possible(s) : clique sur un remplaçant, puis sur le joueur de ton terrain qu'il remplace.` : "plus de remplacement possible."}</div>
+    <div class="benchrow">${bench.length ? bench.map((p) => `<div class="lc benchc ${LIVE.sub === p.id ? "sel" : ""} ${left > 0 ? "elig" : "used"}" ${left > 0 ? `data-act="livebench" data-pid="${p.id}"` : ""}>${pcard(p, { size: "tiny", eff: p.rating })}</div>`).join("") : `<span class="muted small">Aucun remplaçant disponible.</span>`}</div></div>`);
+  return `<div class="lctl mine">${parts.join("")}</div>`;
 }
 function liveHtml(P) {
-  const ids = P.ids, di = Math.min(P.duel, 2), done = P.stage === "done", mineKey = ids.a === UID() ? "a" : ids.b === UID() ? "b" : null, watching = mineKey === null, LV = S.G.game.state.live, used = LV.boosts?.[UID()];
-  const view = liveView(P);
-  const gl = P.duels.filter((t) => t.winner === "A").length, gr = P.duels.filter((t) => t.winner === "B").length;
-  const tcard = (S2, key, col) => `<div class="tm ${key === "b" ? "r" : ""}" style="border-color:${esc(col)}"><span class="dot" style="background:${esc(col)};width:18px;height:18px"></span><div><div class="nm">${esc(S2.name)}</div><div class="muted small">${esc(S2.formation)} · ${key === "a" ? "à domicile" : "à l'extérieur"}</div></div></div>`;
-  const nmA = P.side[ids.a].name, nmB = P.side[ids.b].name;
-  const label = [`Milieu contre milieu`, `Attaque de ${nmA} contre défense de ${nmB}`, `Attaque de ${nmB} contre défense de ${nmA}`][di];
-  const turnName = P.turn ? P.side[P.turn].name : "";
-  const quit = done ? `<div class="center" style="margin-top:12px"><button class="ok" data-act="livequit">Quitter le match</button></div>` : "";
-  const status = done ? `<h2>🏁 Coup de sifflet final : ${esc(nmA)} ${gl} – ${gr} ${esc(nmB)}</h2><p class="muted">En attente de la fin des autres matchs…</p>${quit}`
-    : P.stage === "choose" ? `<p><b>${esc(turnName)}</b> a gagné le duel précédent : il choisit qui lance en premier.</p>`
-    : `<p>C'est à <b>${esc(turnName)}</b> de lancer ses dés${P.first === P.turn ? " (il lance en premier)" : " (son adversaire a déjà lancé)"}.</p>`;
-  const hist = P.duels.slice(0, P.duel).map((t, i) => `<div class="small">Duel ${i + 1} : ${t.ra.total} – ${t.rb.total} → ${t.winner ? "⚽ but pour " + esc(t.winner === "A" ? nmA : nmB) : "égalité"}</div>`).join("");
-  const pl0 = (id) => S.G.pl.find((x) => x.id === id);
-  const watchBar = watching ? `<div class="watchbar">👀 <b>Tu es spectateur.</b> ${used ? `Ton +1 est donné à <b>${esc(pl0(used.pid)?.name || "?")}</b> ✓` : done ? "Match terminé." : "Clique sur un titulaire pour lui donner <b>+1</b> pendant ce match (une seule fois) : il aura −1 à son prochain match."}${LV.pairs.length > 1 ? ` &nbsp; ${LV.pairs.map((Q, k) => `<button class="lchip ${(S.view.watch || 0) === k ? "on" : ""}" data-act="watchpair" data-k="${k}">${esc(Q.side[Q.ids.a].name)} – ${esc(Q.side[Q.ids.b].name)}</button>`).join("")}` : ""}</div>` : "";
-  return `<div class="mv live">${watchBar}
-    <div class="row sp" style="margin-bottom:8px"><b>⚽ Journée ${S.G.game.round} · Saison ${S.G.game.season} — match en direct</b><span class="muted small">Tour par tour</span></div>
-    <div class="score">${tcard(P.side[ids.a], "a", view.color.L)}<div class="big"><span class="${V.liveScore !== undefined && V.liveScore !== gl + "-" + gr ? "goal" : ""}">${gl} – ${gr}</span></div>${tcard(P.side[ids.b], "b", view.color.R)}</div>
-    <div class="lgrid">
-      <div class="lcol">${livePanel(P, "a")}${mineKey === "a" ? liveCtl(P, "a") : ""}</div>
-      <div>${viewerPitch(view, done ? null : di, !done)}<div class="narr lbottom">${done ? "" : `<div class="stp">Duel ${di + 1} / 3</div><h2>${esc(label)}</h2><p>${LIVE_WHY[di]}</p><p class="muted small">Total = puissance de la ligne + bonus de tactique + carte événement + carte Staff jouée + 2 dés. Plus haut total gagne ; égalité : pas de but.</p>`}${status}${hist}</div></div>
-      <div class="lcol">${livePanel(P, "b")}${mineKey === "b" ? liveCtl(P, "b") : ""}</div>
-    </div>
-  </div>`;
+  const me = UID(), mineKey = P.ids.a === me ? "a" : P.ids.b === me ? "b" : null, watching = mineKey === null;
+  const myId = watching ? P.ids.a : me, oppId = P.ids[mineKey === "a" || watching ? "b" : "a"];
+  const pairs = S.G.game.state.live.pairs;
+  const bar = watching ? `<div class="watchbar">👀 <b>Tu es spectateur.</b> ${pairs.length > 1 ? pairs.map((q, k) => `<button class="${q === P ? "ok" : "ghost"}" data-act="watchpair" data-k="${k}">${esc(q.side[q.ids.a].name)} – ${esc(q.side[q.ids.b].name)}</button>`).join(" ") : ""}${P.stage === "done" ? ` <button class="ok" data-act="livequit">Quitter</button>` : ""}</div>` : "";
+  return `<div class="mv live">${bar}
+    <div class="row sp" style="margin-bottom:8px"><b>⚽ Journée ${S.G.game.round} · Saison ${S.G.game.season} — match en direct</b><button class="ghost" data-act="livemid">⚔️ Revoir le duel des milieux</button></div>
+    <div class="score"><div class="tm" style="border-color:${esc(lcol(P.ids.a))}"><span class="dot" style="background:${esc(lcol(P.ids.a))};width:18px;height:18px"></span><div><div class="nm">${esc(P.side[P.ids.a].name)}</div><div class="muted small">${esc(P.side[P.ids.a].formation)} · à domicile</div></div></div>
+      <div class="big"><span>${P.goals.a} – ${P.goals.b}</span></div>
+      <div class="tm r" style="border-color:${esc(lcol(P.ids.b))}"><span class="dot" style="background:${esc(lcol(P.ids.b))};width:18px;height:18px"></span><div><div class="nm">${esc(P.side[P.ids.b].name)}</div><div class="muted small">${esc(P.side[P.ids.b].formation)} · à l'extérieur</div></div></div></div>
+    <div class="lstage">${liveBoard(P, oppId, false)}${liveBanner(P)}${liveBoard(P, myId, !watching)}${watching ? "" : liveCtl(P)}</div></div>`;
 }
-let LIVE_DRAG = null;
-$viewer.addEventListener?.("dragstart", (e) => { const t = e.target.closest?.("[data-pid]"); if (!t) return; LIVE_DRAG = t.dataset.pid; try { e.dataTransfer.setData("text/plain", LIVE_DRAG); e.dataTransfer.effectAllowed = "move"; } catch {} });
-$viewer.addEventListener?.("dragover", (e) => { if (LIVE_DRAG && e.target.closest?.(".slot")) e.preventDefault(); });
-$viewer.addEventListener?.("drop", (e) => {
-  const t = e.target.closest?.(".slot"); if (!t || !LIVE_DRAG) return; e.preventDefault();
-  const pid = LIVE_DRAG; LIVE_DRAG = null;
-  if (pid === t.dataset.pid) return;
-  run(async () => { await api({ action: "live_sub", gameId: S.G.game.id, line: t.dataset.line, index: +t.dataset.i, playerId: pid }); await loadGame(S.G.game.id); });
-});
+
+// ---- Animation : duel des milieux + carte Boost ----
+const MLK = { "4-3-3": "1-2,2-3", "4-4-2": "1-2,2-3,3-4", "3-5-2": "1-3,1-4,2-3,3-4,4-5", "4-5-1": "1-2,1-3,2-3,3-4,3-5,4-5", "3-4-3": "1-2,2-3,3-4", "5-3-2": "1-2,2-3" };
+function midSide(P, key, base, linkStart) {
+  const id = P.ids[key], S2 = P.side[id], m = P.mid[key], n = S2.snap.mid.length, col = lcol(id), win = P.mid.winner === id;
+  const cards = S2.snap.mid.map((p) => `<div class="lc">${pcard({ ...p, owner_id: null, injured: 0 }, { size: "tiny", eff: p.eff, jersey: col })}</div>`).join("");
+  const links = m.links.map((l, k) => {
+    const x1 = ((l.i + 0.5) / n) * 100, x2 = ((l.j + 0.5) / n) * 100, span = Math.abs(l.j - l.i), cy = 40 - 22 * Math.min(span, 3), ay = 20 + cy / 2, d = linkStart + k * 0.55;
+    const c = l.v === 2 ? "#2fb344" : "#f5a524";
+    return { svg: `<path d="M${x1} 40 Q${(x1 + x2) / 2} ${cy} ${x2} 40" pathLength="1" stroke="${c}" style="animation-delay:${d}s"/>`, chip: `<span class="mlchip v${l.v}" style="left:${(x1 + x2) / 2}%;top:${(ay / 40) * 100}%;animation-delay:${d + 0.35}s">+${l.v}</span>` };
+  });
+  const tEnd = linkStart + m.links.length * 0.55 + 0.5;
+  return { html: `<div class="mdside ${win ? "win" : ""}" style="--tc:${esc(col)};--wd:${tEnd + 1.2}s"><div class="mdname"><b>${esc(S2.name)}</b> <span class="muted small">${esc(S2.formation)}</span></div>
+    <div class="mdrow"><svg class="mdlinks" viewBox="0 0 100 40" preserveAspectRatio="none">${links.map((l) => l.svg).join("")}</svg>${links.map((l) => l.chip).join("")}<div class="mdcards">${cards}</div></div>
+    <div class="mdcalc fxin" style="--d:${tEnd}s"><span>Notes <b>${m.base}</b></span><span class="o">Liens <b>+${m.bonus}</b></span><span>Tactique <b>${sign(m.tactic)}</b></span><span>Carte 🎴 <b>${sign(m.card)}</b></span></div>
+    <div class="mdtot fxin" style="--d:${tEnd + 0.7}s">${m.total}</div></div>`, tEnd };
+}
+function showMidDuel(P) {
+  return new Promise((resolve) => {
+    document.getElementById("dicefx")?.remove();
+    const A = midSide(P, "a", 0, 1.3), B = midSide(P, "b", 0, 1.3), tEnd = Math.max(A.tEnd, B.tEnd) + 0.7, wId = P.mid.winner, wS = P.side[wId], bv = wS.boost?.value ?? 1;
+    const rare = ["", "r1", "r2", "r3", "r4"][bv];
+    const el = document.createElement("div");
+    el.id = "dicefx"; el.className = "solid midfx";
+    el.innerHTML = `<div class="mdbox"><div class="mdtitle">⚔️ Duel des milieux de terrain</div>${A.html}<div class="mdvs fxin" style="--d:${tEnd + 0.4}s">VS</div>${B.html}
+      <div class="mdres fxin" style="--d:${tEnd + 0.9}s">${P.mid.tie ? "Égalité parfaite : tirage au sort — " : ""}<b>${esc(wS.name)}</b> remporte le milieu de terrain et <b>attaque en premier</b> !</div>
+      <div class="mdboost fxin" style="--d:${tEnd + 1.8}s"><div class="bcard ${rare}" style="--fd:${tEnd + 2.4}s"><div class="bback">⚡</div><div class="bfront"><small>CARTE BOOST</small><b>+${bv}</b></div></div>
+      <div class="bnote fxin" style="--d:${tEnd + 3.2}s">${esc(wS.name)} pourra l'utiliser sur un joueur à tout moment du match.</div></div>
+      <div class="mdgo fxin" style="--d:${tEnd + 3.4}s"><button class="ok">Coup d'envoi ➜</button></div></div>`;
+    document.body.appendChild(el);
+    let done = false;
+    const close = () => { if (done) return; done = true; el.classList.add("out"); setTimeout(() => { el.remove(); resolve(); }, 250); };
+    el.querySelector(".mdgo button").addEventListener("click", close);
+    el.addEventListener("click", (e) => { if (e.target === el) close(); });
+  });
+}
+const midKey = (P) => `sm_mid_${S.G.game.id}_${S.G.game.season}_${S.G.game.round}_${P.ids.a}`;
+function maybeIntro(P) {
+  if (!liveOk(P) || LIVE.intro || P.n > 0 || P.stage === "done") return;
+  const k = midKey(P);
+  try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch {}
+  LIVE.intro = true;
+  showMidDuel(P).finally(() => { LIVE.intro = false; });
+}
+
 function renderLive() {
   const P = liveMine() || liveWatch();
-  if (!P) { V.liveHide = false; V.liveScore = undefined; V.liveCache = ""; if (V.live) { V.live = false; if (!V.open) { $viewer.classList.remove("on"); $viewer.innerHTML = ""; } } return; }
+  if (!P) { V.liveHide = false; V.liveCache = ""; if (V.live) { V.live = false; if (!V.open) { $viewer.classList.remove("on"); $viewer.innerHTML = ""; } } return; }
   if (V.open) return;
   if (V.liveHide) { if (V.live) { V.live = false; $viewer.classList.remove("on"); $viewer.innerHTML = ""; V.liveCache = ""; } return; }
   V.live = true;
-  const sc = P.duels.filter((t) => t.winner === "A").length + "-" + P.duels.filter((t) => t.winner === "B").length;
+  if (!liveOk(P)) {
+    const k = S.G.game.id + ":" + S.G.game.round;
+    if (!LIVE.sync[k]) { LIVE.sync[k] = true; api({ action: "live_sync", gameId: S.G.game.id }).then(() => loadGame(S.G.game.id)).catch(() => {}); }
+    $viewer.classList.add("on"); $viewer.innerHTML = `<div class="mv"><div class="card center"><h2>⚽ Mise à jour du match…</h2><p class="muted">Le système de match a changé : ton match redémarre avec le nouveau mode.</p></div></div>`;
+    return;
+  }
+  const key = `${S.G.game.round}:${P.n}:${P.stage}:${P.turn}`;
+  if (key !== LIVE.key) { LIVE.key = key; LIVE.sel = []; LIVE.boost = false; LIVE.sub = null; }
   const html = liveHtml(P);
-  V.liveScore = sc;
   if (html === V.liveCache && $viewer.classList.contains("on")) return;
   V.liveCache = html;
   const y = $viewer.scrollTop;
   $viewer.classList.add("on");
   $viewer.innerHTML = html;
   $viewer.scrollTop = y;
+  maybeIntro(P);
+}
+// Buts : animation quand un tour se termine par un but
+const GS = {};
+async function playGoals() {
+  const G = S.G, st = G?.game?.state;
+  if (!st?.live) return;
+  const P = liveMine() || liveWatch() || st.live.pairs[0]; if (!liveOk(P)) return;
+  const key = `${G.game.id}:${G.game.season}:${G.game.round}:${P.ids.a}`;
+  if (GS[key] === undefined) { GS[key] = P.turns.length; return; }
+  while (GS[key] < P.turns.length) {
+    const i = GS[key]++, t = P.turns[i]; if (!t.goal) continue;
+    const ga = P.turns.slice(0, i + 1).filter((x) => x.goal && x.att === P.ids.a).length, gb = P.turns.slice(0, i + 1).filter((x) => x.goal && x.att === P.ids.b).length;
+    while (LIVE.intro) await new Promise((r) => setTimeout(r, 300));
+    await showGoal(P.side[t.att].name, P.side[P.ids.a].name, P.side[P.ids.b].name, ga, gb);
+  }
+}
+
+// ---- Résumé d'un match terminé (nouveau système) ----
+function openSummary(m) {
+  clearTimers();
+  const d = m.detail, flip = m.away_id === UID(), A = d.a, B = d.b, me = flip ? B : A, op = flip ? A : B, mk = flip ? "b" : "a";
+  const gl = flip ? m.goals_away : m.goals_home, gr = flip ? m.goals_home : m.goals_away;
+  const md = d.mid, win = md?.winner;
+  const nmOf = (k) => esc(k === "a" ? A.name : B.name);
+  const turns = (d.turns || []).map((t) => `<tr><td>${t.n}</td><td>${nmOf(t.att)} : ${t.a.names.map(esc).join(", ")} <b>${t.a.total}</b></td><td>${t.att === "a" ? nmOf("b") : nmOf("a")} : ${t.d.names.map(esc).join(", ") || "personne"} <b>${t.d.total}</b></td><td class="right">${t.goal ? "⚽ " + nmOf(t.att) : "arrêt"}</td></tr>`).join("");
+  const inj = (S2) => S2.injury ? `<div class="bad">🩹 ${esc(S2.injury.name)} (${esc(S2.name)}) est blessé pour ${S2.injury.duration} match(s).</div>` : "";
+  const res = gl > gr ? "🏆 Victoire !" : gl < gr ? "😞 Défaite" : "🤝 Match nul";
+  const others = S.G.ma.filter((x) => x.season === m.season && x.round === m.round && x.id !== m.id);
+  V.m = m; V.open = true;
+  $viewer.classList.add("on");
+  $viewer.innerHTML = `<div class="mv"><div class="row sp" style="margin-bottom:8px"><b>⚽ Journée ${m.round} · Saison ${m.season}</b><button class="ghost" data-act="vclose">✕ Fermer</button></div>
+    <div class="score"><div class="tm"><div><div class="nm">${esc(me.name)}</div></div></div><div class="big"><span class="goal">${gl} – ${gr}</span></div><div class="tm r"><div><div class="nm">${esc(op.name)}</div></div></div></div>
+    <div class="card"><h2>${res}</h2><p>Tu gagnes <b>${me.points} point(s)</b> au classement de la saison.</p>
+      ${md ? `<h3>⚔️ Duel des milieux</h3><p>${esc(A.name)} <b>${md.a.total}</b> (notes ${md.a.base}, liens +${md.a.bonus}, tactique ${sign(md.a.tactic)}, carte ${sign(md.a.card)}) — ${esc(B.name)} <b>${md.b.total}</b> (notes ${md.b.base}, liens +${md.b.bonus}, tactique ${sign(md.b.tactic)}, carte ${sign(md.b.card)}).<br>${nmOf(win === A.uid ? "a" : "b")} attaque en premier.${A.boost ? ` ⚡ Boost +${A.boost.value} pour ${esc(A.name)}.` : ""}${B.boost ? ` ⚡ Boost +${B.boost.value} pour ${esc(B.name)}.` : ""}</p>` : ""}
+      <h3>Tours de jeu</h3><table class="calc"><tr><td>#</td><td>Attaque</td><td>Défense</td><td class="right">Résultat</td></tr>${turns || `<tr><td colspan="4" class="muted">Aucun tour joué.</td></tr>`}</table>
+      ${inj(me)}${inj(op)}
+      ${others.length ? `<h3 style="margin-top:14px">Autres matchs de la journée</h3>${others.map((x) => `<div>${esc(clubName(x.home_id))} <b>${x.goals_home} – ${x.goals_away}</b> ${esc(clubName(x.away_id, true))}</div>`).join("")}` : ""}</div></div>`;
+  void mk;
 }
 
 // ======================================================================
@@ -1035,6 +1124,7 @@ function orient(m) {
   return { m, L, R, thirds, goalsL: flip ? m.goals_away : m.goals_home, goalsR: flip ? m.goals_home : m.goals_away, color: { L: gpOf(L.uid)?.color || "#4f8cff", R: gpOf(R.uid)?.color || "#8b96b3" } };
 }
 function openViewer(m, _auto, startStage = 0) {
+  if (m.detail?.v === 2) return openSummary(m);
   clearTimers();
   try {
     V.m = m; V.view = orient(m); V.stage = startStage; V.rolling = false; V.open = true;
@@ -1178,19 +1268,6 @@ async function playDiceEvents() {
   try { for (;;) { while (DQ.queue.length) { const e = DQ.queue.shift(); if (e.card) { if (e.card.after !== e.card.before) await showTrain(e.card); } else if (e.notice) { const bc = e.notice.text.startsWith("🎯") ? boostCard(e.notice.text) : null; if (bc) await showTrain(bc); else await showNotice(e.notice.text); } else await showDice(e.groups, e.title, e.hand ? 1500 : 1100, !!e.hand); } await playGoals(); if (!DQ.queue.length) break; } } finally { DQ.busy = false; done(); }
 }
 
-const GS = {};
-async function playGoals() {
-  const G = S.G, st = G?.game?.state;
-  if (!st?.live) return;
-  const P = liveMine() || st.live.pairs[0]; if (!P) return;
-  const key = `${G.game.id}:${G.game.season}:${G.game.round}:${P.ids.a}`;
-  if (GS[key] === undefined) { GS[key] = P.duel; return; }
-  while (GS[key] < P.duel) {
-    const i = GS[key]++, w = P.duels[i].winner; if (!w) continue;
-    const ga = P.duels.slice(0, i + 1).filter((t) => t.winner === "A").length, gb = P.duels.slice(0, i + 1).filter((t) => t.winner === "B").length;
-    await showGoal(P.side[P.ids[w === "A" ? "a" : "b"]].name, P.side[P.ids.a].name, P.side[P.ids.b].name, ga, gb);
-  }
-}
 function showGoal(scorer, nmA, nmB, ga, gb) {
   return new Promise((resolve) => {
     document.getElementById("dicefx")?.remove();
@@ -1328,7 +1405,6 @@ const A = {
   pickcolor: (el) => run(async () => { await api({ action: "pick_color", gameId: S.G.game.id, key: el.dataset.k }); await loadGame(S.G.game.id); }),
   roll: () => run(async () => { await api({ action: "roll_order", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   watchpair: (el) => { S.view.watch = +el.dataset.k; V.liveCache = ""; renderLive(); },
-  boost: async (el) => { if (!(await askConfirm(`Donner +1 à ${el.dataset.pname} pour ce match ? (une seule fois ; il aura −1 à son prochain match)`, "Donner +1"))) return; run(async () => { await api({ action: "live_boost", gameId: S.G.game.id, playerId: el.dataset.pid }); await loadGame(S.G.game.id); }); },
   minidone: () => run(async () => { await api({ action: "mini_done", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   mgive: (el) => { miniSync(); const u = mini(); u.give.has(el.dataset.id) ? u.give.delete(el.dataset.id) : u.give.add(el.dataset.id); render(); },
   mwant: (el) => { miniSync(); const u = mini(); u.want.has(el.dataset.id) ? u.want.delete(el.dataset.id) : u.want.add(el.dataset.id); render(); },
@@ -1337,9 +1413,23 @@ const A = {
   minicancel: (el) => run(async () => { await api({ action: "mini_cancel", gameId: S.G.game.id, offerId: el.dataset.id }); await loadGame(S.G.game.id); }),
   livequit: () => { V.liveHide = true; renderLive(); render(); },
   livereturn: () => { V.liveHide = false; renderLive(); },
-  liveroll: () => run(async () => { await api({ action: "live_roll", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
-  livechoose: (el) => run(async () => { await api({ action: "live_choose", gameId: S.G.game.id, first: el.dataset.first }); await loadGame(S.G.game.id); }),
-  liveform: (el) => run(async () => { await api({ action: "live_formation", gameId: S.G.game.id, formation: el.dataset.f }); await loadGame(S.G.game.id); }),
+  livemid: () => { const P = liveMine() || liveWatch(); if (liveOk(P)) showMidDuel(P); },
+  livecard: (el) => {
+    const P = liveMine(); if (!liveOk(P) || P.stage === "done") return;
+    const S2 = P.side[UID()], pid = el.dataset.pid, line = el.dataset.line, idx = +el.dataset.i, p = liveSnapById(S2, pid);
+    if (LIVE.boost) { askConfirm(`Poser ta carte Boost +${S2.boost.value} sur ${p.name} ?`, "Poser le Boost").then((ok) => { if (!ok) return; LIVE.boost = false; run(async () => { await api({ action: "live_boost", gameId: S.G.game.id, playerId: pid }); await loadGame(S.G.game.id); }); }); return; }
+    if (LIVE.sub) { const nb = S.G.pl.find((x) => x.id === LIVE.sub); askConfirm(`Remplacer ${p.name} par ${nb?.name} ? (${3 - S2.subs} remplacement(s) restant(s))`, "Remplacer").then((ok) => { const sp = LIVE.sub; LIVE.sub = null; if (!ok) return renderLive(); run(async () => { await api({ action: "live_sub", gameId: S.G.game.id, line, index: idx, playerId: sp }); await loadGame(S.G.game.id); }); }); return; }
+    const role = liveRole(P); if (!role) return;
+    if (S2.spent.includes(pid) || !lineRoles[role].includes(line)) return toast(S2.spent.includes(pid) ? "Ce joueur a déjà joué : il est grisé." : role === "att" ? "Seuls les milieux et attaquants peuvent attaquer." : "Seuls le gardien, les défenseurs et les milieux peuvent défendre.", true);
+    const k = LIVE.sel.indexOf(pid);
+    if (k >= 0) LIVE.sel.splice(k, 1); else if (LIVE.sel.length < 3) LIVE.sel.push(pid); else return toast("3 joueurs au maximum.", true);
+    V.liveCache = ""; renderLive();
+  },
+  livebench: (el) => { LIVE.sub = LIVE.sub === el.dataset.pid ? null : el.dataset.pid; LIVE.boost = false; V.liveCache = ""; renderLive(); },
+  liveboostmode: () => { LIVE.boost = !LIVE.boost; LIVE.sub = null; V.liveCache = ""; renderLive(); },
+  liveattack: () => run(async () => { await api({ action: "live_attack", gameId: S.G.game.id, ids: [...LIVE.sel] }); LIVE.sel = []; await loadGame(S.G.game.id); }),
+  livedefend: () => run(async () => { await api({ action: "live_defend", gameId: S.G.game.id, ids: [...LIVE.sel] }); LIVE.sel = []; await loadGame(S.G.game.id); }),
+  livepass: () => run(async () => { await api({ action: "live_pass", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   livestaff: (el) => run(async () => { const P = liveMine(), cur = P?.side[UID()]?.playing; await api({ action: "live_staff", gameId: S.G.game.id, key: cur?.k === el.dataset.k ? null : el.dataset.k }); await loadGame(S.G.game.id); }),
   rolldice: () => run(async () => { await api({ action: "roll_dice", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   forcedsell: () => run(async () => { await api({ action: "forced_sell", gameId: S.G.game.id, ids: [...S.ui.sell] }); toast("Joueurs mis sur le marché ✓"); await loadGame(S.G.game.id); }),
