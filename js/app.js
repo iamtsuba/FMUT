@@ -1602,7 +1602,12 @@ const A = {
     await route();
   }),
   mpick: (el) => run(async () => { await api({ action: "mercato_pick", gameId: S.G.game.id, position: el.dataset.pos }); await loadGame(S.G.game.id); }),
-  mpass: () => run(async () => { try { await api({ action: "mercato_pass", gameId: S.G.game.id }); } finally { await loadGame(S.G.game.id); } }),
+  mpass: () => run(async () => {
+    const c = S.G.game.state.mercato?.cur, ps = new Set(c?.pass || []); ps.add(UID());
+    // Dernier à passer : l'enchère se termine aussitôt, plus aucune offre possible pour ce joueur
+    if (c && S.G.gps.every((x) => x.user_id === c.leader || ps.has(x.user_id)) && !(await askConfirm("Tous les autres managers ont déjà passé : si tu passes aussi, l'enchère se termine tout de suite et plus personne ne pourra enchérir sur ce joueur.", "Passer quand même"))) return;
+    try { await api({ action: "mercato_pass", gameId: S.G.game.id }); } finally { await loadGame(S.G.game.id); }
+  }),
   mbid: () => run(async () => { const v = +val("bid"); S.ui.bid = v; try { await api({ action: "mercato_bid", gameId: S.G.game.id, amount: v }); } finally { await loadGame(S.G.game.id); } }),
   mquick: (el) => { { const c = S.G.game.state.mercato?.cur; S.ui.bid = (c?.leader ? c.bid : Math.ceil(value(c?.rating))) + +el.dataset.n; } run(async () => { await api({ action: "mercato_bid", gameId: S.G.game.id, amount: S.ui.bid }); await loadGame(S.G.game.id); }); },
   scoutdraw: (el) => run(async () => { await api({ action: "scout_draw", gameId: S.G.game.id, position: el.dataset.pos }); await loadGame(S.G.game.id); }),
