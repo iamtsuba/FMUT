@@ -134,7 +134,8 @@ function pcard(p, o = {}) {
   const jersey = o.jersey || owner?.color || ["#4f8cff", "#e5484d", "#2fb344", "#f5a524"][hash(p.name) % 4];
   const r = o.eff ?? p.rating;
   const attrs = Object.entries(o.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(" ");
-  return `<div class="pcard ${o.size || ""} ${tier(p.rating)} pos-${p.position} ${o.click ? "click" : ""} ${o.sel ? "sel" : ""} ${o.dim ? "dim" : ""} ${p.injured > 0 ? "inj" : ""} ${o.ghost ? "ghost" : ""}" ${o.act ? `data-act="${o.act}"` : ""} ${attrs} data-main="${p.rating}" ${o.drag ? 'draggable="true"' : ""}>
+  const ofs = o.slot && o.slot !== p.position && p.ratings?.[o.slot] > 0; // joué à son poste secondaire : fond du poste occupé, contour du poste principal
+  return `<div class="pcard ${o.size || ""} ${tier(p.rating)} pos-${ofs ? o.slot : p.position} ${ofs ? "bd-" + p.position : ""} ${o.click ? "click" : ""} ${o.sel ? "sel" : ""} ${o.dim ? "dim" : ""} ${p.injured > 0 ? "inj" : ""} ${o.ghost ? "ghost" : ""}" ${o.act ? `data-act="${o.act}"` : ""} ${attrs} data-main="${p.rating}" ${o.drag ? 'draggable="true"' : ""}>
     <div class="top1"><div class="rate">${o.ghost ? "?" : r}</div><span class="pp">${p.position}</span></div>
     ${!o.ghost && secPos(p) ? `<div class="rate2 sec-${secPos(p)}" title="Note au poste secondaire">${p.ratings[secPos(p)]}</div>` : ""}
     <div class="face">${o.ghost ? "" : `<img class="flag" alt="" src="https://flagcdn.com/w40/${flagOf(p)}.png" onerror="this.style.visibility='hidden'">`}${SIL}${o.ghost ? "" : p.club ? realBadge(p.club) : clubBadge(clubOf(p))}</div>
@@ -839,10 +840,10 @@ function matchEditor() {
   const tok = (line, i, n) => {
     const id = line === "gk" ? L.gk : L[line][i], { x, y } = slotXY(line, i, n, EDIT_X, S.ui.formation), isSel = S.ui.selSlot && S.ui.selSlot.line === line && S.ui.selSlot.i === i;
     const p = id ? get(id) : null, pos = LINE_POS[line];
-    const inner = p ? pcard(p, { size: "tiny", eff: effR(p, pos), act: "slot", drag: true, click: true, sel: isSel, data: { line, i, drag: `slot:${line}:${i}` } })
+    const inner = p ? pcard(p, { size: "tiny", slot: pos, eff: effR(p, pos), act: "slot", drag: true, click: true, sel: isSel, data: { line, i, drag: `slot:${line}:${i}` } })
       : `<div class="slotempty ${isSel ? "sel" : ""}" data-act="slot" data-line="${line}" data-i="${i}" style="width:84px;height:116px"><div style="font-size:22px">＋</div>${pos}</div>`;
     const dp = p && p.position !== pos ? p.rating - effR(p, pos) : 0;
-    const pen = p && p.position !== pos ? `<span class="pen">${p.ratings?.[pos] > 0 ? "poste secondaire" : p.ratings ? "hors poste : 0" : `hors poste −${dp}`}</span>` : "";
+    const pen = p && p.position !== pos && !(p.ratings?.[pos] > 0) ? `<span class="pen">${p.ratings ? "hors poste : 0" : `hors poste −${dp}`}</span>` : "";
     const zz = "";
     return `<div class="tok" data-lk="E:${LK(line, i)}" data-drop="${line}:${i}" style="left:${x}%;top:${y}%${zz}">${pen}${inner}</div>`;
   };
@@ -919,7 +920,7 @@ function liveTok(P, S2, p, line, i, n, mirror, mine) {
   const xy = slotXY(line, i, n, VIEW_X, S2.formation), x = mirror ? 100 - xy.x : xy.x;
   const cls = ["tok", "lt", used ? "used" : "", sel ? "sel" : "", can || tgt ? "elig" : "", tgt ? "tgt" : "", p.adj > 0 ? "boosted" : ""].join(" ");
   const pen = p.eff < p.rating ? `<span class="pen">−${p.rating - p.eff}</span>` : p.eff > p.rating ? `<span class="pen up">+${p.eff - p.rating}</span>` : "";
-  return `<div class="${cls}" ${mine ? `data-act="livecard"` : ""} ${mine && P.stage !== "done" ? `draggable="true"` : ""} data-pid="${p.id}" data-line="${line}" data-i="${i}" data-side="${mirror ? "b" : "a"}" style="left:${x}%;top:${xy.y}%">${pen}${pcard({ ...p, owner_id: null, injured: 0 }, { size: "nano", eff: p.eff, jersey: lcol(S2.uid || "ghost") })}${p.adj > 0 ? `<span class="bolt" title="Boost +${p.adj}">⚡</span>` : ""}${used ? `<span class="usedtag">joué</span>` : ""}${sel ? `<span class="seltag">✓</span>` : ""}</div>`;
+  return `<div class="${cls}" ${mine ? `data-act="livecard"` : ""} ${mine && P.stage !== "done" ? `draggable="true"` : ""} data-pid="${p.id}" data-line="${line}" data-i="${i}" data-side="${mirror ? "b" : "a"}" style="left:${x}%;top:${xy.y}%">${pen}${pcard({ ...p, owner_id: null, injured: 0 }, { size: "nano", slot: { gk: "GK", def: "DEF", mid: "MID", att: "ATT" }[line], eff: p.eff, jersey: lcol(S2.uid || "ghost") })}${p.adj > 0 ? `<span class="bolt" title="Boost +${p.adj}">⚡</span>` : ""}${used ? `<span class="usedtag">joué</span>` : ""}${sel ? `<span class="seltag">✓</span>` : ""}</div>`;
 }
 // Liens d'une équipe : tous les liens de la formation, ceux des joueurs engagés sont mis en valeur
 function liveLinks(S2, mirror, hi) {

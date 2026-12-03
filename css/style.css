@@ -664,3 +664,6 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .mv.live .livepitch .tok .pcard.nano .face{gap:.35em;justify-content:center}
 .mv.live .livepitch .tok .pcard.nano .flag,.mv.live .livepitch .tok .pcard.nano .club,.mv.live .livepitch .tok .pcard.nano img.club.logo{display:inline-block!important;width:2.9em;height:2.9em}
 .mv.live .livepitch .tok .pcard.nano .club.crest{width:4.4em;height:4.4em}
+
+/* Poste secondaire : fond du poste occupé, contour de la couleur du poste principal */
+.pcard.bd-GK{border-color:#141414}.pcard.bd-DEF{border-color:#e0262f}.pcard.bd-MID{border-color:#d99a00}.pcard.bd-ATT{border-color:#1fa653}
