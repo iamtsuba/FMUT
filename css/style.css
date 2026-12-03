@@ -652,7 +652,7 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .mv.live .lctl{padding:6px 8px;font-size:12px;overflow:hidden}.mv.live .lctl p{margin:3px 0}
 .mv.live .lctl button.ok,.mv.live .lctl button{padding:5px 10px;font-size:13px}
 .mv.live .lsec{margin-top:4px}.mv.live .lchip{padding:3px 6px;font-size:11px}
-.mv.live .benchrow{gap:3px;margin-top:3px}.mv.live .lc.benchc{--ch:58px}
+.mv.live .benchrow{gap:5px;margin-top:4px;justify-content:flex-start}.mv.live .lc.benchc{--ch:clamp(78px,11.5vh,104px)}
 .mv.live .livepitch .pcard.nano{transform-origin:center}
 .mv.live .livepitch .tok .pcard.nano{width:clamp(46px,7.4vh,66px);height:clamp(62px,10vh,90px);font-size:clamp(5.5px,.9vh,8px)}
 
