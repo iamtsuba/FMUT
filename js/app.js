@@ -1740,7 +1740,8 @@ document.addEventListener("mouseover", (e) => {
     z.innerHTML = c.outerHTML;
     const tk = c.closest(".livepitch .tok.lt, .benchc[data-side]"); // match : la carte s'affiche sur le bloc de l'équipe, sans assombrir le reste
     if (tk) {
-      const w = Math.max(190, Math.min(window.innerWidth * 0.17, 270)), h = Math.min(w * 1.4, window.innerHeight * 0.62), left = tk.dataset.side === "b" ? window.innerWidth - w - 12 : 12;
+      const cols = document.querySelectorAll(".mv.live .lgrid > .lcol"), col = tk.dataset.side === "b" ? cols[cols.length - 1] : cols[0], r = col?.getBoundingClientRect();
+      const w = r?.width || 240, left = r ? r.left : tk.dataset.side === "b" ? window.innerWidth - w - 12 : 12, h = Math.min(w * 1.4, window.innerHeight * 0.62);
       z.className = "pz"; z.style.cssText = `left:${left}px;top:${window.innerHeight - h - 12}px;width:${w}px;height:${h}px;font-size:${Math.min(w * 0.075, h / 18.7)}px`;
     }
     const fm = !tk && c.closest(".fm3 .fm-m, .fm3 .fm-r") && document.querySelector(".fm3 .fm-r"); // composition : carte agrandie dans la colonne de droite, sous les remplaçants et le Staff
