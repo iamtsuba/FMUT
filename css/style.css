@@ -610,3 +610,25 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .boostc-back{font-size:36px}
 .boostc-note{max-width:200px;text-align:left;margin:0;font-size:12px}
 .mdgo{margin:6px 0 0}
+
+/* ---------- Match v2 : terrain avec les deux compositions et les liens ---------- */
+.mv.live .lgrid{grid-template-columns:260px minmax(0,1fr) 260px}
+.livepitch .tok.lt{cursor:default}
+.livepitch .tok.lt:hover{transform:translate(-50%,-50%);filter:none}
+.livepitch .tok.lt.elig{cursor:pointer}
+.livepitch .tok.lt.elig .pcard{outline:2px dashed #ffffff88;outline-offset:2px}
+.livepitch .tok.lt.tgt{cursor:crosshair}.livepitch .tok.lt.tgt .pcard{outline:3px dashed #7ee0ff}
+.livepitch .tok.lt.sel{z-index:4}.livepitch .tok.lt.sel .pcard{outline:3px solid var(--gold);outline-offset:2px;box-shadow:0 0 18px #f5c842cc}
+.livepitch .tok.lt.used{filter:grayscale(1) brightness(.65);opacity:.5}
+.livepitch .tok.lt.boosted .pcard{box-shadow:0 0 14px #ffd84a}
+.livepitch .tok .bolt{position:absolute;top:-10px;right:-8px;font-size:20px;filter:drop-shadow(0 0 6px #ffd84a);animation:boltp 1.2s infinite;z-index:5}
+.livepitch .tok .usedtag{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-12deg);background:#000b;border:1px solid #fff5;border-radius:6px;padding:0 5px;font-size:10px;font-weight:800;text-transform:uppercase;z-index:5}
+.livepitch .tok .seltag{position:absolute;left:-7px;top:-9px;background:var(--gold);color:#222;border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;z-index:5}
+.pitch svg.links line.on{stroke-width:6px;filter:drop-shadow(0 0 5px currentColor)}
+.livepitch .lkchip{position:absolute;transform:translate(-50%,-50%);z-index:6;border-radius:999px;padding:1px 8px;font-size:13px;font-weight:900;color:#10131f;pointer-events:none}
+.lkchip.v1{background:#f5a524}.lkchip.v2{background:#2fb344;color:#fff}
+.lpan .lbg{float:right;font-size:26px;font-weight:900;color:var(--text,#fff);letter-spacing:0}
+.lpan .calc td.n{text-align:right;font-weight:800}
+.lpan .calc tr.tot td{font-size:18px;font-weight:900;border-top:2px solid var(--line)}
+.lpan.turn{box-shadow:0 0 16px #2fb34455}
+@media (max-width:1100px){.mv.live .lgrid{grid-template-columns:1fr}}

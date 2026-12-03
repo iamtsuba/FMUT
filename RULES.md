@@ -76,8 +76,9 @@ Une fois que tous les managers ont validé, les matchs se jouent **en direct, to
 3. **Tours de jeu** : le vainqueur du milieu attaque en premier. Un tour = une attaque d'un camp contre une défense de l'autre :
    - **Attaque** : l'attaquant choisit **1 à 3 joueurs non utilisés**, uniquement des **milieux et attaquants** (MIL/ATT).
    - **Défense** : le défenseur voit le total d'attaque, puis choisit **1 à 3 joueurs non utilisés** parmi **gardien, défenseurs et milieux**. Les attaquants ne défendent jamais.
-   - **Résolution** : **but si l'attaque est strictement supérieure à la défense** ; à égalité, la défense l'emporte. Total = somme des notes effectives des joueurs engagés + bonus de tactique (attaque ou défense) + carte événement (une fois par rôle) + carte Staff jouée.
+   - **Résolution** : **but si l'attaque est strictement supérieure à la défense** ; à égalité, la défense l'emporte. Total = somme des notes effectives des joueurs engagés + **liens** entre eux + bonus de tactique (attaque ou défense) + carte événement (une fois par rôle) + carte Staff jouée.
    - **Après le tour** : tous les joueurs engagés sont **utilisés** (grisés) et ne rejouent plus, sauf s'ils sont remplacés par un joueur du banc (**3 remplacements max par match**, un joueur déjà utilisé ne peut pas revenir). Le défenseur devient l'attaquant du tour suivant (qu'il y ait eu but ou non).
+   - **Liens** : si deux joueurs engagés sont reliés sur le terrain (traits de la formation), ils ajoutent **+1** (même pays OU même club, trait orange) ou **+2** (même pays ET même club, trait vert) au total.
 4. **Fin du match** : quand plus personne ne peut attaquer ni remplacer. Un camp sans attaquant disponible passe la main. L'équipe fantôme (nombre impair de managers) joue seule.
 
 Le système de jeu ne change plus en cours de match ; les cartes Staff se jouent avant une attaque ou une défense (les cartes « relance » donnent désormais +1 par relance).

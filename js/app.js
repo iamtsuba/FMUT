@@ -890,30 +890,71 @@ const lineRoles = { att: ["mid", "att"], def: ["gk", "def", "mid"] };
 const liveElig = (S2, role) => (role === "att" ? [...S2.lineup.mid, ...S2.lineup.att] : [S2.lineup.gk, ...S2.lineup.def, ...S2.lineup.mid]).filter((id) => !S2.spent.includes(id));
 function liveSnapById(S2, id) { const sn = S2.snap; return [sn.gk, ...sn.def, ...sn.mid, ...sn.att].find((p) => p.id === id); }
 function liveRole(P) { const me = UID(); if (P.turn !== me || P.stage === "done") return null; return P.stage === "attack" ? "att" : "def"; }
+// Clé de poste d'un joueur dans la formation (G, D1.., M1.., A1..) et liens entre joueurs choisis
+function liveKeys(S2) { const sn = S2.snap, m = { [sn.gk.id]: "G" }; sn.def.forEach((p, i) => (m[p.id] = "D" + (i + 1))); sn.mid.forEach((p, i) => (m[p.id] = "M" + (i + 1))); sn.att.forEach((p, i) => (m[p.id] = "A" + (i + 1))); return m; }
+const liveLinkV = (a, b) => { const sc = a.cc === b.cc, sk = a.ck === b.ck; return sc && sk ? 2 : sc || sk ? 1 : 0; };
+function liveSelLinks(S2, ids) {
+  const km = liveKeys(S2), set = new Set((LINKS[S2.formation] || "").split(",").filter(Boolean)), out = [];
+  for (let x = 0; x < ids.length; x++) for (let y = x + 1; y < ids.length; y++) {
+    const ka = km[ids[x]], kb = km[ids[y]]; if (!ka || !kb || !(set.has(ka + "-" + kb) || set.has(kb + "-" + ka))) continue;
+    const v = liveLinkV(liveSnapById(S2, ids[x]), liveSnapById(S2, ids[y])); if (v) out.push({ a: ids[x], b: ids[y], v });
+  }
+  return out;
+}
 function liveEst(P, S2, role) {
   const sum = LIVE.sel.reduce((s, id) => s + (liveSnapById(S2, id)?.eff ?? 0), 0);
+  const links = liveSelLinks(S2, LIVE.sel), lk = links.reduce((s, l) => s + l.v, 0);
   const tac = LIVE.sel.length ? TACTICS[S2.tactic].mod[role] : 0, card = LIVE.sel.length && !S2.cardDone[role] ? S2.card?.mods?.[role] ?? 0 : 0;
   const st = LIVE.sel.length ? (S2.playing?.mods?.[role] ?? 0) + (S2.playing?.reroll ?? 0) : 0;
-  return { sum, tac, card, st, total: Math.max(0, Math.round((sum + tac + card + st) * 10) / 10) };
+  return { sum, links, lk, tac, card, st, total: Math.max(0, Math.round((sum + lk + tac + card + st) * 10) / 10) };
 }
-function lcard(P, S2, p, line, i, mine) {
-  const used = S2.spent.includes(p.id), role = mine ? liveRole(P) : null;
-  const can = role && !used && lineRoles[role].includes(line), sel = LIVE.sel.includes(p.id);
-  const tgt = mine && (LIVE.boost || LIVE.sub) && !(LIVE.sub && false);
-  const cls = ["lc", used ? "used" : "", sel ? "sel" : "", can ? "elig" : "", tgt ? "tgt" : "", p.adj > 0 ? "boosted" : ""].join(" ");
-  return `<div class="${cls}" ${mine ? `data-act="livecard"` : ""} data-pid="${p.id}" data-line="${line}" data-i="${i}">
-    ${pcard({ ...p, owner_id: null, injured: 0 }, { size: "tiny", eff: p.eff, jersey: lcol(S2.uid || "ghost"), full: false })}
-    ${p.adj > 0 ? `<span class="bolt" title="Boost +${p.adj}">⚡</span>` : ""}${used ? `<span class="usedtag">joué</span>` : ""}${sel ? `<span class="seltag">✓</span>` : ""}</div>`;
+// Jeton d'un joueur sur le terrain
+function liveTok(P, S2, p, line, i, n, mirror, mine) {
+  const used = S2.spent.includes(p.id), role = mine ? liveRole(P) : null, can = role && !used && lineRoles[role].includes(line), sel = mine && LIVE.sel.includes(p.id);
+  const tgt = mine && (LIVE.boost || LIVE.sub) && !used;
+  const xy = slotXY(line, i, n, VIEW_X), x = mirror ? 100 - xy.x : xy.x;
+  const cls = ["tok", "lt", used ? "used" : "", sel ? "sel" : "", can || tgt ? "elig" : "", tgt ? "tgt" : "", p.adj > 0 ? "boosted" : ""].join(" ");
+  const pen = p.eff < p.rating ? `<span class="pen">−${p.rating - p.eff}</span>` : p.eff > p.rating ? `<span class="pen up">+${p.eff - p.rating}</span>` : "";
+  return `<div class="${cls}" ${mine ? `data-act="livecard"` : ""} data-pid="${p.id}" data-line="${line}" data-i="${i}" style="left:${x}%;top:${xy.y}%">${pen}${pcard({ ...p, owner_id: null, injured: 0 }, { size: "nano", eff: p.eff, jersey: lcol(S2.uid || "ghost") })}${p.adj > 0 ? `<span class="bolt" title="Boost +${p.adj}">⚡</span>` : ""}${used ? `<span class="usedtag">joué</span>` : ""}${sel ? `<span class="seltag">✓</span>` : ""}</div>`;
 }
-function liveBoard(P, id, mine) {
-  const S2 = P.side[id], sn = S2.snap, t = TACTICS[S2.tactic];
-  const rows = [["att", sn.att, "ATT"], ["mid", sn.mid, "MIL"], ["def", sn.def, "DÉF"], ["gk", [sn.gk], "GK"]];
-  const ord = mine ? rows : rows.slice().reverse();
-  const bo = S2.boost ? `<span class="lbchip ${S2.boost.used ? "dim" : "on"}">⚡ Boost +${S2.boost.value}${S2.boost.used ? " (posé)" : ""}</span>` : "";
-  const goals = P.goals[P.ids.a === id ? "a" : "b"];
-  return `<div class="lboard ${mine ? "mine" : "opp"}" style="--tc:${esc(lcol(id))}">
-    <div class="lbh"><span class="dot" style="background:${esc(lcol(id))}"></span><b>${esc(S2.name)}</b><span class="muted small">${esc(S2.formation)} · ${t.ico} ${t.name}</span>${bo}<span class="lbg">${goals}</span></div>
-    ${ord.map(([line, arr, lab]) => `<div class="lrow"><span class="lrl">${lab}</span><div class="lcs">${arr.map((p, i) => lcard(P, S2, p, line, i, mine)).join("")}</div></div>`).join("")}</div>`;
+// Liens d'une équipe : tous les liens de la formation, ceux des joueurs engagés sont mis en valeur
+function liveLinks(S2, mirror, hi) {
+  const sn = S2.snap, at = (k) => { const t = k[0]; if (t === "G") return { p: sn.gk, ...slotXY("gk", 0, 1, VIEW_X) }; const line = { D: "def", M: "mid", A: "att" }[t], arr = sn[line], i = +k.slice(1) - 1; return arr[i] ? { p: arr[i], ...slotXY(line, i, arr.length, VIEW_X) } : null; };
+  const lines = [], chips = [];
+  for (const pair of (LINKS[S2.formation] || "").split(",").filter(Boolean)) {
+    const [ka, kb] = pair.split("-"), a = at(ka), b = at(kb); if (!a || !b) continue;
+    const v = liveLinkV(a.p, b.p), col = v === 2 ? "#2fb344" : v === 1 ? "#f5a524" : "#8a93a8", on = hi.has(a.p.id) && hi.has(b.p.id) && v > 0;
+    const x1 = mirror ? 100 - a.x : a.x, x2 = mirror ? 100 - b.x : b.x;
+    lines.push(`<line class="${on ? "on" : ""}" x1="${x1}" y1="${a.y}" x2="${x2}" y2="${b.y}" stroke="${col}" ${v === 0 ? 'stroke-opacity=".4"' : ""}/>`);
+    if (on) chips.push(`<span class="lkchip v${v}" style="left:${(x1 + x2) / 2}%;top:${(a.y + b.y) / 2}%">+${v}</span>`);
+  }
+  return { svg: `<svg class="links" viewBox="0 0 100 100" preserveAspectRatio="none">${lines.join("")}</svg>`, chips: chips.join("") };
+}
+function livePitch(P, meId) {
+  const hiFor = (id) => new Set(id === meId && LIVE.sel.length ? LIVE.sel : P.stage === "defense" && P.attacker === id ? P.cur.atk.ids : []);
+  let svgs = "", chips = "", toks = "";
+  [["a", false], ["b", true]].forEach(([k, mirror]) => {
+    const id = P.ids[k], S2 = P.side[id], sn = S2.snap, mine = id === meId, L = liveLinks(S2, mirror, hiFor(id));
+    svgs += L.svg; chips += L.chips;
+    toks += liveTok(P, S2, sn.gk, "gk", 0, 1, mirror, mine) + ["def", "mid", "att"].map((line) => sn[line].map((p, i) => liveTok(P, S2, p, line, i, sn[line].length, mirror, mine)).join("")).join("");
+  });
+  return `<div class="pitch livepitch">${pitchLines()}${svgs}${chips}${toks}</div>`;
+}
+// Panneau d'une équipe : calcul de l'attaque ou de la défense
+function livePanel(P, id, meId) {
+  const S2 = P.side[id], t = TACTICS[S2.tactic], k = P.ids.a === id ? "a" : "b", acting = P.turn === id && P.stage !== "done", mine = id === meId;
+  let e = null, lab = "";
+  if (acting && mine) { e = liveEst(P, S2, P.stage === "attack" ? "att" : "def"); lab = LIVE.sel.length ? "" : "Choisis 1 à 3 joueurs"; }
+  else if (P.stage === "defense" && P.attacker === id) { const a = P.cur.atk; e = { sum: a.sum, lk: a.linkSum || 0, tac: a.tactic, card: a.card, st: a.staff, total: a.total }; }
+  else if (acting) lab = "⏳ en train de jouer…";
+  const row = (n, v) => `<tr><td>${n}</td><td class="n">${e ? v : "—"}</td></tr>`;
+  const role = P.stage === "attack" ? "🗡️ Attaque" : P.stage === "defense" ? (P.attacker === id ? "🗡️ Attaque" : "🛡️ Défense") : "";
+  const bo = S2.boost ? `<div class="small" style="margin-top:6px">${S2.boost.used ? `⚡ Boost +${S2.boost.value} posé` : `⚡ Boost +${S2.boost.value} en main`}</div>` : "";
+  return `<div class="lpan ${acting ? "turn" : ""}" style="border-color:${acting ? "var(--ok)" : esc(lcol(id))}"><h4>${esc(S2.name)} <span class="lbg">${P.goals[k]}</span></h4>
+    <div class="small muted" style="margin-bottom:4px">${esc(S2.formation)} · ${t.ico} ${t.name}${P.attacker === id && P.stage !== "done" ? " · ⚽ possession" : ""}</div>
+    <table class="calc">${row("Notes", e?.sum ?? 0)}${row("Liens 🔗", e ? sign(e.lk) : "")}${row("Tactique " + t.ico, e ? sign(e.tac) : "")}${row("Carte 🎴", e ? sign(e.card) : "")}${row("Staff 🧢", e ? sign(e.st) : "")}
+    <tr class="tot"><td>${role || "TOTAL"}</td><td class="n">${e ? e.total : "—"}</td></tr></table>
+    ${lab ? `<div class="muted small center" style="margin-top:6px">${lab}</div>` : ""}${bo}</div>`;
 }
 function liveBanner(P) {
   const nm = (u) => esc(P.side[u].name), last = P.turns[P.turns.length - 1];
@@ -932,13 +973,13 @@ function liveCtl(P) {
   if (role === "att") {
     const e = liveEst(P, S2, "att"), n = liveElig(S2, "att").length;
     parts.push(n ? `<p><b>À toi d'attaquer !</b> Clique sur 1 à 3 de tes joueurs (milieux ou attaquants).</p>
-      <p class="small">Sélection : <b>${LIVE.sel.length}/3</b> · notes ${e.sum} · tactique ${sign(e.tac)} · carte ${sign(e.card)} · Staff ${sign(e.st)} → total <b class="gold">${e.total}</b></p>
+      <p class="small">Sélection : <b>${LIVE.sel.length}/3</b> · notes ${e.sum} · liens ${sign(e.lk)} · tactique ${sign(e.tac)} · carte ${sign(e.card)} · Staff ${sign(e.st)} → total <b class="gold">${e.total}</b></p>
       <button class="ok" data-act="liveattack" ${LIVE.sel.length ? "" : "disabled"}>🗡️ Lancer l'attaque</button>`
       : `<p><b>Tu n'as plus d'attaquant disponible.</b> Fais entrer un remplaçant, ou passe la main.</p><button data-act="livepass">Passer la main</button>`);
   } else if (role === "def") {
     const e = liveEst(P, S2, "def"), n = liveElig(S2, "def").length;
     parts.push(n ? `<p><b>À toi de défendre !</b> Attaque adverse : <b class="gold">${P.cur.atk.total}</b>. Clique sur 1 à 3 de tes joueurs (gardien, défenseurs ou milieux).</p>
-      <p class="small">Sélection : <b>${LIVE.sel.length}/3</b> · notes ${e.sum} · tactique ${sign(e.tac)} · carte ${sign(e.card)} · Staff ${sign(e.st)} → total <b class="${e.total > P.cur.atk.total ? "ok" : "bad"}">${e.total}</b> ${e.total > P.cur.atk.total ? "(but encaissé)" : "(arrêt)"}</p>
+      <p class="small">Sélection : <b>${LIVE.sel.length}/3</b> · notes ${e.sum} · liens ${sign(e.lk)} · tactique ${sign(e.tac)} · carte ${sign(e.card)} · Staff ${sign(e.st)} → total <b class="${e.total > P.cur.atk.total ? "ok" : "bad"}">${e.total}</b> ${e.total > P.cur.atk.total ? "(but encaissé)" : "(arrêt)"}</p>
       <button class="ok" data-act="livedefend" ${LIVE.sel.length ? "" : "disabled"}>🛡️ Défendre</button>`
       : `<p><b>Plus aucun défenseur disponible.</b> Fais entrer un remplaçant, ou laisse passer l'attaque.</p><button data-act="livedefend">Laisser passer</button>`);
   } else parts.push(`<p class="muted">⏳ ${esc(P.side[P.turn].name)} est en train de jouer. Prépare-toi : remplacements, carte Boost et Staff restent possibles.</p>`);
@@ -965,7 +1006,11 @@ function liveHtml(P) {
     <div class="score"><div class="tm" style="border-color:${esc(lcol(P.ids.a))}"><span class="dot" style="background:${esc(lcol(P.ids.a))};width:18px;height:18px"></span><div><div class="nm">${esc(P.side[P.ids.a].name)}</div><div class="muted small">${esc(P.side[P.ids.a].formation)} · à domicile</div></div></div>
       <div class="big"><span>${P.goals.a} – ${P.goals.b}</span></div>
       <div class="tm r" style="border-color:${esc(lcol(P.ids.b))}"><span class="dot" style="background:${esc(lcol(P.ids.b))};width:18px;height:18px"></span><div><div class="nm">${esc(P.side[P.ids.b].name)}</div><div class="muted small">${esc(P.side[P.ids.b].formation)} · à l'extérieur</div></div></div></div>
-    <div class="lstage">${liveBoard(P, oppId, false)}${liveBanner(P)}${liveBoard(P, myId, !watching)}${watching ? "" : liveCtl(P)}</div></div>`;
+    <div class="lgrid">
+      <div class="lcol">${livePanel(P, P.ids.a, watching ? null : me)}${!watching && P.ids.a === me ? liveCtl(P) : ""}</div>
+      <div>${livePitch(P, watching ? null : me)}${liveBanner(P)}</div>
+      <div class="lcol">${livePanel(P, P.ids.b, watching ? null : me)}${!watching && P.ids.b === me ? liveCtl(P) : ""}</div>
+    </div></div>`;
 }
 
 // ---- Animation : duel des milieux + carte Boost ----

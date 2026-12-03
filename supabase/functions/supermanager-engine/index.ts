@@ -515,7 +515,7 @@ const GHOST = "ghost";
 const MAX_SUBS = 3, MAX_ENGAGE = 3, MAX_TURNS = 60;
 const isGhost = (id: string | null | undefined) => !id || id === GHOST;
 const idsOfLineup = (L: any) => ({ gk: L.gk.id, def: L.def.map((p: any) => p.id), mid: L.mid.map((p: any) => p.id), att: L.att.map((p: any) => p.id) });
-const spOf = (p: any, line: string, cap?: any, adj?: any) => ({ id: p.id, name: p.name, position: p.position, rating: p.rating, country_code: p.country_code ?? undefined, club: p.club ?? undefined, ratings: p.ratings ?? undefined, eff: effC(p, line, cap, adj), cap: cap && cap.id === p.id ? cap.bonus : undefined, adj: adj?.[p.id] || undefined });
+const spOf = (p: any, line: string, cap?: any, adj?: any) => ({ id: p.id, name: p.name, position: p.position, rating: p.rating, country_code: p.country_code ?? undefined, club: p.club ?? undefined, cc: countryOfP(p), ck: clubOfP(p), ratings: p.ratings ?? undefined, eff: effC(p, line, cap, adj), cap: cap && cap.id === p.id ? cap.bonus : undefined, adj: adj?.[p.id] || undefined });
 const snapOf = (L: any, cap?: any, adj?: any) => ({ gk: spOf(L.gk, "GK", cap, adj), def: L.def.map((p: any) => spOf(p, "DEF", cap, adj)), mid: L.mid.map((p: any) => spOf(p, "MID", cap, adj)), att: L.att.map((p: any) => spOf(p, "ATT", cap, adj)) });
 const livePair = (game: any, uid: string) => (game.state.live?.pairs ?? []).find((p: any) => p.ids.a === uid || p.ids.b === uid);
 const keyOf = (P: any, id: string): "a" | "b" => (P.ids.a === id ? "a" : "b");
@@ -539,6 +539,27 @@ function midLinks(L: any, formation: string) {
     if (v) links.push({ i, j, v });
   }
   return links;
+}
+// Liens complets entre joueurs d'une formation (mêmes schémas que l'écran de composition)
+const FLINKS: Record<string, string> = {
+  "4-3-3": "A1-A2,A2-A3,A1-M1,A2-M1,A2-M2,A2-M3,A3-M3,M1-M2,M2-M3,M1-D1,M1-D2,M2-D2,M2-D3,M3-D3,M3-D4,D1-D2,D2-D3,D3-D4,D2-G,D3-G",
+  "4-4-2": "A1-A2,A1-M1,A1-M2,A2-M3,A2-M4,M1-M2,M2-M3,M3-M4,M1-D1,M2-D2,M3-D3,M4-D4,D1-D2,D2-D3,D3-D4,D2-G,D3-G",
+  "3-5-2": "A1-A2,A1-M1,A1-M2,A2-M1,A2-M5,M1-M3,M1-M4,M2-M3,M3-M4,M4-M5,M2-D1,M3-D1,M3-D2,M4-D2,M4-D3,M5-D3,D1-D2,D2-D3,D1-G,D2-G,D3-G",
+  "4-5-1": "A1-M1,A1-M3,A1-M5,M1-M2,M1-M3,M2-M3,M3-M4,M3-M5,M4-M5,M1-D1,M2-D1,M2-D2,M4-D3,M5-D4,D1-D2,D2-D3,D3-D4,D2-G,D3-G",
+  "3-4-3": "A1-A2,A2-A3,A1-M1,A1-M2,A2-M2,A2-M3,A3-M3,A3-M4,M1-M2,M2-M3,M3-M4,M1-D1,M2-D1,M2-D2,M3-D2,M3-D3,M4-D3,D1-D2,D2-D3,D1-G,D2-G,D3-G",
+  "5-3-2": "A1-A2,A1-M1,A1-M2,A2-M2,A2-M3,M1-M2,M2-M3,M1-D1,M1-D2,M2-D3,M3-D4,M3-D5,D1-D2,D2-D3,D3-D4,D4-D5,D2-G,D3-G,D4-G",
+};
+function pairLinks(formation: string, L: any, ids: string[]) {
+  const key = new Map<string, string>([[L.gk.id, "G"]]);
+  L.def.forEach((p: any, i: number) => key.set(p.id, "D" + (i + 1))); L.mid.forEach((p: any, i: number) => key.set(p.id, "M" + (i + 1))); L.att.forEach((p: any, i: number) => key.set(p.id, "A" + (i + 1)));
+  const all = [L.gk, ...L.def, ...L.mid, ...L.att], by = new Map<string, any>(all.map((p: any) => [p.id, p]));
+  const set = new Set((FLINKS[formation] || "").split(",").filter(Boolean)), out: { a: string; b: string; v: number }[] = [];
+  for (let x = 0; x < ids.length; x++) for (let y = x + 1; y < ids.length; y++) {
+    const ka = key.get(ids[x]), kb = key.get(ids[y]); if (!ka || !kb || !(set.has(ka + "-" + kb) || set.has(kb + "-" + ka))) continue;
+    const a = by.get(ids[x]), b = by.get(ids[y]), sc = countryOfP(a) === countryOfP(b), sk = clubOfP(a) === clubOfP(b), v = sc && sk ? 2 : sc || sk ? 1 : 0;
+    if (v) out.push({ a: ids[x], b: ids[y], v });
+  }
+  return out;
 }
 // Carte Boost : 60 % +1, 30 % +2, 9 % +3, 1 % +4
 const drawBoost = () => { const x = rnd(100); return x < 60 ? 1 : x < 90 ? 2 : x < 99 ? 3 : 4; };
@@ -666,10 +687,11 @@ function engage(game: any, P: any, uid: string, ids: string[], role: "att" | "de
   if (chosen.some((p: any) => S.spent.includes(p.id))) fail("Ce joueur a déjà joué : il est grisé.");
   const parts = chosen.map((p: any) => ({ id: p.id, name: p.name, v: effC(p, line[p.id], cap, P.adj) }));
   const sum = parts.reduce((s: number, x: any) => s + x.v, 0);
+  const links = pairLinks(S.formation, L, uniq), linkSum = links.reduce((s, l) => s + l.v, 0);
   const tactic = uniq.length ? (TACTICS[S.tactic] as any)[role] : 0;
   const card = uniq.length && !S.cardDone[role] ? S.card?.mods?.[role] ?? 0 : 0;
   const staff = uniq.length ? (S.playing?.mods?.[role] ?? 0) + (S.playing?.reroll ?? 0) : 0;
-  return { ids: uniq, parts, sum, tactic, card, staff, total: Math.max(0, round1(sum + tactic + card + staff)), tie: !!S.playing?.tie };
+  return { ids: uniq, parts, sum, links, linkSum, tactic, card, staff, total: Math.max(0, round1(sum + linkSum + tactic + card + staff)), tie: !!S.playing?.tie };
 }
 function commit(P: any, uid: string, role: "att" | "def", e: any) {
   const S = P.side[uid];
