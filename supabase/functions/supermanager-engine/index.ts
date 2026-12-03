@@ -677,8 +677,9 @@ function autoPick(game: any, P: any, uid: string, role: "att" | "def", pl: any[]
   if (!c.length) return [];
   if (role === "att") return c.slice(0, Math.min(c.length, 2 + rnd(2))).map((x) => x.id);
   const tac = (TACTICS[S.tactic] as any).def;
-  for (let k = 1; k <= Math.min(3, c.length); k++) if (c.slice(0, k).reduce((s, x) => s + x.v, 0) + tac >= (against ?? 0)) return c.slice(0, k).map((x) => x.id);
-  return [c[c.length - 1].id]; // attaque trop forte : on sacrifie le plus faible
+  const kmin = Math.min(Math.max(1, (P.cur?.atk?.ids?.length ?? 1) - 1), c.length);
+  for (let k = kmin; k <= Math.min(3, c.length); k++) if (c.slice(0, k).reduce((s, x) => s + x.v, 0) + tac >= (against ?? 0)) return c.slice(0, k).map((x) => x.id);
+  return c.slice(-kmin).map((x) => x.id); // attaque trop forte : on sacrifie les plus faibles
 }
 
 // Calcule un engagement (attaque ou défense) sans rien modifier
@@ -689,6 +690,11 @@ function engage(game: any, P: any, uid: string, ids: string[], role: "att" | "de
   const allowed = role === "att" ? [...L.mid, ...L.att] : [L.gk, ...L.def, ...L.mid];
   const uniq = [...new Set(ids)];
   if (uniq.length > MAX_ENGAGE || (uniq.length < 1 && !(role === "def" && !elig(P, uid, "def").length))) fail(`Choisis de 1 à ${MAX_ENGAGE} joueurs.`);
+  if (role === "def") {
+    // Règle : attaque à 2 joueurs → au moins 1 défenseur ; attaque à 3 → au moins 2 (dans la limite des joueurs disponibles)
+    const need = Math.min(Math.max(1, (P.cur?.atk?.ids?.length ?? 1) - 1), elig(P, uid, "def").length);
+    if (uniq.length < need) fail(`Face à une attaque à ${P.cur.atk.ids.length} joueurs, il faut au moins ${need} défenseur(s).`);
+  }
   const chosen = uniq.map((id) => allowed.find((p: any) => p.id === id) ?? fail(role === "att" ? "Seuls les milieux et les attaquants peuvent attaquer." : "Seuls le gardien, les défenseurs et les milieux peuvent défendre."));
   if (chosen.some((p: any) => S.spent.includes(p.id))) fail("Ce joueur a déjà joué : il est grisé.");
   const parts = chosen.map((p: any) => ({ id: p.id, name: p.name, v: effC(p, line[p.id], cap, P.adj) }));

@@ -157,6 +157,7 @@ export const RULES_SECTIONS = [
     <p>Le match est une suite de <b>tours</b>. Un tour = <b>une attaque</b> d'une équipe contre <b>une défense</b> de l'autre.</p>
     <ul><li><b>Attaque</b> : l'attaquant choisit <b>1 à 3 joueurs</b> non utilisés, uniquement des <b>milieux et des attaquants</b>.</li>
     <li><b>Défense</b> : le défenseur voit le total de l'attaque, puis choisit <b>1 à 3 joueurs</b> non utilisés parmi le <b>gardien, les défenseurs et les milieux</b>. Les attaquants ne défendent jamais.</li>
+    <li><b>Minimum de défenseurs</b> : face à une attaque à <b>2 joueurs</b>, il faut au moins <b>1 défenseur</b> ; face à une attaque à <b>3 joueurs</b>, au moins <b>2 défenseurs</b> (si tu n'en as plus assez de disponibles, tu envoies tous ceux qui restent).</li>
     <li><b>Total</b> = somme des notes des joueurs engagés + liens entre eux + bonus de tactique (attaque ou défense) + carte événement (une fois par rôle) + carte Staff jouée.</li>
     <li><b>But</b> si le total d'attaque est <b>strictement supérieur</b> à celui de la défense. À égalité, la défense l'emporte.</li>
     <li>Après le tour, les joueurs engagés sont <b>utilisés</b> (grisés) : ils ne rejouent plus, sauf s'ils sont remplacés par un joueur du banc. Le <b>défenseur devient l'attaquant</b> du tour suivant, qu'il y ait eu but ou non.</li>

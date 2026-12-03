@@ -1029,9 +1029,9 @@ function liveCtl(P) {
       : `<p><b>Tu n'as plus d'attaquant disponible.</b> Fais entrer un remplaçant, ou passe la main.</p><button data-act="livepass">Passer la main</button>`);
   } else if (role === "def") {
     const e = liveEst(P, S2, "def"), n = liveElig(S2, "def").length;
-    parts.push(n ? `<p><b>À toi de défendre !</b> Attaque adverse : <b class="gold">${P.cur.atk.total}</b>. Clique sur 1 à 3 de tes joueurs (gardien, défenseurs ou milieux).</p>
+    parts.push(n ? `<p><b>À toi de défendre !</b> Attaque adverse : <b class="gold">${P.cur.atk.total}</b>. Clique sur ${Math.min(Math.max(1, P.cur.atk.ids.length - 1), n)} à 3 de tes joueurs (gardien, défenseurs ou milieux) : <b>${P.cur.atk.ids.length} attaquant(s) → au moins ${Math.min(Math.max(1, P.cur.atk.ids.length - 1), n)} défenseur(s)</b>.</p>
       <p class="small">Sélection : <b>${LIVE.sel.length}/3</b> · notes ${e.sum} · liens ${sign(e.lk)} · tactique ${sign(e.tac)} · carte ${sign(e.card)} · Staff ${sign(e.st)} → total <b class="${e.total > P.cur.atk.total ? "ok" : "bad"}">${e.total}</b> ${e.total > P.cur.atk.total ? "(but encaissé)" : "(arrêt)"}</p>
-      <button class="ok" data-act="livedefend" ${LIVE.sel.length ? "" : "disabled"}>🛡️ Défendre</button>`
+      <button class="ok" data-act="livedefend" ${LIVE.sel.length >= Math.min(Math.max(1, P.cur.atk.ids.length - 1), n) ? "" : "disabled"}>🛡️ Défendre</button>`
       : `<p><b>Plus aucun défenseur disponible.</b> Fais entrer un remplaçant, ou laisse passer l'attaque.</p><button data-act="livedefend">Laisser passer</button>`);
   } else parts.push(`<p class="muted">⏳ ${esc(P.side[P.turn].name)} est en train de jouer. Prépare-toi : remplacements, carte Boost et Staff restent possibles.</p>`);
   // Choix en attente (dés) et dés du match
