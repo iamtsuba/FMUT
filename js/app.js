@@ -239,10 +239,12 @@ async function loadGame(id) {
   if (S.ui.key !== k || S.ui.gameId !== id) await resetUi(k, id);
   subscribe(id);
   // Changement de phase : on laisse finir les animations de dés avant d'afficher l'écran suivant
-  if (prevPhase && prevPhase !== g.data.phase) { S.hold = true; try { await playDiceEvents(); } finally { S.hold = false; } }
+  // L'écran reste figé sur l'état précédent pendant les animations (dés, attaque, défense, but) :
+  // le nouveau score / résultat n'est affiché qu'une fois tout joué.
+  S.holdN = (S.holdN || 0) + 1; S.hold = true;
+  try { await playDiceEvents(); } finally { S.holdN -= 1; if (S.holdN <= 0) { S.holdN = 0; S.hold = false; } }
   render();
-  await playDiceEvents(); // l'écran de score final attend la fin de l'animation des dés (et du but)
-  maybeOpenReplay();
+  maybeOpenReplay(); // l'écran de score final attend la fin de l'animation des dés (et du but)
 }
 async function resetUi(key, gameId) {
   S.ui = { key, gameId, sel: new Set(), sign: new Set(), sell: new Set(), build: new Set(), bid: 0, staff: new Set(), lineup: null, formation: me()?.formation || "4-3-3", tactic: "balance", selSlot: null, selCard: null };
@@ -682,7 +684,7 @@ function financePanel() {
       <tr><td>− Salaires (${per.squadSize} joueurs)</td><td class="right bad">−${M(per.paid ?? per.wages)} M€</td></tr>
       <tr><td><b>Nouveau budget</b></td><td class="right"><b style="font-size:20px">${M(per.after)} M€</b></td></tr></table>
       ${per.captain ? `<p>🎖️ Tu as gagné une carte <b>Capitaine +${per.captain}</b> : elle donne +${per.captain} à un joueur de ton choix pour chaque match de la saison à venir.</p>` : ""}</div>` : ""}
-    <p>${readyBtn("Continuer vers l'intersaison")} ${hostForce()}</p>`;
+    <div class="actbar">${readyBtn("Continuer vers l'intersaison")} ${hostForce()}</div>`;
 }
 const trainOdds = (r) => { let up = 0, dn = 0, tot = 0; for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) { const t = a + b; tot++; if (t > r && t <= 10) up++; else if (t === 11) dn++; else if (t === 12) up++; } return `${Math.round((up / tot) * 100)}% ↑${dn ? ` · ${Math.round((dn / tot) * 100)}% ↓` : ""}`; };
 function trainingPanel() {
@@ -696,7 +698,7 @@ function trainingPanel() {
     <div class="cards nozoom" style="margin-top:14px">${r.map((p) => {
       const on = S.ui.sel.has(p.id), full = !on && (S.ui.sel.size >= slots || trainCost(p.rating) > left$), max = p.rating >= 10;
       return pcard(p, { click: !full && !max, act: "toggle", data: { set: "sel", id: p.id, max: slots }, sel: on, dim: full || max, sub: max ? "note max" : `${trainCost(p.rating)} M€ · ${trainOdds(p.rating)}`, tag: on ? "✓" : "" });
-    }).join("")}</div><p style="margin-top:16px">${readyBtn()}</p></div>`;
+    }).join("")}</div><div class="actbar">${readyBtn()}</div></div>`;
 }
 
 function scoutingPanel() {
@@ -715,7 +717,7 @@ function scoutingPanel() {
       return pcard(p, { click: can, dim: !can, act: "toggle", data: { set: "sign", id: o.id, max: 99 }, sel: on, sub: `${value(o.rating)} M€${can ? "" : " · fonds insuffisants"}`, tag: on ? "ACHAT" : "" }); }).join("") || `<p class="muted">Aucun joueur tiré pour l'instant.</p>`}</div></div>
     <div class="card"><h2>Mon effectif — joueurs à vendre <span class="muted small">(${r.length}/22)</span></h2><div class="cards">${r.map((p) => { const on = S.ui.sell.has(p.id);
       return pcard(p, { click: true, act: "toggle", data: { set: "sell", id: p.id, max: 99 }, sel: on, sub: `+${value(p.rating) / 2} M€`, tag: on ? "VENDU" : "" }); }).join("")}</div>
-    <p style="margin-top:16px">${readyBtn()}</p></div>`;
+    <div class="actbar">${readyBtn()}</div></div>`;
 }
 
 function investPanel() {
@@ -738,7 +740,7 @@ function investPanel() {
       ${offers.length ? `<div class="staffs">${offers.map((c) => `<div class="staff ${S.ui.coach === c.k ? "on" : ""} ${S.ui.coach !== c.k && baseOther + medUp + c.cost > Number(g.budget) ? "dim" : ""}" data-act="coachpick" data-k="${c.k}">
         <div class="sn">${esc(c.name)}</div><div class="sr">${esc(c.role)}</div><div class="sx">${esc(c.text)}</div><div class="sp">${c.cost} M€</div>${S.ui.coach === c.k ? `<div class="stag">✓ ACHETÉE</div>` : ""}</div>`).join("")}</div>
         <p class="muted small">Ne rien choisir est possible : rien n'est alors facturé et le Coaching reste à son niveau actuel.</p>` : `<p class="muted small">Tirage des cartes en cours…</p>`}</div>` : ""}
-    <p style="margin-top:16px">${readyBtn()}</p></div>`;
+    <div class="actbar">${readyBtn()}</div></div>`;
 }
 
 function mercatoTeam(cur) {
@@ -887,7 +889,7 @@ function matchEditor() {
     <div class="fm-r"><div class="card bench"><h3>Remplaçants (${bench.length})</h3>
         <div class="cards" style="margin-top:10px">${bench.map((p) => pcard(p, { size: "tiny", click: p.injured <= 0, act: "card", data: { id: p.id, drag: `card:${p.id}` }, drag: p.injured <= 0, sel: S.ui.selCard === p.id })).join("") || `<span class="muted small">Tous tes joueurs sont sur le terrain.</span>`}</div></div>
       ${staffBox(g)}</div></div>
-    <p>${readyBtn("3 · Valider ma composition", !valid || staffTotal() > Number(g.budget))} ${valid ? "" : `<span class="bad small"> Il faut 11 joueurs différents sur le terrain.</span>`}</p>`;
+    <div class="actbar">${readyBtn("3 · Valider ma composition", !valid || staffTotal() > Number(g.budget))} ${valid ? "" : `<span class="bad small"> Il faut 11 joueurs différents sur le terrain.</span>`}</div>`;
 }
 
 function finishedPanel() {
@@ -1461,7 +1463,7 @@ const DQ = { seen: {}, queue: [], busy: false };
 async function playDiceEvents() {
   const G = S.G; if (!G) return;
   const id = G.game.id, L = G.game.state?.diceLog || [], max = L.length ? L[L.length - 1].n : 0;
-  if (DQ.seen[id] === undefined) { DQ.seen[id] = max; playGoals(); return; }
+  if (DQ.seen[id] === undefined) { DQ.seen[id] = max; await playGoals(); return; }
   const todo = L.filter((e) => e.n > DQ.seen[id] && (!e.to || e.to.includes(UID())));
   DQ.seen[id] = Math.max(DQ.seen[id], max);
   DQ.queue.push(...todo);
