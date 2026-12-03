@@ -1119,12 +1119,28 @@ function renderLive() {
   maybeIntro(P);
 }
 // Buts : animation quand un tour se termine par un but
+// Dernier tour du match : le match est déjà terminé côté serveur, on rejoue ses buts restants AVANT le score et le résumé
+async function playLastGoals() {
+  const L = GS.last, G = S.G;
+  if (!L || !G || L.id !== G.game.id || GS[L.key] === undefined) return;
+  const m = G.ma.find((x) => x.season === L.season && x.round === L.round && x.home_id === L.a);
+  GS.last = null;
+  if (!m?.detail?.turns) return;
+  const T = m.detail.turns, A = m.detail.a, B = m.detail.b;
+  while (GS[L.key] < T.length) {
+    const i = GS[L.key]++, t = T[i]; if (!t.goal) continue;
+    const ga = T.slice(0, i + 1).filter((x) => x.goal && x.att === "a").length, gb = T.slice(0, i + 1).filter((x) => x.goal && x.att === "b").length;
+    await showGoal(t.att === "a" ? A.name : B.name, A.name, B.name, ga, gb);
+  }
+}
 const GS = {};
 async function playGoals() {
   const G = S.G, st = G?.game?.state;
-  if (!st?.live) return;
+  if (!G) return;
+  if (!st?.live) return playLastGoals();
   const P = liveMine() || liveWatch() || st.live.pairs[0]; if (!liveOk(P)) return;
   const key = `${G.game.id}:${G.game.season}:${G.game.round}:${P.ids.a}`;
+  GS.last = { key, id: G.game.id, season: G.game.season, round: G.game.round, a: P.ids.a };
   if (GS[key] === undefined) { GS[key] = P.turns.length; return; }
   while (GS[key] < P.turns.length) {
     const i = GS[key]++, t = P.turns[i]; if (!t.goal) continue;
