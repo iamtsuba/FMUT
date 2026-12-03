@@ -1206,13 +1206,14 @@ function showAttack(o) {
       const r = row.getBoundingClientRect(), pos = {};
       row.querySelectorAll(".atkc").forEach((c) => { const q = c.getBoundingClientRect(); pos[c.dataset.id] = { x: q.left + q.width / 2 - r.left, y: q.bottom - r.top - 6, i: [...row.children].indexOf(c) }; });
       svg.setAttribute("viewBox", `0 0 ${r.width} ${r.height}`);
-      let h = "";
+      let h = "", hc = "";
       for (const l of o.links || []) {
         const a = pos[l.a], b = pos[l.b]; if (!a || !b) continue;
         const dep = 24 + Math.abs(a.i - b.i) * 14, mx = (a.x + b.x) / 2, my = a.y + dep, col = l.v === 2 ? "#2fb344" : "#f5a524";
-        h += `<path class="lkp" d="M${a.x},${a.y} Q${mx},${a.y + dep * 2} ${b.x},${b.y}" stroke="${col}"/><g class="lkc"><rect x="${mx - 16}" y="${my - 11}" width="32" height="22" rx="11" fill="${col}"/><text x="${mx}" y="${my + 5}" text-anchor="middle" font-size="14" font-weight="900" fill="#10131f">+${l.v}</text></g>`;
+        h += `<path class="lkp" d="M${a.x},${a.y} Q${mx},${a.y + dep * 2} ${b.x},${b.y}" stroke="${col}"/>`;
+        hc += `<g class="lkc"><rect x="${mx - 16}" y="${my - 11}" width="32" height="22" rx="11" fill="${col}"/><text x="${mx}" y="${my + 5}" text-anchor="middle" font-size="14" font-weight="900" fill="#10131f">+${l.v}</text></g>`;
       }
-      svg.innerHTML = h;
+      svg.innerHTML = h + hc; // les pastilles passent au-dessus de tous les traits
     }, 60));
     let done = false;
     const close = () => { if (done) return; done = true; el.classList.add("out"); setTimeout(() => { el.remove(); resolve(); }, 250); };
