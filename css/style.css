@@ -578,14 +578,14 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .mdvs{font-size:22px;font-weight:900;color:var(--mut);margin:0}
 .mdres{font-size:20px;margin:10px 0}
 .mdboost{margin:8px 0;perspective:900px}
-.bcard{position:relative;width:150px;height:200px;margin:0 auto;transform-style:preserve-3d;animation:bflip .9s forwards;animation-delay:var(--fd);transform:rotateY(180deg)}
+.boostc{position:relative;width:150px;height:200px;margin:0 auto;transform-style:preserve-3d;animation:bflip .9s forwards;animation-delay:var(--fd);transform:rotateY(180deg)}
 @keyframes bflip{to{transform:rotateY(0)}}
-.bcard>div{position:absolute;inset:0;border-radius:14px;backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;border:3px solid #fff8}
-.bback{transform:rotateY(180deg);background:repeating-linear-gradient(45deg,#1a2a66,#1a2a66 8px,#22358a 8px,#22358a 16px);font-size:64px}
-.bfront{background:linear-gradient(160deg,#666,#999);color:#fff}
-.bfront b{font-size:72px;line-height:1}.bfront small{letter-spacing:.2em;font-size:12px}
-.bcard.r2 .bfront{background:linear-gradient(160deg,#1f5fbf,#4fa3ff)}
-.bcard.r3 .bfront{background:linear-gradient(160deg,#6a1fbf,#c04fff);box-shadow:0 0 30px #c04fff}
-.bcard.r4 .bfront{background:linear-gradient(160deg,#b8860b,#ffe45a);color:#3a2a00;box-shadow:0 0 50px #ffd84a}
-.bnote{font-size:14px;color:var(--mut);margin-top:8px}
+.boostc>div{position:absolute;inset:0;border-radius:14px;backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;border:3px solid #fff8}
+.boostc-back{transform:rotateY(180deg);background:repeating-linear-gradient(45deg,#1a2a66,#1a2a66 8px,#22358a 8px,#22358a 16px);font-size:64px}
+.boostc-front{background:linear-gradient(160deg,#666,#999);color:#fff}
+.boostc-front b{font-size:72px;line-height:1}.boostc-front small{letter-spacing:.2em;font-size:12px}
+.boostc.r2 .boostc-front{background:linear-gradient(160deg,#1f5fbf,#4fa3ff)}
+.boostc.r3 .boostc-front{background:linear-gradient(160deg,#6a1fbf,#c04fff);box-shadow:0 0 30px #c04fff}
+.boostc.r4 .boostc-front{background:linear-gradient(160deg,#b8860b,#ffe45a);color:#3a2a00;box-shadow:0 0 50px #ffd84a}
+.boostc-note{font-size:14px;color:var(--mut);margin-top:8px}
 .mdgo{margin:14px 0 24px}

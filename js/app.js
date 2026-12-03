@@ -993,8 +993,8 @@ function showMidDuel(P) {
     el.id = "dicefx"; el.className = "solid midfx";
     el.innerHTML = `<div class="mdbox"><div class="mdtitle">⚔️ Duel des milieux de terrain</div>${A.html}<div class="mdvs fxin" style="--d:${tEnd + 0.4}s">VS</div>${B.html}
       <div class="mdres fxin" style="--d:${tEnd + 0.9}s">${P.mid.tie ? "Égalité parfaite : tirage au sort — " : ""}<b>${esc(wS.name)}</b> remporte le milieu de terrain et <b>attaque en premier</b> !</div>
-      <div class="mdboost fxin" style="--d:${tEnd + 1.8}s"><div class="bcard ${rare}" style="--fd:${tEnd + 2.4}s"><div class="bback">⚡</div><div class="bfront"><small>CARTE BOOST</small><b>+${bv}</b></div></div>
-      <div class="bnote fxin" style="--d:${tEnd + 3.2}s">${esc(wS.name)} pourra l'utiliser sur un joueur à tout moment du match.</div></div>
+      <div class="mdboost fxin" style="--d:${tEnd + 1.8}s"><div class="boostc ${rare}" style="--fd:${tEnd + 2.4}s"><div class="boostc-back">⚡</div><div class="boostc-front"><small>CARTE BOOST</small><b>+${bv}</b></div></div>
+      <div class="boostc-note fxin" style="--d:${tEnd + 3.2}s">${esc(wS.name)} pourra l'utiliser sur un joueur à tout moment du match.</div></div>
       <div class="mdgo fxin" style="--d:${tEnd + 3.4}s"><button class="ok">Coup d'envoi ➜</button></div></div>`;
     document.body.appendChild(el);
     let done = false;
