@@ -80,6 +80,10 @@ Une fois que tous les managers ont validé, les matchs se jouent **en direct, to
    - **Après le tour** : tous les joueurs engagés sont **utilisés** (grisés) et ne rejouent plus, sauf s'ils sont remplacés par un joueur du banc (**3 remplacements max par match**, un joueur déjà utilisé ne peut pas revenir). Le défenseur devient l'attaquant du tour suivant (qu'il y ait eu but ou non).
    - **Liens** : si deux joueurs engagés sont reliés sur le terrain (traits de la formation), ils ajoutent **+1** (même pays OU même club, trait orange) ou **+2** (même pays ET même club, trait vert) au total.
    - **Formation en cours de match** : tu peux changer de système **une seule fois par match** (puces « Système »), avec les 11 joueurs déjà sur le terrain. Tu peux aussi **glisser-déposer un joueur sur un autre** pour échanger leurs postes ; les liens et les totaux sont recalculés immédiatement.
+   - **Dés du match** (facultatifs, chaque dé une seule fois par manager) :
+     - **Dé 1** (à tout moment) : 1 = blessure légère (un joueur adverse de ton choix est écarté pour ce match) · 2 = blessure grave (joueur adverse écarté toute la saison) **et** carton rouge pour toi (l'adversaire choisit un de tes joueurs, absent ce match et le suivant) · 3, 4, 5 = rien · 6 = carton rouge (l'adversaire choisit un de tes joueurs, absent ce match et le suivant).
+     - **Dé 2** (seulement après que l'adversaire a joué un dé) : 1 = +1 à chaque joueur de ton équipe · 3 = carte **VAR** (annule un but encaissé, à jouer juste après le but, animation « BUT ANNULÉ ») · 6 = un de tes joueurs grisés revient · 2, 4, 5 = rien.
+     - Les joueurs écartés sont grisés ; seul un remplaçant du banc peut les relayer.
 4. **Fin du match** : quand plus personne ne peut attaquer ni remplacer. Un camp sans attaquant disponible passe la main. L'équipe fantôme (nombre impair de managers) joue seule.
 
 Le système de jeu ne change plus en cours de match ; les cartes Staff se jouent avant une attaque ou une défense (les cartes « relance » donnent désormais +1 par relance).
