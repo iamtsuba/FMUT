@@ -692,3 +692,9 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .mv.live .lbench .lbl{font-size:11px;line-height:1.2}
 .mv.live .lbench .benchrow{flex-wrap:nowrap;overflow-x:auto;margin-top:3px}
 .mv.live .lbench .lc.benchc{--ch:clamp(56px,9vh,80px);flex:none}
+
+.mv.live .lbench{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mv.live .lbench .lbside{min-width:0;border-radius:8px;padding:2px 4px}
+.mv.live .lbench .lbside.mine{outline:2px solid #e5484d;outline-offset:-2px}
+.mv.live .lbench .benchrow{justify-content:flex-start}
+.mv.live .lbench .lc.benchc{--ch:clamp(50px,8vh,72px)}
