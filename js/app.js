@@ -928,7 +928,7 @@ function liveLinks(S2, mirror, hi) {
     lines.push(`<line class="${on ? "on" : ""}" x1="${x1}" y1="${a.y}" x2="${x2}" y2="${b.y}" stroke="${col}" ${v === 0 ? 'stroke-opacity=".4"' : ""}/>`);
     if (on) chips.push(`<span class="lkchip v${v}" style="left:${(x1 + x2) / 2}%;top:${(a.y + b.y) / 2}%">+${v}</span>`);
   }
-  return { svg: `<svg class="links" viewBox="0 0 100 100" preserveAspectRatio="none">${lines.join("")}</svg>`, chips: chips.join("") };
+  return { svg: `<svg class="llk" viewBox="0 0 100 100" preserveAspectRatio="none">${lines.join("")}</svg>`, chips: chips.join("") };
 }
 function livePitch(P, meId) {
   const hiFor = (id) => new Set(id === meId && LIVE.sel.length ? LIVE.sel : P.stage === "defense" && P.attacker === id ? P.cur.atk.ids : []);

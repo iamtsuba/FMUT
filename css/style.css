@@ -624,7 +624,9 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .livepitch .tok .bolt{position:absolute;top:-10px;right:-8px;font-size:20px;filter:drop-shadow(0 0 6px #ffd84a);animation:boltp 1.2s infinite;z-index:5}
 .livepitch .tok .usedtag{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-12deg);background:#000b;border:1px solid #fff5;border-radius:6px;padding:0 5px;font-size:10px;font-weight:800;text-transform:uppercase;z-index:5}
 .livepitch .tok .seltag{position:absolute;left:-7px;top:-9px;background:var(--gold);color:#222;border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;z-index:5}
-.pitch svg.links line.on{stroke-width:6px;filter:drop-shadow(0 0 5px currentColor)}
+.pitch svg.llk{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.pitch svg.llk line{stroke-width:3px;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.pitch svg.llk line.on{stroke-width:7px}
 .livepitch .lkchip{position:absolute;transform:translate(-50%,-50%);z-index:6;border-radius:999px;padding:1px 8px;font-size:13px;font-weight:900;color:#10131f;pointer-events:none}
 .lkchip.v1{background:#f5a524}.lkchip.v2{background:#2fb344;color:#fff}
 .lpan .lbg{float:right;font-size:26px;font-weight:900;color:var(--text,#fff);letter-spacing:0}
@@ -632,3 +634,24 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .lpan .calc tr.tot td{font-size:18px;font-weight:900;border-top:2px solid var(--line)}
 .lpan.turn{box-shadow:0 0 16px #2fb34455}
 @media (max-width:1100px){.mv.live .lgrid{grid-template-columns:1fr}}
+
+/* Match v2 : tout tient dans l'écran (100 %), sans défilement */
+#viewer:has(.mv.live){overflow:hidden}
+.mv.live{height:100vh;max-width:none;box-sizing:border-box;padding:8px 14px;display:flex;flex-direction:column;overflow:hidden}
+.mv.live>.row{margin-bottom:4px!important;font-size:13px}.mv.live>.row .ghost{padding:3px 10px;font-size:12px}
+.mv.live .watchbar{margin-bottom:4px;padding:4px 10px;font-size:12px}
+.mv.live .score{margin-bottom:0;gap:10px}
+.mv.live .score .tm{padding:4px 14px}.mv.live .score .tm .nm{font-size:17px}.mv.live .score .big{font-size:36px;min-width:140px}
+.mv.live .lgrid{flex:1;min-height:0;margin-top:8px;grid-template-columns:240px minmax(0,1fr) 240px;align-items:stretch}
+.mv.live .lgrid>div{min-height:0}
+.mv.live .lgrid>div:nth-child(2){display:flex;flex-direction:column;gap:6px}
+.mv.live .livepitch{flex:1;min-height:0;aspect-ratio:auto;width:100%;height:auto}
+.mv.live .lbanner{padding:5px 12px;flex:none}.mv.live .lbanner h2,.mv.live .lbanner h3{font-size:14px;margin:0}.mv.live .lbanner p{margin:2px 0;font-size:12px}.mv.live .lastt{margin-top:2px;font-size:12px}
+.mv.live .lcol{gap:6px;min-height:0;overflow:hidden}
+.mv.live .lpan{padding:6px 10px}.mv.live .lpan h4{margin:0 0 2px}.mv.live .lpan .calc{margin-top:2px}.mv.live .lpan .calc td{font-size:13px;padding:0}.mv.live .lpan .calc td.n{font-size:15px}.mv.live .lpan .calc tr.tot td{font-size:15px}
+.mv.live .lctl{padding:6px 8px;font-size:12px;overflow:hidden}.mv.live .lctl p{margin:3px 0}
+.mv.live .lctl button.ok,.mv.live .lctl button{padding:5px 10px;font-size:13px}
+.mv.live .lsec{margin-top:4px}.mv.live .lchip{padding:3px 6px;font-size:11px}
+.mv.live .benchrow{gap:3px;margin-top:3px}.mv.live .lc.benchc{--ch:58px}
+.mv.live .livepitch .pcard.nano{transform-origin:center}
+.mv.live .livepitch .tok .pcard.nano{width:clamp(46px,7.4vh,66px);height:clamp(62px,10vh,90px);font-size:clamp(5.5px,.9vh,8px)}
