@@ -616,7 +616,7 @@ async function startLive(game: any, chsIn?: Record<string, any>) {
   };
   const pairs: any[] = [];
   for (const [a, b] of game.state.schedule[game.round - 1] as any[]) {
-    const P: any = { v: 2, ids: { a, b: b ?? GHOST }, stage: "attack", turn: null, attacker: null, n: 0, passes: 0, goals: { a: 0, b: 0 }, turns: [], cur: null, adj: {}, mid: null, side: {} };
+    const P: any = { v: 2, ids: { a, b: b ?? GHOST }, stage: "attack", turn: null, attacker: null, n: 0, passes: 0, goals: { a: 0, b: 0 }, turns: [], cur: null, adj: {}, mid: null, pend: [], side: {} };
     P.side[a] = await real(a);
     if (b) P.side[b] = await real(b);
     else {
@@ -656,7 +656,7 @@ async function liveGuard(game: any) {
 
 async function liveAfter(game: any) {
   const pl = await getPlayers(game.id);
-  for (const P of game.state.live.pairs) { await liveAdvance(game, P, pl); liveRefresh(game, P, pl); }
+  for (const P of game.state.live.pairs) { await pendAuto(game, P, pl, false); await liveAdvance(game, P, pl); liveRefresh(game, P, pl); }
   if (game.state.live.pairs.every((P: any) => P.stage === "done")) await finishLive(game);
   else await saveGame(game);
 }
@@ -725,6 +725,7 @@ async function doDefend(game: any, P: any, uid: string, ids: string[], pl: any[]
 // Fait avancer le match tant que personne n'a de décision à prendre
 async function liveAdvance(game: any, P: any, pl: any[]) {
   for (let i = 0; i < 60 && P.stage !== "done"; i++) {
+    if (P.pend?.length) return;
     const A = P.attacker as string, D = otherId(P, A);
     if (P.stage === "attack") {
       const aAtt = elig(P, A, "att"), dAtt = elig(P, D, "att");
@@ -745,6 +746,7 @@ function liveActor(game: any, uid: string, stage: string) {
   if (game.phase !== "match" || !game.state.live) fail("Aucun match en cours.");
   const P = livePair(game, uid) ?? fail("Tu ne joues pas ce match.");
   if (P.stage === "done") fail("Ton match est terminé.");
+  if (P.pend?.length) fail("Un choix lié à un dé est en attente : il doit être fait avant de continuer.");
   if (P.turn !== uid || P.stage !== stage) fail(stage === "attack" ? "Ce n'est pas à toi d'attaquer." : "Ce n'est pas à toi de défendre.");
   return P;
 }
@@ -815,6 +817,94 @@ async function liveForm(game: any, uid: string, formation: string, lineup: any) 
   await addLog(game.id, `🔄 ${S.name} passe en ${formation}.`, "match");
   await liveAfter(game);
 }
+// ---------- Dés du match ----------
+// Dé 1 (à tout moment) : 1 blessure légère (match) · 2 blessure grave (saison) + carton rouge subi · 6 carton rouge subi (ce match et le suivant)
+// Dé 2 (après le dé adverse) : 1 +1 à toute l'équipe · 3 carte VAR · 6 un joueur grisé revient
+const fieldIds = (S: any) => [S.lineup.gk, ...S.lineup.def, ...S.lineup.mid, ...S.lineup.att] as string[];
+const VAR_CARD: Staff = { k: "var", name: "VAR", role: "Arbitrage vidéo", text: "Annule un but encaissé (ce match)", cost: 0, mods: {} };
+const OUT_RANK: Record<string, number> = { light: 1, red: 2, serious: 3 };
+function applyOut(P: any, of: string, id: string, kind: string) {
+  const S = P.side[of]; S.out ??= {};
+  if (!S.out[id] || OUT_RANK[kind] > OUT_RANK[S.out[id]]) S.out[id] = kind;
+  if (!S.spent.includes(id)) S.spent.push(id);
+}
+async function pendDo(game: any, P: any, pl: any[], by: string, of: string, kind: string, id: string) {
+  const S = P.side[of], nm = rosterOf(P, of, pl).find((x: any) => x.id === id)?.name ?? "un joueur";
+  if (kind === "return") {
+    S.spent = S.spent.filter((x: string) => x !== id);
+    await addLog(game.id, `🔄 ${S.name} : ${nm} revient sur le terrain.`, "match");
+    return;
+  }
+  applyOut(P, of, id, kind);
+  const t = kind === "light" ? "🩹 blessure légère" : kind === "serious" ? "🚑 blessure grave (absent toute la saison)" : "🟥 carton rouge (absent ce match et le suivant)";
+  await addLog(game.id, `${t} : ${nm} (${S.name}) quitte la partie.`, "match");
+  const ev = P.ev ??= []; ev.push({ at: Date.now(), text: `${t} : ${nm} (${S.name})` }); if (ev.length > 8) ev.shift();
+}
+// Choix automatiques : le fantôme choisit au hasard ; l'hôte qui force la suite les fait tous
+async function pendAuto(game: any, P: any, pl: any[], all: boolean) {
+  while (P.pend?.length) {
+    const q = P.pend[0];
+    if (!all && !isGhost(q.by)) return;
+    const S = P.side[q.of];
+    const c = q.kind === "return" ? fieldIds(S).filter((id) => S.spent.includes(id) && !S.out?.[id]) : fieldIds(S).filter((id) => !S.out?.[id]);
+    P.pend.shift();
+    if (c.length) await pendDo(game, P, pl, q.by, q.of, q.kind, pickOne(c));
+  }
+}
+async function livePick(game: any, uid: string, id: string) {
+  await liveGuard(game);
+  const P = livePair(game, uid) ?? fail("Tu ne joues pas ce match."), q = P.pend?.[0];
+  if (!q) fail("Aucun choix en attente.");
+  if (q.by !== uid) fail("Ce n'est pas à toi de choisir.");
+  const S = P.side[q.of], pl = await getPlayers(game.id);
+  if (!fieldIds(S).includes(id)) fail("Choisis un joueur présent sur le terrain.");
+  if (q.kind === "return" ? !S.spent.includes(id) || S.out?.[id] : S.out?.[id]) fail(q.kind === "return" ? "Choisis un de tes joueurs grisés (hors blessés et expulsés)." : "Ce joueur est déjà écarté.");
+  P.pend.shift();
+  await pendDo(game, P, pl, uid, q.of, q.kind, id);
+  await liveAfter(game);
+}
+async function liveDie(game: any, uid: string, which: number) {
+  await liveGuard(game);
+  const P = livePair(game, uid) ?? fail("Tu ne joues pas ce match.");
+  if (P.stage === "done") fail("Ton match est terminé.");
+  if (P.pend?.length) fail("Un choix lié à un dé est en attente.");
+  const S = P.side[uid], opp = otherId(P, uid), O = P.side[opp], key = which === 2 ? "d2" : "d1";
+  if (which !== 1 && which !== 2) fail("Dé inconnu.");
+  S.dice ??= {};
+  if (S.dice[key]) fail("Ce dé est déjà joué.");
+  if (which === 2 && !isGhost(opp) && !(O.dice?.d1 || O.dice?.d2)) fail("Le dé 2 ne se joue qu'après que l'adversaire a joué un dé.");
+  const v = d(6); S.dice[key] = { v };
+  const pend: any[] = (P.pend ??= []);
+  let txt = "il ne se passe rien";
+  if (which === 1) {
+    if (v === 1) { pend.push({ by: uid, of: opp, kind: "light" }); txt = "blessure légère : choisis un joueur adverse"; }
+    else if (v === 2) { pend.push({ by: uid, of: opp, kind: "serious" }, { by: opp, of: uid, kind: "red" }); txt = "blessure grave pour un adversaire… mais carton rouge pour toi !"; }
+    else if (v === 6) { pend.push({ by: opp, of: uid, kind: "red" }); txt = "carton rouge ! l'adversaire choisit le joueur expulsé"; }
+  } else {
+    if (v === 1) { for (const id of fieldIds(S)) P.adj[id] = (P.adj[id] ?? 0) + 1; txt = "+1 pour chaque joueur de l'équipe"; }
+    else if (v === 3) { S.staff.push({ ...VAR_CARD }); txt = "carte VAR gagnée (annule un but encaissé)"; }
+    else if (v === 6) {
+      if (fieldIds(S).some((id) => S.spent.includes(id) && !S.out?.[id])) { pend.push({ by: uid, of: uid, kind: "return" }); txt = "un joueur grisé revient : choisis-le"; } else txt = "personne à faire revenir";
+    }
+  }
+  pushEvent(game, uid, `🎲 ${S.name} lance son dé ${which}`, [{ label: txt, dice: [{ f: 6, v }] }]);
+  await addLog(game.id, `🎲 ${S.name} (dé ${which}) : ${v} → ${txt}.`, "match");
+  await liveAfter(game);
+}
+async function liveVar(game: any, uid: string) {
+  await liveGuard(game);
+  const P = livePair(game, uid) ?? fail("Tu ne joues pas ce match."), S = P.side[uid];
+  if (P.stage === "done") fail("Ton match est terminé.");
+  if (!S.staff.some((c: Staff) => c.k === "var")) fail("Tu n'as pas de carte VAR.");
+  const t = P.turns[P.turns.length - 1];
+  if (!t || !t.goal || t.def !== uid || t.var || P.stage !== "attack" || P.attacker !== uid) fail("La VAR s'utilise juste après un but encaissé, avant ta prochaine attaque.");
+  t.goal = false; t.var = true; P.goals[keyOf(P, t.att)] -= 1;
+  S.staff = S.staff.filter((c: Staff) => c.k !== "var");
+  pushEvent(game, uid, "📺 VAR", []);
+  const L = game.state.diceLog; L[L.length - 1].varfx = { text: "BUT ANNULÉ", who: S.name };
+  await addLog(game.id, `📺 VAR ! ${S.name} fait annuler le but encaissé : BUT ANNULÉ.`, "match");
+  await liveAfter(game);
+}
 async function liveStaff(game: any, uid: string, key: string | null) {
   await liveGuard(game);
   const P = livePair(game, uid) ?? fail("Tu ne joues pas ce match."), S = P.side[uid];
@@ -841,6 +931,7 @@ async function liveForce(game: any) {
   await liveGuard(game);
   const pl = await getPlayers(game.id);
   for (const P of game.state.live.pairs) {
+    await pendAuto(game, P, pl, true);
     for (let i = 0; i < 120 && P.stage !== "done"; i++) {
       const u = P.turn as string;
       if (P.stage === "attack") { const ids = autoPick(game, P, u, "att", pl); if (!ids.length) { P.passes += 1; P.attacker = otherId(P, u); P.turn = P.attacker; } else await doAttack(game, P, u, ids, pl); }
@@ -952,6 +1043,15 @@ async function finishLive(game: any) {
         await addLog(game.id, `🩹 ${v.name} (${S.name}) se blesse pour ${dur} match(s).`, "injury");
       }
     }
+    for (const [S, uid] of [[A, ua], [B, ub]] as any[]) {
+      if (!uid) continue;
+      for (const [pid, kind] of Object.entries(S.out ?? {}) as [string, string][]) {
+        if (kind === "light") continue;
+        const cur = pl.find((p) => p.id === pid), inj = Math.max(kind === "serious" ? 99 : 1, injuredNow.includes(pid) ? (cur?.injured ?? 0) : 0);
+        if (!injuredNow.includes(pid)) injuredNow.push(pid);
+        await must(admin.from(T.pl).update({ injured: inj }).eq("id", pid));
+      }
+    }
     const side = (S: any, uid: string | null, i: number) => ({
       name: S.name, uid, sim: !!S.sim, formation: S.formation, tactic: S.tactic,
       card: S.card, staff: S.used.map((c: any) => ({ name: c.name, role: c.role, text: c.text, cost: c.cost })), lineup: S.snap,
@@ -959,7 +1059,7 @@ async function finishLive(game: any) {
       power: S.pow ? { mid: round1(S.pow.mid), att: round1(S.pow.att), def: round1(S.pow.def) } : { mid: 0, att: 0, def: 0 },
       points: pts[i], injury: injuries[i],
     });
-    const turns = P.turns.map((t: any) => ({ n: t.n, att: t.att === P.ids.a ? "a" : "b", a: { names: t.a.parts.map((x: any) => x.name), total: t.a.total }, d: { names: t.d.parts.map((x: any) => x.name), total: t.d.total }, goal: t.goal }));
+    const turns = P.turns.map((t: any) => ({ n: t.n, att: t.att === P.ids.a ? "a" : "b", a: { names: t.a.parts.map((x: any) => x.name), total: t.a.total }, d: { names: t.d.parts.map((x: any) => x.name), total: t.d.total }, goal: t.goal, var: !!t.var }));
     await must(admin.from(T.ma).insert({ game_id: game.id, season: game.season, round: game.round, home_id: ua, away_id: ub, goals_home: ga, goals_away: gb, detail: { v: 2, live: true, mid: P.mid, turns, a: side(A, ua, 0), b: side(B, ub, 1) } }));
     await addLog(game.id, `Journée ${game.round} : ${A.name} ${ga}-${gb} ${B.name}`, "match");
   }
@@ -1501,6 +1601,9 @@ async function handle(user: any, b: any) {
     case "live_pass": { await livePass(game, user.id); return { ok: true }; }
     case "live_sync": { await liveGuard(game); await saveGame(game); return { ok: true }; }
     case "live_sub": { await liveSub(game, user.id, String(b.line), Number(b.index), String(b.playerId)); return { ok: true }; }
+    case "live_die": { await liveDie(game, user.id, Number(b.which)); return { ok: true }; }
+    case "live_pick": { await livePick(game, user.id, String(b.playerId)); return { ok: true }; }
+    case "live_var": { await liveVar(game, user.id); return { ok: true }; }
     case "live_boost": { await liveBoost(game, user.id, String(b.playerId)); return { ok: true }; }
     case "mini_offer": { await miniOffer(game, user.id, b); return { ok: true }; }
     case "mini_accept": { await miniAccept(game, user.id, String(b.offerId)); return { ok: true }; }

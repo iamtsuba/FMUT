@@ -889,6 +889,7 @@ function liveWatch() {
   const pairs = g.state.live.pairs;
   return pairs[S.view.watch || 0] || pairs[0] || null;
 }
+const otherIdOf = (P, id) => (P.ids.a === id ? P.ids.b : P.ids.a);
 const lcol = (id) => (id === "ghost" ? "#8b96b3" : gpOf(id)?.color || "#4f8cff");
 const lineRoles = { att: ["mid", "att"], def: ["gk", "def", "mid"] };
 // Joueurs encore utilisables pour un rôle (ids)
@@ -916,11 +917,13 @@ function liveEst(P, S2, role) {
 // Jeton d'un joueur sur le terrain
 function liveTok(P, S2, p, line, i, n, mirror, mine) {
   const used = S2.spent.includes(p.id), role = mine ? liveRole(P) : null, can = role && !used && lineRoles[role].includes(line), sel = mine && LIVE.sel.includes(p.id);
-  const tgt = mine && (LIVE.boost || LIVE.sub) && !used;
+  const pk = P.pend?.[0]?.by === UID() ? P.pend[0] : null, sid = S2.uid || "ghost", out = S2.out?.[p.id];
+  const pickable = pk && sid === pk.of && (pk.kind === "return" ? used && !out : !out);
+  const tgt = (mine && (LIVE.boost || LIVE.sub) && !used) || pickable;
   const xy = slotXY(line, i, n, VIEW_X, S2.formation), x = mirror ? 100 - xy.x : xy.x;
   const cls = ["tok", "lt", used ? "used" : "", sel ? "sel" : "", can || tgt ? "elig" : "", tgt ? "tgt" : "", p.adj > 0 ? "boosted" : ""].join(" ");
   const pen = p.eff < p.rating ? `<span class="pen">−${p.rating - p.eff}</span>` : p.eff > p.rating ? `<span class="pen up">+${p.eff - p.rating}</span>` : "";
-  return `<div class="${cls}" ${mine ? `data-act="livecard"` : ""} ${mine && P.stage !== "done" ? `draggable="true"` : ""} data-pid="${p.id}" data-line="${line}" data-i="${i}" data-side="${mirror ? "b" : "a"}" style="left:${x}%;top:${xy.y}%">${pen}${pcard({ ...p, owner_id: null, injured: 0 }, { size: "nano", slot: { gk: "GK", def: "DEF", mid: "MID", att: "ATT" }[line], eff: p.eff, jersey: lcol(S2.uid || "ghost") })}${p.adj > 0 ? `<span class="bolt" title="Boost +${p.adj}">⚡</span>` : ""}${used ? `<span class="usedtag">joué</span>` : ""}${sel ? `<span class="seltag">✓</span>` : ""}</div>`;
+  return `<div class="${cls}" ${pickable ? `data-act="livepick"` : mine ? `data-act="livecard"` : ""} ${mine && P.stage !== "done" ? `draggable="true"` : ""} data-pid="${p.id}" data-line="${line}" data-i="${i}" data-side="${mirror ? "b" : "a"}" style="left:${x}%;top:${xy.y}%">${pen}${pcard({ ...p, owner_id: null, injured: 0 }, { size: "nano", slot: { gk: "GK", def: "DEF", mid: "MID", att: "ATT" }[line], eff: p.eff, jersey: lcol(S2.uid || "ghost") })}${p.adj > 0 ? `<span class="bolt" title="Boost +${p.adj}">⚡</span>` : ""}${out ? `<span class="usedtag out">${{ light: "🩹 blessé", serious: "🚑 blessé", red: "🟥 expulsé" }[out]}</span>` : used ? `<span class="usedtag">joué</span>` : ""}${sel ? `<span class="seltag">✓</span>` : ""}</div>`;
 }
 // Liens d'une équipe : tous les liens de la formation, ceux des joueurs engagés sont mis en valeur
 function liveLinks(S2, mirror, hi) {
@@ -995,11 +998,27 @@ function liveCtl(P) {
       <button class="ok" data-act="livedefend" ${LIVE.sel.length ? "" : "disabled"}>🛡️ Défendre</button>`
       : `<p><b>Plus aucun défenseur disponible.</b> Fais entrer un remplaçant, ou laisse passer l'attaque.</p><button data-act="livedefend">Laisser passer</button>`);
   } else parts.push(`<p class="muted">⏳ ${esc(P.side[P.turn].name)} est en train de jouer. Prépare-toi : remplacements, carte Boost et Staff restent possibles.</p>`);
+  // Choix en attente (dés) et dés du match
+  const pq = P.pend?.[0];
+  if (pq) {
+    const KT = { light: "blesser légèrement (ce match)", serious: "blesser gravement (toute la saison)", red: "expulser (ce match et le suivant)", return: "faire revenir sur le terrain" };
+    parts.unshift(pq.by === me ? `<div class="lsec dicepick"><b>🎲 Clique sur le joueur à ${KT[pq.kind]}</b>${pq.kind === "return" ? " (un de tes joueurs grisés)" : pq.of === me ? " (un de tes joueurs)" : " (un joueur adverse)"}.</div>` : `<div class="lsec muted small">⏳ ${esc(P.side[pq.by]?.name || "L'adversaire")} doit choisir un joueur (dé).</div>`);
+  }
+  {
+    const opp = P.side[otherIdOf(P, me)], d1 = S2.dice?.d1, d2 = S2.dice?.d2, oppPlayed = !!(opp?.dice?.d1 || opp?.dice?.d2) || otherIdOf(P, me) === "ghost";
+    parts.push(`<div class="lsec"><div class="small muted">Dés du match (facultatifs, une fois chacun) :</div><div class="row" style="gap:4px;flex-wrap:wrap">
+      <button class="lchip" data-act="liveroll" data-w="1" ${d1 || pq ? "disabled" : ""}>🎲 Dé 1 ${d1 ? "→ " + d1.v : "· n'importe quand"}</button>
+      <button class="lchip" data-act="liveroll" data-w="2" ${d2 || pq || !oppPlayed ? "disabled" : ""} title="Possible après le dé de l'adversaire">🎲 Dé 2 ${d2 ? "→ " + d2.v : oppPlayed ? "· disponible" : "· après l'adversaire"}</button></div></div>`);
+  }
+  if (S2.staff.some((c) => c.k === "var")) {
+    const t = P.turns[P.turns.length - 1], can = t && t.goal && t.def === me && !t.var && P.stage === "attack" && P.attacker === me;
+    parts.push(`<div class="lsec"><button class="lchip boostbtn" data-act="livevar" ${can ? "" : "disabled"}>📺 Carte VAR ${can ? "— annuler le but encaissé" : "(juste après un but encaissé)"}</button></div>`);
+  }
   // Carte Boost
   if (S2.boost && !S2.boost.used) parts.push(`<div class="lsec"><button class="lchip boostbtn ${LIVE.boost ? "on" : ""}" data-act="liveboostmode">⚡ Carte Boost +${S2.boost.value} ${LIVE.boost ? "— clique sur un de tes joueurs" : "(à poser sur un joueur)"}</button></div>`);
   else if (S2.boost) parts.push(`<div class="lsec muted small">⚡ Boost +${S2.boost.value} posé sur ${esc(liveSnapById(S2, S2.boost.target)?.name || "un joueur")}.</div>`);
   // Staff
-  if (S2.staff.length) parts.push(`<div class="lsec"><div class="small muted">Cartes Staff (jouée sur ta prochaine attaque ou défense) :</div>${S2.staff.map((c) => `<button class="lchip ${S2.playing?.k === c.k ? "on" : ""}" data-act="livestaff" data-k="${c.k}">🧢 ${esc(c.name)} <small>${esc(c.text)}</small></button>`).join("")}</div>`);
+  if (S2.staff.some((c) => c.k !== "var")) parts.push(`<div class="lsec"><div class="small muted">Cartes Staff (jouée sur ta prochaine attaque ou défense) :</div>${S2.staff.filter((c) => c.k !== "var").map((c) => `<button class="lchip ${S2.playing?.k === c.k ? "on" : ""}" data-act="livestaff" data-k="${c.k}">🧢 ${esc(c.name)} <small>${esc(c.text)}</small></button>`).join("")}</div>`);
   // Système de jeu : 1 changement par match ; les joueurs se déplacent par glisser-déposer sur le terrain
   parts.push(`<div class="lsec"><div class="small muted">Système ${S2.formChanged ? "(changement utilisé)" : "(1 changement possible)"} · glisse un joueur sur un autre pour les échanger :</div>
     <div class="row" style="gap:3px;flex-wrap:wrap">${Object.keys(FORMS).map((k) => `<button class="lchip ${k === S2.formation ? "on" : ""}" data-act="liveform" data-f="${k}" ${k === S2.formation || S2.formChanged ? "disabled" : ""}>${k}</button>`).join("")}</div></div>`);
@@ -1325,9 +1344,22 @@ async function playDiceEvents() {
   if (DQ.busy) return DQ.p;
   DQ.busy = true;
   let done; DQ.p = new Promise((r) => (done = r));
-  try { for (;;) { while (DQ.queue.length) { const e = DQ.queue.shift(); if (e.card) { if (e.card.after !== e.card.before) await showTrain(e.card); } else if (e.notice) { const bc = e.notice.text.startsWith("🎯") ? boostCard(e.notice.text) : null; if (bc) await showTrain(bc); else await showNotice(e.notice.text); } else await showDice(e.groups, e.title, e.hand ? 1500 : 1100, !!e.hand); } await playGoals(); if (!DQ.queue.length) break; } } finally { DQ.busy = false; done(); }
+  try { for (;;) { while (DQ.queue.length) { const e = DQ.queue.shift(); if (e.varfx) await showVar(e.varfx); else if (e.card) { if (e.card.after !== e.card.before) await showTrain(e.card); } else if (e.notice) { const bc = e.notice.text.startsWith("🎯") ? boostCard(e.notice.text) : null; if (bc) await showTrain(bc); else await showNotice(e.notice.text); } else await showDice(e.groups, e.title, e.hand ? 1500 : 1100, !!e.hand); } await playGoals(); if (!DQ.queue.length) break; } } finally { DQ.busy = false; done(); }
 }
 
+function showVar(v) {
+  return new Promise((resolve) => {
+    document.getElementById("dicefx")?.remove();
+    const el = document.createElement("div");
+    el.id = "dicefx"; el.className = "solid varfx";
+    el.innerHTML = `<div class="dbox"><div class="vartv"><div class="vscreen"><span class="vtag">VAR</span><div class="vref">🧑‍⚖️</div><div class="vwhistle">📣</div></div><div class="vstand"></div></div><div class="vbut">${esc(v.text)}</div><div class="gwho">${esc(v.who)}</div></div>`;
+    document.body.appendChild(el);
+    let done = false;
+    const close = () => { if (done) return; done = true; el.classList.add("out"); setTimeout(() => { el.remove(); resolve(); }, 250); };
+    setTimeout(close, 3800);
+    el.addEventListener("click", close);
+  });
+}
 function showGoal(scorer, nmA, nmB, ga, gb) {
   return new Promise((resolve) => {
     document.getElementById("dicefx")?.remove();
@@ -1494,6 +1526,9 @@ const A = {
   liveattack: () => run(async () => { await api({ action: "live_attack", gameId: S.G.game.id, ids: [...LIVE.sel] }); LIVE.sel = []; await loadGame(S.G.game.id); }),
   livedefend: () => run(async () => { await api({ action: "live_defend", gameId: S.G.game.id, ids: [...LIVE.sel] }); LIVE.sel = []; await loadGame(S.G.game.id); }),
   livepass: () => run(async () => { await api({ action: "live_pass", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
+  liveroll: (el) => run(async () => { await api({ action: "live_die", gameId: S.G.game.id, which: +el.dataset.w }); await loadGame(S.G.game.id); }),
+  livepick: (el) => run(async () => { await api({ action: "live_pick", gameId: S.G.game.id, playerId: el.dataset.pid }); await loadGame(S.G.game.id); }),
+  livevar: () => run(async () => { await api({ action: "live_var", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   livestaff: (el) => run(async () => { const P = liveMine(), cur = P?.side[UID()]?.playing; await api({ action: "live_staff", gameId: S.G.game.id, key: cur?.k === el.dataset.k ? null : el.dataset.k }); await loadGame(S.G.game.id); }),
   rolldice: () => run(async () => { await api({ action: "roll_dice", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   forcedsell: () => run(async () => { await api({ action: "forced_sell", gameId: S.G.game.id, ids: [...S.ui.sell] }); toast("Joueurs mis sur le marché ✓"); await loadGame(S.G.game.id); }),

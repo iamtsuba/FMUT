@@ -667,3 +667,19 @@ button.bigdice{font-size:22px;padding:16px 34px}
 
 /* Poste secondaire : fond du poste occupé, contour de la couleur du poste principal */
 .pcard.bd-GK{border-color:#141414}.pcard.bd-DEF{border-color:#e0262f}.pcard.bd-MID{border-color:#d99a00}.pcard.bd-ATT{border-color:#1fa653}
+
+/* Dés du match, VAR */
+.lsec.dicepick{background:#f6c45322;border:1px solid var(--gold);border-radius:8px;padding:6px 8px}
+.tok .usedtag.out{background:#c62828;color:#fff}
+.tok.tgt.elig,.tok.tgt{cursor:pointer}
+.varfx .dbox{text-align:center}
+.vartv{position:relative;width:280px;margin:0 auto}
+.vartv .vscreen{position:relative;height:170px;border:10px solid #222;border-radius:16px;background:radial-gradient(circle at 50% 40%,#2a3a5a,#0b1220);box-shadow:0 0 40px #4f8cffaa;display:flex;align-items:center;justify-content:center;animation:vtv .5s ease-out}
+.vartv .vtag{position:absolute;top:8px;left:12px;font-weight:900;color:#fff;background:#d32f2f;border-radius:6px;padding:1px 8px;letter-spacing:2px}
+.vartv .vref{font-size:78px;animation:vref .6s .3s both}
+.vartv .vwhistle{position:absolute;right:16px;bottom:10px;font-size:34px;animation:vwh .4s .9s both infinite alternate}
+.vartv .vstand{width:60px;height:14px;margin:0 auto;background:#222;border-radius:0 0 8px 8px}
+.vbut{font-size:54px;font-weight:900;letter-spacing:4px;color:#ff5252;text-shadow:0 0 24px #ff5252aa;margin-top:14px;opacity:0;animation:gbut .5s 1.2s cubic-bezier(.2,1.6,.4,1) forwards}
+@keyframes vtv{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+@keyframes vref{from{transform:translateY(30px) scale(.5);opacity:0}to{transform:none;opacity:1}}
+@keyframes vwh{from{transform:rotate(-12deg)}to{transform:rotate(12deg) scale(1.15)}}
