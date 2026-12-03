@@ -1262,6 +1262,7 @@ function maybeOpenReplay() {
   const fresh = mine.filter((m) => m.id > seen);
   if (!fresh.length) return;
   if (seen === 0 && fresh.length > 1) { /* première ouverture sur ce navigateur : on ne rejoue que le dernier match */ }
+  GS.last = null; // le résumé s'ouvre : les animations du match ne doivent plus jamais être rejouées
   openViewer(fresh[fresh.length - 1], true, fresh[fresh.length - 1].detail?.live ? 8 : 0);
 }
 // Les matchs joués avec l'ancienne version du moteur n'ont pas tous les champs : on les complète.
