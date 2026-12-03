@@ -1127,44 +1127,19 @@ function renderLive() {
 // Buts : animation quand un tour se termine par un but
 // Dernier tour du match : le match est déjà terminé côté serveur, on rejoue ses buts restants AVANT le score et le résumé
 const GS = {}, AS = {}, DS = {};
-async function playLastGoals() {
-  const L = GS.last, G = S.G;
-  if (!L || !G || L.id !== G.game.id || GS[L.key] === undefined) return;
-  const m = G.ma.find((x) => x.season === L.season && x.round === L.round && x.home_id === L.a);
-  GS.last = null;
-  if (!m?.detail?.turns) return;
-  const T = m.detail.turns, A = m.detail.a, B = m.detail.b;
-  AS[L.key] ??= GS[L.key]; DS[L.key] ??= GS[L.key];
-  const find = (S2, names) => { const sn = S2.lineup, all = sn ? [sn.gk, ...sn.def, ...sn.mid, ...sn.att] : []; return names.map((n) => all.find((x) => x.name === n)).filter(Boolean); };
-  const lk = (S2, cards) => (S2.lineup ? liveSelLinks({ snap: S2.lineup, formation: S2.formation }, cards.map((x) => x.id)) : []);
-  while (AS[L.key] < T.length || DS[L.key] < T.length || GS[L.key] < T.length) {
-    if (AS[L.key] <= GS[L.key] && AS[L.key] < T.length) {
-      const t = T[AS[L.key]++], S2 = t.att === "a" ? A : B, cards = find(S2, t.a.names);
-      await showAttack({ team: S2.name, col: lcol((t.att === "a" ? m.home_id : m.away_id) || "ghost"), cards, links: lk(S2, cards), total: t.a.total });
-      continue;
-    }
-    if (DS[L.key] < T.length && DS[L.key] < AS[L.key]) {
-      const t = T[DS[L.key]++], S2 = t.att === "a" ? B : A, cards = find(S2, t.d.names);
-      await showAttack({ def: true, team: S2.name, col: lcol((t.att === "a" ? m.away_id : m.home_id) || "ghost"), cards, links: lk(S2, cards), total: t.d.total, vs: t.a.total });
-      continue;
-    }
-    if (GS[L.key] < T.length && GS[L.key] < DS[L.key]) {
-      const i = GS[L.key]++, t = T[i]; if (!t.goal) continue;
-      const ga = T.slice(0, i + 1).filter((x) => x.goal && x.att === "a").length, gb = T.slice(0, i + 1).filter((x) => x.goal && x.att === "b").length;
-      await showGoal(t.att === "a" ? A.name : B.name, A.name, B.name, ga, gb);
-      continue;
-    }
-    break;
-  }
-}
+// Joue les animations de match (attaque → défense → but) une à une, en relisant toujours l'état le plus récent :
+// l'écran de résumé ne s'ouvre qu'une fois tout joué.
 async function playGoals() {
+  for (let guard = 0; guard < 300; guard++) if (!(await playGoalStep())) break;
+}
+async function playGoalStep() {
   const G = S.G, st = G?.game?.state;
-  if (!G) return;
-  if (!st?.live) return playLastGoals();
-  const P = liveMine() || liveWatch() || st.live.pairs[0]; if (!liveOk(P)) return;
+  if (!G) return false;
+  if (!st?.live) return playLastStep();
+  const P = liveMine() || liveWatch() || st.live.pairs[0]; if (!liveOk(P)) return false;
   const key = `${G.game.id}:${G.game.season}:${G.game.round}:${P.ids.a}`;
   GS.last = { key, id: G.game.id, season: G.game.season, round: G.game.round, a: P.ids.a };
-  if (GS[key] === undefined) { GS[key] = P.turns.length; DS[key] = P.turns.length; AS[key] = P.turns.length + (P.cur ? 1 : 0); return; }
+  if (GS[key] === undefined) { GS[key] = P.turns.length; DS[key] = P.turns.length; AS[key] = P.turns.length + (P.cur ? 1 : 0); return false; }
   AS[key] ??= GS[key]; DS[key] ??= GS[key];
   const brk = (e) => `notes ${e.sum} · liens ${sign(e.linkSum || 0)} · tactique ${sign(e.tactic)} · carte ${sign(e.card)} · Staff ${sign(e.staff)}`;
   for (;;) {
@@ -1173,22 +1148,53 @@ async function playGoals() {
       const j = AS[key]++, e = j < P.turns.length ? P.turns[j].a : P.cur.atk, att = j < P.turns.length ? P.turns[j].att : P.attacker, S2 = P.side[att];
       while (LIVE.intro) await new Promise((r) => setTimeout(r, 300));
       await showAttack({ team: S2.name, col: lcol(S2.uid || "ghost"), cards: e.ids.map((id) => liveSnapById(S2, id)).filter(Boolean), links: e.links || [], total: e.total, bd: brk(e) });
-      continue;
+      return true;
     }
     if (DS[key] < P.turns.length && DS[key] < AS[key]) {
       const t = P.turns[DS[key]++], e = t.d, S2 = P.side[t.def];
       while (LIVE.intro) await new Promise((r) => setTimeout(r, 300));
       await showAttack({ def: true, team: S2.name, col: lcol(S2.uid || "ghost"), cards: e.ids.map((id) => liveSnapById(S2, id)).filter(Boolean), links: e.links || [], total: e.total, vs: t.a.total, bd: e.ids.length ? brk(e) : "" });
-      continue;
+      return true;
     }
     if (GS[key] < P.turns.length && GS[key] < DS[key]) {
       const i = GS[key]++, t = P.turns[i]; if (!t.goal) continue;
       const ga = P.turns.slice(0, i + 1).filter((x) => x.goal && x.att === P.ids.a).length, gb = P.turns.slice(0, i + 1).filter((x) => x.goal && x.att === P.ids.b).length;
       while (LIVE.intro) await new Promise((r) => setTimeout(r, 300));
       await showGoal(P.side[t.att].name, P.side[P.ids.a].name, P.side[P.ids.b].name, ga, gb);
-      continue;
+      return true;
     }
-    break;
+    return false;
+  }
+}
+// Match terminé côté serveur : on rejoue les tours restants depuis l'enregistrement du match
+async function playLastStep() {
+  const L = GS.last, G = S.G;
+  if (!L || !G || L.id !== G.game.id || GS[L.key] === undefined) return false;
+  const m = G.ma.find((x) => x.season === L.season && x.round === L.round && x.home_id === L.a);
+  if (!m?.detail?.turns) return false;
+  const T = m.detail.turns, A = m.detail.a, B = m.detail.b;
+  AS[L.key] ??= GS[L.key]; DS[L.key] ??= GS[L.key];
+  const find = (S2, names) => { const sn = S2.lineup, all = sn ? [sn.gk, ...sn.def, ...sn.mid, ...sn.att] : []; return names.map((n) => all.find((x) => x.name === n)).filter(Boolean); };
+  const lk = (S2, cards) => (S2.lineup ? liveSelLinks({ snap: S2.lineup, formation: S2.formation }, cards.map((x) => x.id)) : []);
+  for (;;) {
+    if (AS[L.key] <= GS[L.key] && AS[L.key] < T.length) {
+      const t = T[AS[L.key]++], S2 = t.att === "a" ? A : B, cards = find(S2, t.a.names);
+      await showAttack({ team: S2.name, col: lcol((t.att === "a" ? m.home_id : m.away_id) || "ghost"), cards, links: lk(S2, cards), total: t.a.total });
+      return true;
+    }
+    if (DS[L.key] < T.length && DS[L.key] < AS[L.key]) {
+      const t = T[DS[L.key]++], S2 = t.att === "a" ? B : A, cards = find(S2, t.d.names);
+      await showAttack({ def: true, team: S2.name, col: lcol((t.att === "a" ? m.away_id : m.home_id) || "ghost"), cards, links: lk(S2, cards), total: t.d.total, vs: t.a.total });
+      return true;
+    }
+    if (GS[L.key] < T.length && GS[L.key] < DS[L.key]) {
+      const i = GS[L.key]++, t = T[i]; if (!t.goal) continue;
+      const ga = T.slice(0, i + 1).filter((x) => x.goal && x.att === "a").length, gb = T.slice(0, i + 1).filter((x) => x.goal && x.att === "b").length;
+      await showGoal(t.att === "a" ? A.name : B.name, A.name, B.name, ga, gb);
+      return true;
+    }
+    GS.last = null;
+    return false;
   }
 }
 // Animation « Attaque lancée ! » : les cartes qui attaquent et leurs liens
@@ -1536,7 +1542,7 @@ function showDice(groups, title, hold = 1800, hand = false) {
       clearInterval(tick);
       dice.forEach((d) => { d.classList.remove("roll"); d.classList.add("land"); d.firstChild.textContent = d.dataset.v; });
       const hd = el.querySelector(".handfx"); if (hd) { hd.textContent = "🖐️"; hd.classList.add("open"); }
-      el.querySelectorAll(".dgrp").forEach((g) => { const ds = [...g.querySelectorAll(".die")]; if (ds.length === 2) g.querySelector(".dsum").textContent = "= " + ds.reduce((a, d) => a + +d.dataset.v, 0); });
+      el.querySelectorAll(".dgrp").forEach((g) => { g.classList.add("shown"); const ds = [...g.querySelectorAll(".die")]; if (ds.length === 2) g.querySelector(".dsum").textContent = "= " + ds.reduce((a, d) => a + +d.dataset.v, 0); });
     }, 1300);
     setTimeout(close, 1300 + hold + groups.length * 250);
     el.addEventListener("click", () => { if (el.querySelector(".roll")) return; close(); });
