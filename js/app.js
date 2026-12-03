@@ -162,7 +162,7 @@ const LINKS = {
 };
 // Liens entre cartes : vert = même pays et même club, orange = même pays OU même club, gris = rien en commun
 function linksSvg(P, formation, xs, mirror, side = "E") {
-  const at = (k) => { const t = k[0], i = +k.slice(1) - 1; if (t === "G") return P.gk ? { p: P.gk, ...slotXY("gk", 0, 1, xs) } : null; const line = { D: "def", M: "mid", A: "att" }[t], arr = P[line] || []; return arr[i] ? { p: arr[i], ...slotXY(line, i, arr.length, xs) } : null; };
+  const at = (k) => { const t = k[0], i = +k.slice(1) - 1; if (t === "G") return P.gk ? { p: P.gk, ...slotXY("gk", 0, 1, xs) } : null; const line = { D: "def", M: "mid", A: "att" }[t], arr = P[line] || []; return arr[i] ? { p: arr[i], ...slotXY(line, i, arr.length, xs, formation) } : null; };
   const out = [];
   for (const pair of (LINKS[formation] || "").split(",").filter(Boolean)) {
     const [ka, kb] = pair.split("-"), a = at(ka), b = at(kb); if (!a || !b) continue;
@@ -173,7 +173,11 @@ function linksSvg(P, formation, xs, mirror, side = "E") {
   }
   return `<svg class="links" viewBox="0 0 100 100" preserveAspectRatio="none">${out.join("")}</svg>`;
 }
-const slotXY = (line, i, n, xs) => ({ x: xs[line], y: line === "gk" ? 50 : ((i + 1) / (n + 1)) * 100 });
+// 3-5-2 : un milieu offensif axial (M1, un peu plus haut) devant 4 milieux répartis sur la largeur
+const slotXY = (line, i, n, xs, f) => {
+  if (f === "3-5-2" && line === "mid" && n === 5) { const dx = (xs.att - xs.mid) * 0.36; return i === 0 ? { x: xs.mid + dx, y: 50 } : { x: xs.mid - dx * 0.3, y: i * 20 }; }
+  return { x: xs[line], y: line === "gk" ? 50 : ((i + 1) / (n + 1)) * 100 };
+};
 const EDIT_X = { gk: 7, def: 26, mid: 50, att: 75 };
 const VIEW_X = { gk: 6, def: 17.5, mid: 31, att: 44 };
 
@@ -833,7 +837,7 @@ function matchEditor() {
   if (capB && !filled.includes(S.ui.captain)) S.ui.captain = [...xi].sort((a, b) => b.rating - a.rating)[0]?.id ?? null;
   const pw = previewPowers(L, capB ? { id: S.ui.captain, bonus: capB } : null), maxP = 24;
   const tok = (line, i, n) => {
-    const id = line === "gk" ? L.gk : L[line][i], { x, y } = slotXY(line, i, n, EDIT_X), isSel = S.ui.selSlot && S.ui.selSlot.line === line && S.ui.selSlot.i === i;
+    const id = line === "gk" ? L.gk : L[line][i], { x, y } = slotXY(line, i, n, EDIT_X, S.ui.formation), isSel = S.ui.selSlot && S.ui.selSlot.line === line && S.ui.selSlot.i === i;
     const p = id ? get(id) : null, pos = LINE_POS[line];
     const inner = p ? pcard(p, { size: "tiny", eff: effR(p, pos), act: "slot", drag: true, click: true, sel: isSel, data: { line, i, drag: `slot:${line}:${i}` } })
       : `<div class="slotempty ${isSel ? "sel" : ""}" data-act="slot" data-line="${line}" data-i="${i}" style="width:84px;height:116px"><div style="font-size:22px">＋</div>${pos}</div>`;
@@ -912,14 +916,14 @@ function liveEst(P, S2, role) {
 function liveTok(P, S2, p, line, i, n, mirror, mine) {
   const used = S2.spent.includes(p.id), role = mine ? liveRole(P) : null, can = role && !used && lineRoles[role].includes(line), sel = mine && LIVE.sel.includes(p.id);
   const tgt = mine && (LIVE.boost || LIVE.sub) && !used;
-  const xy = slotXY(line, i, n, VIEW_X), x = mirror ? 100 - xy.x : xy.x;
+  const xy = slotXY(line, i, n, VIEW_X, S2.formation), x = mirror ? 100 - xy.x : xy.x;
   const cls = ["tok", "lt", used ? "used" : "", sel ? "sel" : "", can || tgt ? "elig" : "", tgt ? "tgt" : "", p.adj > 0 ? "boosted" : ""].join(" ");
   const pen = p.eff < p.rating ? `<span class="pen">−${p.rating - p.eff}</span>` : p.eff > p.rating ? `<span class="pen up">+${p.eff - p.rating}</span>` : "";
   return `<div class="${cls}" ${mine ? `data-act="livecard"` : ""} ${mine && P.stage !== "done" ? `draggable="true"` : ""} data-pid="${p.id}" data-line="${line}" data-i="${i}" data-side="${mirror ? "b" : "a"}" style="left:${x}%;top:${xy.y}%">${pen}${pcard({ ...p, owner_id: null, injured: 0 }, { size: "nano", eff: p.eff, jersey: lcol(S2.uid || "ghost") })}${p.adj > 0 ? `<span class="bolt" title="Boost +${p.adj}">⚡</span>` : ""}${used ? `<span class="usedtag">joué</span>` : ""}${sel ? `<span class="seltag">✓</span>` : ""}</div>`;
 }
 // Liens d'une équipe : tous les liens de la formation, ceux des joueurs engagés sont mis en valeur
 function liveLinks(S2, mirror, hi) {
-  const sn = S2.snap, at = (k) => { const t = k[0]; if (t === "G") return { p: sn.gk, ...slotXY("gk", 0, 1, VIEW_X) }; const line = { D: "def", M: "mid", A: "att" }[t], arr = sn[line], i = +k.slice(1) - 1; return arr[i] ? { p: arr[i], ...slotXY(line, i, arr.length, VIEW_X) } : null; };
+  const sn = S2.snap, at = (k) => { const t = k[0]; if (t === "G") return { p: sn.gk, ...slotXY("gk", 0, 1, VIEW_X) }; const line = { D: "def", M: "mid", A: "att" }[t], arr = sn[line], i = +k.slice(1) - 1; return arr[i] ? { p: arr[i], ...slotXY(line, i, arr.length, VIEW_X, S2.formation) } : null; };
   const lines = [], chips = [];
   for (const pair of (LINKS[S2.formation] || "").split(",").filter(Boolean)) {
     const [ka, kb] = pair.split("-"), a = at(ka), b = at(kb); if (!a || !b) continue;
@@ -1219,7 +1223,7 @@ function viewerPitch(view, hlThird, showHl) {
     const t = hlThird !== null ? view.thirds[hlThird] : null;
     const myLine = t ? (key === "L" ? t.lineL : t.lineR) : null;
     const gen = (line, i, n, p, isGhost) => {
-      const xy = slotXY(line, i, n, VIEW_X), x = mirror ? 100 - xy.x : xy.x;
+      const xy = slotXY(line, i, n, VIEW_X, S2.formation), x = mirror ? 100 - xy.x : xy.x;
       const on = showHl && t && (line === myLine || (line === "gk" && myLine === "def"));
       const dimmed = showHl && t && !on;
       const cls = `tok ${on ? "hl" + (myLine === "def" ? " defl" : "") : ""} ${dimmed ? "dim" : ""}`;
