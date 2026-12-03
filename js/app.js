@@ -1022,13 +1022,17 @@ function liveCtl(P) {
   // Système de jeu : 1 changement par match ; les joueurs se déplacent par glisser-déposer sur le terrain
   parts.push(`<div class="lsec"><div class="small muted">Système ${S2.formChanged ? "(changement utilisé)" : "(1 changement possible)"} · glisse un joueur sur un autre pour les échanger :</div>
     <div class="row" style="gap:3px;flex-wrap:wrap">${Object.keys(FORMS).map((k) => `<button class="lchip ${k === S2.formation ? "on" : ""}" data-act="liveform" data-f="${k}" ${k === S2.formation || S2.formChanged ? "disabled" : ""}>${k}</button>`).join("")}</div></div>`);
-  // Remplaçants
+  return `<div class="lctl mine">${parts.join("")}</div>`;
+}
+// Remplaçants : bandeau sous le terrain
+function liveBench(P) {
+  const me = UID(), S2 = P.side[me];
+  if (!S2 || P.stage === "done") return "";
   const inL = new Set([S2.lineup.gk, ...S2.lineup.def, ...S2.lineup.mid, ...S2.lineup.att]);
   const bench = S.G.pl.filter((p) => p.owner_id === me && p.injured <= 0 && !inL.has(p.id) && !S2.spent.includes(p.id)).sort((a, b) => POS_ORDER.indexOf(a.position) - POS_ORDER.indexOf(b.position) || b.rating - a.rating);
   const left = 3 - S2.subs;
-  parts.push(`<div class="lsec"><div class="small muted">Banc — ${left > 0 ? `${left} remplacement(s) possible(s) : clique sur un remplaçant, puis sur le joueur de ton terrain qu'il remplace.` : "plus de remplacement possible."}</div>
-    <div class="benchrow">${bench.length ? bench.map((p) => `<div data-side="${P.ids.a === me ? "a" : "b"}" class="lc benchc ${LIVE.sub === p.id ? "sel" : ""} ${left > 0 ? "elig" : "used"}" ${left > 0 ? `data-act="livebench" data-pid="${p.id}"` : ""}>${pcard(p, { size: "tiny", eff: p.rating })}</div>`).join("") : `<span class="muted small">Aucun remplaçant disponible.</span>`}</div></div>`);
-  return `<div class="lctl mine">${parts.join("")}</div>`;
+  return `<div class="lbench"><div class="small muted lbl">Remplaçants — ${left > 0 ? `${left} possible(s) : clique sur un remplaçant, puis sur le joueur du terrain qu'il remplace.` : "plus de remplacement possible."}</div>
+    <div class="benchrow">${bench.length ? bench.map((p) => `<div data-side="${P.ids.a === me ? "a" : "b"}" class="lc benchc ${LIVE.sub === p.id ? "sel" : ""} ${left > 0 ? "elig" : "used"}" ${left > 0 ? `data-act="livebench" data-pid="${p.id}"` : ""}>${pcard(p, { size: "tiny", eff: p.rating })}</div>`).join("") : `<span class="muted small">Aucun remplaçant disponible.</span>`}</div></div>`;
 }
 function liveHtml(P) {
   const me = UID(), mineKey = P.ids.a === me ? "a" : P.ids.b === me ? "b" : null, watching = mineKey === null;
@@ -1042,7 +1046,7 @@ function liveHtml(P) {
       <div class="tm r" style="border-color:${esc(lcol(P.ids.b))}"><span class="dot" style="background:${esc(lcol(P.ids.b))};width:18px;height:18px"></span><div><div class="nm">${esc(P.side[P.ids.b].name)}</div><div class="muted small">${esc(P.side[P.ids.b].formation)} · à l'extérieur</div></div></div></div>
     <div class="lgrid">
       <div class="lcol">${livePanel(P, P.ids.a, watching ? null : me)}${!watching && P.ids.a === me ? liveCtl(P) : ""}</div>
-      <div>${livePitch(P, watching ? null : me)}${liveBanner(P)}</div>
+      <div>${liveBanner(P)}${livePitch(P, watching ? null : me)}${watching ? "" : liveBench(P)}</div>
       <div class="lcol">${livePanel(P, P.ids.b, watching ? null : me)}${!watching && P.ids.b === me ? liveCtl(P) : ""}</div>
     </div></div>`;
 }

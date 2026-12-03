@@ -686,3 +686,9 @@ button.bigdice{font-size:22px;padding:16px 34px}
 /* Composition : tout tient dans l'écran (le bouton Valider reste visible sans défiler) */
 .fm3 .pitch{height:clamp(260px,calc(100vh - 430px),720px)}
 .fm3 .pitch{--ch:clamp(52px,calc((100vh - 430px)/6),108px)}
+
+/* Match : bandeau de phase au-dessus du terrain, remplaçants sous le terrain */
+.mv.live .lbench{flex:none;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:4px 10px}
+.mv.live .lbench .lbl{font-size:11px;line-height:1.2}
+.mv.live .lbench .benchrow{flex-wrap:nowrap;overflow-x:auto;margin-top:3px}
+.mv.live .lbench .lc.benchc{--ch:clamp(56px,9vh,80px);flex:none}
