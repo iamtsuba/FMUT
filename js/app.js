@@ -1133,13 +1133,19 @@ async function playLastGoals() {
   GS.last = null;
   if (!m?.detail?.turns) return;
   const T = m.detail.turns, A = m.detail.a, B = m.detail.b;
-  while (GS[L.key] < T.length) {
+  AS[L.key] ??= GS[L.key];
+  while (AS[L.key] < T.length || GS[L.key] < T.length) {
+    if (AS[L.key] <= GS[L.key] && AS[L.key] < T.length) {
+      const t = T[AS[L.key]++], S2 = t.att === "a" ? A : B, snap = S2.lineup, all = snap ? [snap.gk, ...snap.def, ...snap.mid, ...snap.att] : [];
+      const cards = t.a.names.map((n) => all.find((x) => x.name === n)).filter(Boolean), ids = cards.map((x) => x.id);
+      await showAttack({ team: S2.name, col: lcol((t.att === "a" ? m.home_id : m.away_id) || "ghost"), cards, links: snap ? liveSelLinks({ snap, formation: S2.formation }, ids) : [], total: t.a.total });
+      continue;
+    }
     const i = GS[L.key]++, t = T[i]; if (!t.goal) continue;
     const ga = T.slice(0, i + 1).filter((x) => x.goal && x.att === "a").length, gb = T.slice(0, i + 1).filter((x) => x.goal && x.att === "b").length;
     await showGoal(t.att === "a" ? A.name : B.name, A.name, B.name, ga, gb);
   }
 }
-const GS = {};
 async function playGoals() {
   const G = S.G, st = G?.game?.state;
   if (!G) return;
@@ -1147,13 +1153,51 @@ async function playGoals() {
   const P = liveMine() || liveWatch() || st.live.pairs[0]; if (!liveOk(P)) return;
   const key = `${G.game.id}:${G.game.season}:${G.game.round}:${P.ids.a}`;
   GS.last = { key, id: G.game.id, season: G.game.season, round: G.game.round, a: P.ids.a };
-  if (GS[key] === undefined) { GS[key] = P.turns.length; return; }
-  while (GS[key] < P.turns.length) {
+  if (GS[key] === undefined) { GS[key] = P.turns.length; AS[key] = P.turns.length + (P.cur ? 1 : 0); return; }
+  AS[key] ??= GS[key];
+  for (;;) {
+    const total = P.turns.length + (P.cur ? 1 : 0);
+    if (AS[key] <= GS[key] && AS[key] < total) {
+      const j = AS[key]++, e = j < P.turns.length ? P.turns[j].a : P.cur.atk, att = j < P.turns.length ? P.turns[j].att : P.attacker, S2 = P.side[att];
+      while (LIVE.intro) await new Promise((r) => setTimeout(r, 300));
+      await showAttack({ team: S2.name, col: lcol(S2.uid || "ghost"), cards: e.ids.map((id) => liveSnapById(S2, id)).filter(Boolean), links: e.links || [], total: e.total, bd: `notes ${e.sum} · liens ${sign(e.linkSum || 0)} · tactique ${sign(e.tactic)} · carte ${sign(e.card)} · Staff ${sign(e.staff)}` });
+      continue;
+    }
+    if (GS[key] >= P.turns.length) break;
     const i = GS[key]++, t = P.turns[i]; if (!t.goal) continue;
     const ga = P.turns.slice(0, i + 1).filter((x) => x.goal && x.att === P.ids.a).length, gb = P.turns.slice(0, i + 1).filter((x) => x.goal && x.att === P.ids.b).length;
     while (LIVE.intro) await new Promise((r) => setTimeout(r, 300));
     await showGoal(P.side[t.att].name, P.side[P.ids.a].name, P.side[P.ids.b].name, ga, gb);
   }
+}
+// Animation « Attaque lancée ! » : les cartes qui attaquent et leurs liens
+function showAttack(o) {
+  return new Promise((resolve) => {
+    document.getElementById("dicefx")?.remove();
+    const el = document.createElement("div");
+    el.id = "dicefx"; el.className = "solid atkfx";
+    el.innerHTML = `<div class="dbox"><div class="atkt">🗡️ Attaque lancée !</div><div class="gwho atkwho">${esc(o.team)}</div>
+      <div class="atkrow">${o.cards.map((p, i) => `<div class="lc atkc" data-id="${esc(p.id)}" style="animation-delay:${0.25 + i * 0.18}s">${pcard({ ...p, owner_id: null, injured: 0 }, { size: "tiny", eff: p.eff, jersey: o.col })}</div>`).join("")}<svg class="atklk"></svg></div>
+      <div class="atkbd">${o.bd ? esc(o.bd) + " → " : ""}total <b class="gold">${o.total}</b></div></div>`;
+    document.body.appendChild(el);
+    requestAnimationFrame(() => setTimeout(() => {
+      const row = el.querySelector(".atkrow"), svg = el.querySelector(".atklk"); if (!row || !svg) return;
+      const r = row.getBoundingClientRect(), pos = {};
+      row.querySelectorAll(".atkc").forEach((c) => { const q = c.getBoundingClientRect(); pos[c.dataset.id] = { x: q.left + q.width / 2 - r.left, y: q.bottom - r.top - 6, i: [...row.children].indexOf(c) }; });
+      svg.setAttribute("viewBox", `0 0 ${r.width} ${r.height}`);
+      let h = "";
+      for (const l of o.links || []) {
+        const a = pos[l.a], b = pos[l.b]; if (!a || !b) continue;
+        const dep = 24 + Math.abs(a.i - b.i) * 14, mx = (a.x + b.x) / 2, my = a.y + dep, col = l.v === 2 ? "#2fb344" : "#f5a524";
+        h += `<path class="lkp" d="M${a.x},${a.y} Q${mx},${a.y + dep * 2} ${b.x},${b.y}" stroke="${col}"/><g class="lkc"><rect x="${mx - 16}" y="${my - 11}" width="32" height="22" rx="11" fill="${col}"/><text x="${mx}" y="${my + 5}" text-anchor="middle" font-size="14" font-weight="900" fill="#10131f">+${l.v}</text></g>`;
+      }
+      svg.innerHTML = h;
+    }, 60));
+    let done = false;
+    const close = () => { if (done) return; done = true; el.classList.add("out"); setTimeout(() => { el.remove(); resolve(); }, 250); };
+    setTimeout(close, 3400);
+    el.addEventListener("click", close);
+  });
 }
 
 // ---- Résumé d'un match terminé (nouveau système) ----

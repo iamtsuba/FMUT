@@ -707,3 +707,15 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .livepitch .lov.bl{bottom:6px;left:6px}.livepitch .lov.br{bottom:6px;right:6px;justify-content:flex-end}
 .livepitch .lov .lovl{font-size:10px;color:var(--mut);margin-right:2px}
 .livepitch .lov .lchip{padding:2px 6px;font-size:11px}
+
+/* Animation : Attaque lancée ! */
+.atkfx .atkt{font-size:54px;font-weight:900;letter-spacing:4px;color:var(--gold);text-shadow:0 0 26px #f6c453aa;animation:gbut .5s cubic-bezier(.2,1.6,.4,1) both}
+.atkfx .atkwho{opacity:1;animation:none;margin:2px 0 12px}
+.atkfx .atkrow{position:relative;display:flex;justify-content:center;gap:14px;padding:6px 10px 96px;--ch:clamp(120px,24vh,190px)}
+.atkfx .atkc{opacity:0;animation:atkin .45s cubic-bezier(.2,1.4,.4,1) forwards}
+@keyframes atkin{from{opacity:0;transform:translateX(-90px) scale(.7) rotate(-8deg)}to{opacity:1;transform:none}}
+.atkfx .atklk{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.atkfx .lkp{fill:none;stroke-width:5;stroke-linecap:round;stroke-dasharray:600;stroke-dashoffset:600;animation:atkdraw .6s 1s forwards}
+.atkfx .lkc{opacity:0;animation:gfade .3s 1.5s forwards}
+@keyframes atkdraw{to{stroke-dashoffset:0}}
+.atkfx .atkbd{font-size:20px;opacity:0;animation:gfade .4s 1.7s forwards}.atkfx .atkbd b{font-size:34px}
