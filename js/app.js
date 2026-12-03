@@ -452,13 +452,13 @@ function popupBox() {
 
 function gameView() {
   const { game } = S.G, tab = S.view.tab, early = ["lobby", "order", "colors", "draft"].includes(game.phase), lobby = game.phase === "lobby";
-  const inMatch = game.phase === "match", tabEff = inMatch && tab === "play" ? "squad" : tab;
+  const inMatch = game.phase === "match", tabEff = tab;
   const tabBody = tabEff === "squad" ? squadPanel() : tabEff === "calendar" ? calendarPanel() : tabEff === "results" ? resultsPanel() : tabEff === "rank" ? standings() : null;
   return `<div class="layout3 ${lobby ? "nolobby" : ""}">${lobby ? "" : `<div class="lside">${leftPanel()}</div>`}<div class="mainc">
     <div class="row sp" style="margin-bottom:10px"><div><a href="#/">← Mes parties</a> &nbsp; ${lobby ? "" : topActs()}</div><div>${game.host_id === UID() ? `<button class="danger" data-act="delgame" data-id="${game.id}" data-code="${esc(game.code)}">🗑 Supprimer la partie</button> &nbsp; ` : ""}<span class="muted">Code</span> <b style="font-size:18px;letter-spacing:.15em">${esc(game.code)}</b></div></div>
     ${lobby ? "" : stepper()}
-    ${lobby || early ? "" : `<div class="tabs">${[["squad", "🧑‍🤝‍🧑 Effectif"], ["calendar", "📅 Calendrier"], ["results", "📊 Résultats"], ["rank", "🏆 Classement"]].map(([k, l]) => `<button data-act="tab" data-tab="${k}" class="${tabEff === k ? "on" : ""}">${l}</button>`).join("")}</div>`}
-    ${early ? todoLine() + phasePanel() : inMatch ? matchStatus() + tabBody : tabBody ?? todoLine() + phasePanel()}
+    ${lobby || early ? "" : `<div class="tabs">${[["play", "🏠 Accueil"], ["squad", "🧑‍🤝‍🧑 Effectif"], ["calendar", "📅 Calendrier"], ["results", "📊 Résultats"], ["rank", "🏆 Classement"]].map(([k, l]) => `<button data-act="tab" data-tab="${k}" class="${tabEff === k ? "on" : ""}">${l}</button>`).join("")}</div>`}
+    ${early ? todoLine() + phasePanel() : tabBody ?? (inMatch ? matchStatus() : todoLine() + phasePanel())}
   </div><div class="side">${logBox()}</div></div>${popupBox()}`;
 }
 
@@ -1591,7 +1591,7 @@ const A = {
   popup: (el) => { S.view.popup = el.dataset.p; render(); },
   popclose: () => { S.view.popup = null; render(); },
   noop: () => {},
-  tab: (el) => { S.view.tab = S.view.tab === el.dataset.tab ? "play" : el.dataset.tab; render(); },
+  tab: (el) => { S.view.tab = el.dataset.tab; render(); },
   filter: (el) => { S.view.filter = el.dataset.f; render(); },
   pickcolor: (el) => run(async () => { await api({ action: "pick_color", gameId: S.G.game.id, key: el.dataset.k }); await loadGame(S.G.game.id); }),
   roll: () => run(async () => { await api({ action: "roll_order", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
