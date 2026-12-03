@@ -655,3 +655,12 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .mv.live .benchrow{gap:3px;margin-top:3px}.mv.live .lc.benchc{--ch:58px}
 .mv.live .livepitch .pcard.nano{transform-origin:center}
 .mv.live .livepitch .tok .pcard.nano{width:clamp(46px,7.4vh,66px);height:clamp(62px,10vh,90px);font-size:clamp(5.5px,.9vh,8px)}
+
+/* Match : aperçu agrandi sur le bloc de l'équipe (pas de fond sombre) */
+#cardzoom.pz{position:fixed;inset:auto;background:none;display:block;z-index:500;pointer-events:none}
+#cardzoom.pz .pcard.big{width:100%;height:100%;font-size:inherit;box-shadow:0 8px 30px #000a}
+/* Cartes du terrain : pays et club à la place de la silhouette */
+.mv.live .livepitch .tok .pcard.nano .face svg{display:none!important}
+.mv.live .livepitch .tok .pcard.nano .face{gap:.35em;justify-content:center}
+.mv.live .livepitch .tok .pcard.nano .flag,.mv.live .livepitch .tok .pcard.nano .club,.mv.live .livepitch .tok .pcard.nano img.club.logo{display:inline-block!important;width:2.9em;height:2.9em}
+.mv.live .livepitch .tok .pcard.nano .club.crest{width:4.4em;height:4.4em}

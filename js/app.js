@@ -915,7 +915,7 @@ function liveTok(P, S2, p, line, i, n, mirror, mine) {
   const xy = slotXY(line, i, n, VIEW_X), x = mirror ? 100 - xy.x : xy.x;
   const cls = ["tok", "lt", used ? "used" : "", sel ? "sel" : "", can || tgt ? "elig" : "", tgt ? "tgt" : "", p.adj > 0 ? "boosted" : ""].join(" ");
   const pen = p.eff < p.rating ? `<span class="pen">−${p.rating - p.eff}</span>` : p.eff > p.rating ? `<span class="pen up">+${p.eff - p.rating}</span>` : "";
-  return `<div class="${cls}" ${mine ? `data-act="livecard"` : ""} data-pid="${p.id}" data-line="${line}" data-i="${i}" style="left:${x}%;top:${xy.y}%">${pen}${pcard({ ...p, owner_id: null, injured: 0 }, { size: "nano", eff: p.eff, jersey: lcol(S2.uid || "ghost") })}${p.adj > 0 ? `<span class="bolt" title="Boost +${p.adj}">⚡</span>` : ""}${used ? `<span class="usedtag">joué</span>` : ""}${sel ? `<span class="seltag">✓</span>` : ""}</div>`;
+  return `<div class="${cls}" ${mine ? `data-act="livecard"` : ""} data-pid="${p.id}" data-line="${line}" data-i="${i}" data-side="${mirror ? "b" : "a"}" style="left:${x}%;top:${xy.y}%">${pen}${pcard({ ...p, owner_id: null, injured: 0 }, { size: "nano", eff: p.eff, jersey: lcol(S2.uid || "ghost") })}${p.adj > 0 ? `<span class="bolt" title="Boost +${p.adj}">⚡</span>` : ""}${used ? `<span class="usedtag">joué</span>` : ""}${sel ? `<span class="seltag">✓</span>` : ""}</div>`;
 }
 // Liens d'une équipe : tous les liens de la formation, ceux des joueurs engagés sont mis en valeur
 function liveLinks(S2, mirror, hi) {
@@ -1593,6 +1593,11 @@ document.addEventListener("mouseover", (e) => {
     if (CZ.cur !== c || !document.body.contains(c)) return;
     const z = document.createElement("div"); z.id = "cardzoom";
     z.innerHTML = c.outerHTML;
+    const tk = c.closest(".livepitch .tok.lt"); // match : la carte s'affiche sur le bloc de l'équipe, sans assombrir le reste
+    if (tk) {
+      const cols = document.querySelectorAll(".mv.live .lgrid > .lcol"), col = tk.dataset.side === "b" ? cols[cols.length - 1] : cols[0], pan = col?.querySelector(".lpan") || col;
+      if (pan) { const r = pan.getBoundingClientRect(), w = r.width, h = Math.min(w * 1.4, window.innerHeight - r.top - 6); z.className = "pz"; z.style.cssText = `left:${r.left}px;top:${r.top}px;width:${w}px;height:${h}px;font-size:${Math.min(w * 0.075, h / 18.7)}px`; }
+    }
     const k = z.firstElementChild; k.className = k.className.replace(/\b(tiny|mini|nano|click|sel|dim)\b/g, "") + " big"; ["data-act", "draggable"].forEach((a) => k.removeAttribute(a));
     if (k.querySelector(".rate2") && k.dataset.main) k.querySelector(".rate").textContent = k.dataset.main;
     document.body.appendChild(z);
