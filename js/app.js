@@ -915,7 +915,7 @@ function liveTok(P, S2, p, line, i, n, mirror, mine) {
   const xy = slotXY(line, i, n, VIEW_X), x = mirror ? 100 - xy.x : xy.x;
   const cls = ["tok", "lt", used ? "used" : "", sel ? "sel" : "", can || tgt ? "elig" : "", tgt ? "tgt" : "", p.adj > 0 ? "boosted" : ""].join(" ");
   const pen = p.eff < p.rating ? `<span class="pen">−${p.rating - p.eff}</span>` : p.eff > p.rating ? `<span class="pen up">+${p.eff - p.rating}</span>` : "";
-  return `<div class="${cls}" ${mine ? `data-act="livecard"` : ""} data-pid="${p.id}" data-line="${line}" data-i="${i}" data-side="${mirror ? "b" : "a"}" style="left:${x}%;top:${xy.y}%">${pen}${pcard({ ...p, owner_id: null, injured: 0 }, { size: "nano", eff: p.eff, jersey: lcol(S2.uid || "ghost") })}${p.adj > 0 ? `<span class="bolt" title="Boost +${p.adj}">⚡</span>` : ""}${used ? `<span class="usedtag">joué</span>` : ""}${sel ? `<span class="seltag">✓</span>` : ""}</div>`;
+  return `<div class="${cls}" ${mine ? `data-act="livecard"` : ""} ${mine && P.stage !== "done" ? `draggable="true"` : ""} data-pid="${p.id}" data-line="${line}" data-i="${i}" data-side="${mirror ? "b" : "a"}" style="left:${x}%;top:${xy.y}%">${pen}${pcard({ ...p, owner_id: null, injured: 0 }, { size: "nano", eff: p.eff, jersey: lcol(S2.uid || "ghost") })}${p.adj > 0 ? `<span class="bolt" title="Boost +${p.adj}">⚡</span>` : ""}${used ? `<span class="usedtag">joué</span>` : ""}${sel ? `<span class="seltag">✓</span>` : ""}</div>`;
 }
 // Liens d'une équipe : tous les liens de la formation, ceux des joueurs engagés sont mis en valeur
 function liveLinks(S2, mirror, hi) {
@@ -956,6 +956,13 @@ function livePanel(P, id, meId) {
     <tr class="tot"><td>${role || "TOTAL"}</td><td class="n">${e ? e.total : "—"}</td></tr></table>
     ${lab ? `<div class="muted small center" style="margin-top:6px">${lab}</div>` : ""}${bo}</div>`;
 }
+// Nouvelle répartition des 11 joueurs du terrain pour un autre système (chacun à son poste naturel quand c'est possible)
+function liveReform(S2, f) {
+  const F = FORMS[f], sn = S2.snap, cap = { def: F[0], mid: F[1], att: F[2] }, key = { DEF: "def", MID: "mid", ATT: "att" }, out = { def: [], mid: [], att: [] }, rest = [];
+  for (const p of [...sn.def, ...sn.mid, ...sn.att].sort((a, b) => b.rating - a.rating)) { const k = key[p.position]; if (k && out[k].length < cap[k]) out[k].push(p); else rest.push(p); }
+  for (const p of rest) out[["def", "mid", "att"].find((k) => out[k].length < cap[k])].push(p);
+  return { gk: sn.gk.id, def: out.def.map((p) => p.id), mid: out.mid.map((p) => p.id), att: out.att.map((p) => p.id) };
+}
 function liveBanner(P) {
   const nm = (u) => esc(P.side[u].name), last = P.turns[P.turns.length - 1];
   const names = (e) => e.parts.map((x) => esc(x.name)).join(", ") || "personne";
@@ -988,6 +995,9 @@ function liveCtl(P) {
   else if (S2.boost) parts.push(`<div class="lsec muted small">⚡ Boost +${S2.boost.value} posé sur ${esc(liveSnapById(S2, S2.boost.target)?.name || "un joueur")}.</div>`);
   // Staff
   if (S2.staff.length) parts.push(`<div class="lsec"><div class="small muted">Cartes Staff (jouée sur ta prochaine attaque ou défense) :</div>${S2.staff.map((c) => `<button class="lchip ${S2.playing?.k === c.k ? "on" : ""}" data-act="livestaff" data-k="${c.k}">🧢 ${esc(c.name)} <small>${esc(c.text)}</small></button>`).join("")}</div>`);
+  // Système de jeu : 1 changement par match ; les joueurs se déplacent par glisser-déposer sur le terrain
+  parts.push(`<div class="lsec"><div class="small muted">Système ${S2.formChanged ? "(changement utilisé)" : "(1 changement possible)"} · glisse un joueur sur un autre pour les échanger :</div>
+    <div class="row" style="gap:3px;flex-wrap:wrap">${Object.keys(FORMS).map((k) => `<button class="lchip ${k === S2.formation ? "on" : ""}" data-act="liveform" data-f="${k}" ${k === S2.formation || S2.formChanged ? "disabled" : ""}>${k}</button>`).join("")}</div></div>`);
   // Remplaçants
   const inL = new Set([S2.lineup.gk, ...S2.lineup.def, ...S2.lineup.mid, ...S2.lineup.att]);
   const bench = S.G.pl.filter((p) => p.owner_id === me && p.injured <= 0 && !inL.has(p.id) && !S2.spent.includes(p.id)).sort((a, b) => POS_ORDER.indexOf(a.position) - POS_ORDER.indexOf(b.position) || b.rating - a.rating);
@@ -1470,6 +1480,10 @@ const A = {
     if (k >= 0) LIVE.sel.splice(k, 1); else if (LIVE.sel.length < 3) LIVE.sel.push(pid); else return toast("3 joueurs au maximum.", true);
     V.liveCache = ""; renderLive();
   },
+  liveform: (el) => {
+    const P = liveMine(); if (!liveOk(P) || P.stage === "done") return; const S2 = P.side[UID()], f = el.dataset.f;
+    askConfirm(`Passer en ${f} ? Un seul changement de système par match.`, "Changer").then((ok) => { if (!ok) return; run(async () => { await api({ action: "live_form", gameId: S.G.game.id, formation: f, lineup: liveReform(S2, f) }); await loadGame(S.G.game.id); }); });
+  },
   livebench: (el) => { LIVE.sub = LIVE.sub === el.dataset.pid ? null : el.dataset.pid; LIVE.boost = false; V.liveCache = ""; renderLive(); },
   liveboostmode: () => { LIVE.boost = !LIVE.boost; LIVE.sub = null; V.liveCache = ""; renderLive(); },
   liveattack: () => run(async () => { await api({ action: "live_attack", gameId: S.G.game.id, ids: [...LIVE.sel] }); LIVE.sel = []; await loadGame(S.G.game.id); }),
@@ -1624,3 +1638,15 @@ function fixLinks() {
 const _fixLater = () => { requestAnimationFrame(fixLinks); setTimeout(fixLinks, 480); };
 new MutationObserver(_fixLater).observe(document.body, { childList: true, subtree: true });
 window.addEventListener("resize", _fixLater);
+
+// Match : glisser un joueur sur un autre pour échanger leurs postes (les liens se recalculent)
+let LDRAG = null;
+$viewer.addEventListener("dragstart", (e) => { const t = e.target.closest?.('.livepitch .tok.lt[draggable="true"]'); if (!t) return; LDRAG = { line: t.dataset.line, i: +t.dataset.i }; try { e.dataTransfer.setData("text/plain", "lt"); e.dataTransfer.effectAllowed = "move"; } catch {} });
+$viewer.addEventListener("dragover", (e) => { if (LDRAG && e.target.closest?.('.livepitch .tok.lt[draggable="true"]')) e.preventDefault(); });
+$viewer.addEventListener("drop", (e) => {
+  const t = e.target.closest?.('.livepitch .tok.lt[draggable="true"]'); if (!t || !LDRAG) return; e.preventDefault();
+  const a = LDRAG, b = { line: t.dataset.line, i: +t.dataset.i }; LDRAG = null;
+  if (a.line === b.line && a.i === b.i) return;
+  run(async () => { await api({ action: "live_swap", gameId: S.G.game.id, line: a.line, index: a.i, line2: b.line, index2: b.i }); await loadGame(S.G.game.id); });
+});
+$viewer.addEventListener("dragend", () => { LDRAG = null; });

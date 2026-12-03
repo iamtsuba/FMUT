@@ -786,6 +786,35 @@ async function liveSub(game: any, uid: string, line: string, index: number, play
   await addLog(game.id, `🔁 ${S.name} effectue un remplacement (${S.subs}/${MAX_SUBS}).`, "match");
   await liveAfter(game);
 }
+// Déplacement d'un joueur sur le terrain : échange de deux postes (les liens sont recalculés)
+async function liveSwap(game: any, uid: string, la: string, ia: number, lb: string, ib: number) {
+  await liveGuard(game);
+  const P = livePair(game, uid) ?? fail("Tu ne joues pas ce match.");
+  if (P.stage === "done") fail("Ton match est terminé.");
+  const L = P.side[uid].lineup;
+  const chk = (l: string, i: number) => { if (!["gk", "def", "mid", "att"].includes(l) || (l === "gk" ? i !== 0 : !(i >= 0 && i < L[l].length))) fail("Poste inconnu."); };
+  chk(la, ia); chk(lb, ib);
+  const get = (l: string, i: number) => (l === "gk" ? L.gk : L[l][i]), set = (l: string, i: number, v: string) => { if (l === "gk") L.gk = v; else L[l][i] = v; };
+  const a = get(la, ia), b = get(lb, ib); set(la, ia, b); set(lb, ib, a);
+  await liveAfter(game);
+}
+// Changement de système : une seule fois par match, avec les 11 joueurs déjà sur le terrain
+async function liveForm(game: any, uid: string, formation: string, lineup: any) {
+  await liveGuard(game);
+  const P = livePair(game, uid) ?? fail("Tu ne joues pas ce match."), S = P.side[uid];
+  if (P.stage === "done") fail("Ton match est terminé.");
+  if (S.formChanged) fail("Tu as déjà changé de système pendant ce match.");
+  const F = FORMS[formation] ?? fail("Formation inconnue.");
+  if (formation === S.formation) fail("C'est déjà ton système.");
+  const cur = [S.lineup.gk, ...S.lineup.def, ...S.lineup.mid, ...S.lineup.att] as string[];
+  const ids = [lineup?.gk, ...(lineup?.def || []), ...(lineup?.mid || []), ...(lineup?.att || [])];
+  if (ids.length !== 11 || new Set(ids).size !== 11 || ids.some((id) => !cur.includes(id))) fail("La composition doit réutiliser tes 11 joueurs du terrain.");
+  if (lineup.def.length !== F[0] || lineup.mid.length !== F[1] || lineup.att.length !== F[2]) fail("La composition ne respecte pas la formation.");
+  S.lineup = { gk: lineup.gk, def: [...lineup.def], mid: [...lineup.mid], att: [...lineup.att] };
+  S.formation = formation; S.formChanged = true;
+  await addLog(game.id, `🔄 ${S.name} passe en ${formation}.`, "match");
+  await liveAfter(game);
+}
 async function liveStaff(game: any, uid: string, key: string | null) {
   await liveGuard(game);
   const P = livePair(game, uid) ?? fail("Tu ne joues pas ce match."), S = P.side[uid];
@@ -1482,6 +1511,8 @@ async function handle(user: any, b: any) {
       if ((await getGps(gameId)).every((g) => g.ready)) await endMini(game);
       return { ok: true };
     }
+    case "live_swap": { await liveSwap(game, user.id, String(b.line), Number(b.index), String(b.line2), Number(b.index2)); return { ok: true }; }
+    case "live_form": { await liveForm(game, user.id, String(b.formation), b.lineup); return { ok: true }; }
     case "live_staff": { await liveStaff(game, user.id, b.key ? String(b.key) : null); return { ok: true }; }
     case "forced_sell": {
       await forcedSell(game, user.id, Array.isArray(b.ids) ? b.ids : []);
