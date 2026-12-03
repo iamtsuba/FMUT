@@ -589,3 +589,24 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .boostc.r4 .boostc-front{background:linear-gradient(160deg,#b8860b,#ffe45a);color:#3a2a00;box-shadow:0 0 50px #ffd84a}
 .boostc-note{font-size:14px;color:var(--mut);margin-top:8px}
 .mdgo{margin:14px 0 24px}
+/* Duel des milieux : tout tient dans l'écran, sans défilement */
+#dicefx.midfx{overflow:hidden;align-items:center;padding:0}
+.mdbox{height:100vh;max-height:100vh;display:flex;flex-direction:column;justify-content:center;gap:0;padding:8px 0;box-sizing:border-box}
+.mdtitle{font-size:clamp(18px,3.2vh,28px);margin-bottom:4px}
+.mdside{margin:3px 0;padding:6px 14px}
+.mdname{font-size:14px;margin-bottom:0}
+.mdrow{padding-top:clamp(22px,4.5vh,40px)}
+.mdlinks{height:clamp(22px,4.5vh,40px)}
+.mdlinks path{stroke-dasharray:none;stroke-dashoffset:0;opacity:0;animation:fxin .5s forwards}
+.mdcards .lc{--ch:clamp(60px,12vh,100px)}
+.mdcalc{margin-top:2px;font-size:13px}
+.mdtot{font-size:clamp(28px,6vh,48px)}
+.mdvs{font-size:16px}
+.mdfoot{display:flex;align-items:center;justify-content:center;gap:24px;margin-top:6px}
+.mdres{font-size:clamp(14px,2.4vh,19px);margin:0;max-width:520px;text-align:left}
+.mdboost{margin:0;display:flex;align-items:center;gap:12px}
+.boostc{width:clamp(70px,13vh,110px);height:clamp(94px,17.5vh,148px);margin:0}
+.boostc-front b{font-size:clamp(34px,7vh,56px)}
+.boostc-back{font-size:36px}
+.boostc-note{max-width:200px;text-align:left;margin:0;font-size:12px}
+.mdgo{margin:6px 0 0}
