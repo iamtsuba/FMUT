@@ -920,7 +920,18 @@ const otherIdOf = (P, id) => (P.ids.a === id ? P.ids.b : P.ids.a);
 const lcol = (id) => (id === "ghost" ? "#8b96b3" : gpOf(id)?.color || "#4f8cff");
 const lineRoles = { att: ["mid", "att"], def: ["gk", "def", "mid"] };
 // Joueurs encore utilisables pour un rôle (ids)
-const liveElig = (S2, role) => (role === "att" ? [...S2.lineup.mid, ...S2.lineup.att] : [S2.lineup.gk, ...S2.lineup.def, ...S2.lineup.mid]).filter((id) => !S2.spent.includes(id));
+const liveElig = (S2, role, P) => {
+  const free = (role === "att" ? [...S2.lineup.mid, ...S2.lineup.att] : [S2.lineup.gk, ...S2.lineup.def, ...S2.lineup.mid]).filter((id) => !S2.spent.includes(id));
+  return !free.length && role === "att" && P && liveLast(P, S2) ? [S2.lineup.gk, ...S2.lineup.def].filter((id) => !S2.spent.includes(id)) : free;
+};
+// « Dernier corner, dernière chance » : plus de milieu ni d'attaquant, et l'adversaire n'a plus personne pour défendre
+function liveLast(P, S2) {
+  const O = P.side[otherIdOf(P, S2.uid || "ghost")];
+  if (!O || [...S2.lineup.mid, ...S2.lineup.att].some((id) => !S2.spent.includes(id))) return false;
+  if ([O.lineup.gk, ...O.lineup.def, ...O.lineup.mid].some((id) => !O.spent.includes(id))) return false;
+  return [S2.lineup.gk, ...S2.lineup.def].some((id) => !S2.spent.includes(id));
+}
+const lineOk = (P, S2, role, line) => lineRoles[role].includes(line) || (role === "att" && (line === "gk" || line === "def") && liveLast(P, S2));
 function liveSnapById(S2, id) { const sn = S2.snap; return [sn.gk, ...sn.def, ...sn.mid, ...sn.att].find((p) => p.id === id); }
 function liveRole(P) { const me = UID(); if (P.turn !== me || P.stage === "done") return null; return P.stage === "attack" ? "att" : "def"; }
 // Clé de poste d'un joueur dans la formation (G, D1.., M1.., A1..) et liens entre joueurs choisis
@@ -945,7 +956,7 @@ function liveEst(P, S2, role) {
 // Spectateur (manager qui ne joue pas la journée) : une fois par match, +1 à un titulaire de son choix
 const specOk = (P) => !liveMine() && P.stage !== "done" && !(P.spec && P.spec[UID()]);
 function liveTok(P, S2, p, line, i, n, mirror, mine) {
-  const used = S2.spent.includes(p.id), role = mine ? liveRole(P) : null, can = role && !used && lineRoles[role].includes(line), sel = mine && LIVE.sel.includes(p.id);
+  const used = S2.spent.includes(p.id), role = mine ? liveRole(P) : null, can = role && !used && lineOk(P, S2, role, line), sel = mine && LIVE.sel.includes(p.id);
   const pk = P.pend?.[0]?.by === UID() ? P.pend[0] : null, sid = S2.uid || "ghost", out = S2.out?.[p.id];
   const pickable = pk && sid === pk.of && (pk.kind === "return" ? used && !out : !out);
   const spec = !mine && !pickable && specOk(P) && !S2.out?.[p.id], tgt = (mine && (LIVE.boost || LIVE.sub) && !used) || pickable;
@@ -1026,8 +1037,8 @@ function liveCtl(P) {
   if (done) return `<div class="lctl"><p class="muted small">Ton match est terminé.</p><div class="center" style="margin-top:8px"><button class="ok" data-act="livequit">Quitter le match</button></div></div>`;
   const parts = [];
   if (role === "att") {
-    const e = liveEst(P, S2, "att"), n = liveElig(S2, "att").length;
-    parts.push(n ? `<p><b>À toi d'attaquer !</b> Clique sur 1 à 3 de tes joueurs (milieux ou attaquants).</p>
+    const e = liveEst(P, S2, "att"), n = liveElig(S2, "att", P).length, lastc = liveLast(P, S2);
+    parts.push(n ? `<p>${lastc ? `<b>⏱️ Dernier corner, dernière chance !</b> L'adversaire n'a plus personne pour défendre : clique sur 1 à 3 de tes joueurs restants (gardien, défenseurs) pour monter marquer.` : `<b>À toi d'attaquer !</b> Clique sur 1 à 3 de tes joueurs (milieux ou attaquants).`}</p>
       <p class="small">Sélection : <b>${LIVE.sel.length}/3</b> · notes ${e.sum} · liens ${sign(e.lk)} · tactique ${sign(e.tac)} · carte ${sign(e.card)} · Staff ${sign(e.st)} → total <b class="gold">${e.total}</b></p>
       <button class="ok" data-act="liveattack" ${LIVE.sel.length ? "" : "disabled"}>🗡️ Lancer l'attaque</button>`
       : `<p><b>Tu n'as plus d'attaquant disponible.</b> Fais entrer un remplaçant, ou passe la main.</p><button data-act="livepass">Passer la main</button>`);
@@ -1042,7 +1053,8 @@ function liveCtl(P) {
   const pq = P.pend?.[0];
   if (pq) {
     const KT = { light: "blesser légèrement (ce match)", serious: "blesser gravement (toute la saison)", red: "expulser (ce match et le suivant)", return: "faire revenir sur le terrain" };
-    parts.unshift(pq.by === me ? `<div class="lsec dicepick"><b>🎲 Clique sur le joueur à ${KT[pq.kind]}</b>${pq.kind === "return" ? " (un de tes joueurs grisés)" : pq.of === me ? " (un de tes joueurs)" : " (un joueur adverse)"}.</div>` : `<div class="lsec muted small">⏳ ${esc(P.side[pq.by]?.name || "L'adversaire")} doit choisir un joueur (dé).</div>`);
+    const nx = P.pend.length > 1 ? ` <span class="muted small">Ensuite : ${esc(P.side[P.pend[1].by]?.name || "l'adversaire")} choisira à son tour.</span>` : "";
+    parts.unshift(pq.by === me ? `<div class="lsec dicepick"><b>🎲 Clique sur le joueur à ${KT[pq.kind]}</b>${pq.kind === "return" ? " (un de tes joueurs grisés)" : pq.of === me ? " (un de tes joueurs)" : " (un joueur adverse)"}.${nx}</div>` : `<div class="lsec muted small">⏳ ${esc(P.side[pq.by]?.name || "L'adversaire")} doit choisir un joueur (dé).${nx}</div>`);
   }
   if (S2.staff.some((c) => c.k === "var")) {
     const t = P.turns[P.turns.length - 1], can = t && t.goal && t.def === me && !t.var && P.stage !== "done";
@@ -1053,7 +1065,10 @@ function liveCtl(P) {
   else if (S2.boost) parts.push(`<div class="lsec muted small">⚡ Boost +${S2.boost.value} posé sur ${esc(liveSnapById(S2, S2.boost.target)?.name || "un joueur")}.</div>`);
   // Staff
   if (S2.staff.some((c) => c.k !== "var")) parts.push(`<div class="lsec"><div class="small muted">Cartes Staff (jouée sur ta prochaine attaque ou défense) :</div>${S2.staff.filter((c) => c.k !== "var").map((c) => `<button class="lchip ${S2.playing?.k === c.k ? "on" : ""}" data-act="livestaff" data-k="${c.k}">🧢 ${esc(c.name)} <small>${esc(c.text)}</small></button>`).join("")}</div>`);
-  return `<div class="lctl mine">${parts.join("")}</div>`;
+  let ctl = parts.join("");
+  // Un choix lié à un dé est en attente : attaque / défense / passe sont bloquées jusqu'à sa résolution (tour par tour)
+  if (pq) ctl = ctl.replace(/<button class="ok" data-act="live(attack|defend)"/g, '<button class="ok" data-act="live$1" disabled').replace('data-act="livepass"', 'data-act="livepass" disabled');
+  return `<div class="lctl mine">${ctl}</div>`;
 }
 // Remplaçants : bandeau sous le terrain, un banc de chaque côté (le tien est cliquable)
 function liveBench(P) {
@@ -1144,6 +1159,7 @@ function renderLive() {
   }
   const key = `${S.G.game.round}:${P.n}:${P.stage}:${P.turn}`;
   if (key !== LIVE.key) { LIVE.key = key; LIVE.sel = []; LIVE.boost = false; LIVE.sub = null; }
+  { const mS = P.side[UID()]; if (mS) LIVE.sel = LIVE.sel.filter((id) => !mS.spent.includes(id)); }
   const html = liveHtml(P);
   if (html === V.liveCache && $viewer.classList.contains("on")) return;
   V.liveCache = html;
@@ -1176,7 +1192,7 @@ async function playGoalStep() {
     if (AS[key] <= GS[key] && AS[key] < total) {
       const j = AS[key]++, e = j < P.turns.length ? P.turns[j].a : P.cur.atk, att = j < P.turns.length ? P.turns[j].att : P.attacker, S2 = P.side[att];
       while (LIVE.intro) await new Promise((r) => setTimeout(r, 300));
-      await showAttack({ team: S2.name, col: lcol(S2.uid || "ghost"), cards: e.ids.map((id) => liveSnapById(S2, id)).filter(Boolean), links: e.links || [], total: e.total, bd: brk(e) });
+      await showAttack({ team: S2.name, col: lcol(S2.uid || "ghost"), cards: e.ids.map((id) => liveSnapById(S2, id)).filter(Boolean), links: e.links || [], total: e.total, bd: brk(e), last: e.last });
       return true;
     }
     if (DS[key] < P.turns.length && DS[key] < AS[key]) {
@@ -1208,7 +1224,7 @@ async function playLastStep() {
   for (;;) {
     if (AS[L.key] <= GS[L.key] && AS[L.key] < T.length) {
       const t = T[AS[L.key]++], S2 = t.att === "a" ? A : B, cards = find(S2, t.a.names);
-      await showAttack({ team: S2.name, col: lcol((t.att === "a" ? m.home_id : m.away_id) || "ghost"), cards, links: lk(S2, cards), total: t.a.total });
+      await showAttack({ team: S2.name, col: lcol((t.att === "a" ? m.home_id : m.away_id) || "ghost"), cards, links: lk(S2, cards), total: t.a.total, last: t.a.last });
       return true;
     }
     if (DS[L.key] < T.length && DS[L.key] < AS[L.key]) {
@@ -1231,8 +1247,8 @@ function showAttack(o) {
   return new Promise((resolve) => {
     clearFx();
     const el = document.createElement("div");
-    el.id = "dicefx"; el.className = "solid atkfx" + (o.def ? " deffx" : "");
-    el.innerHTML = `<div class="dbox"><div class="atkt">${o.def ? "🛡️ Défense en place !" : "🗡️ Attaque lancée !"}</div><div class="gwho atkwho">${esc(o.team)}</div>
+    el.id = "dicefx"; el.className = "solid atkfx" + (o.def ? " deffx" : "") + (o.last ? " lastfx" : "");
+    el.innerHTML = `<div class="dbox"><div class="atkt">${o.def ? "🛡️ Défense en place !" : o.last ? "⏱️ Dernier corner, dernière chance !" : "🗡️ Attaque lancée !"}</div><div class="gwho atkwho">${esc(o.team)}</div>
       <div class="atkrow">${o.cards.length ? "" : `<div class="muted" style="padding:30px 0 0">Aucun défenseur disponible…</div>`}${o.cards.map((p, i) => `<div class="lc atkc" data-id="${esc(p.id)}" style="animation-delay:${0.25 + i * 0.18}s">${pcard({ ...p, owner_id: null, injured: 0 }, { size: "tiny", eff: p.eff, jersey: o.col })}</div>`).join("")}<svg class="atklk"></svg></div>
       <div class="atkbd">${o.bd ? esc(o.bd) + " → " : ""}total <b class="gold">${o.total}</b>${o.vs !== undefined ? ` <span class="muted">contre ${o.vs} à l'attaque</span>` : ""}</div></div>`;
     document.body.appendChild(el);
@@ -1288,7 +1304,8 @@ function maybeOpenReplay() {
   const key = `sm_seen_${S.G.game.id}`;
   const seen = +(localStorage.getItem(key) || 0);
   const mine = S.G.ma.filter((m) => m.home_id === UID() || m.away_id === UID());
-  const fresh = mine.filter((m) => m.id > seen);
+  const gm = S.G.game, liveNow = gm.phase === "match" && gm.state?.live;
+  const fresh = mine.filter((m) => m.id > seen && !(liveNow && m.season === gm.season && m.round === gm.round));
   if (!fresh.length) return;
   if (seen === 0 && fresh.length > 1) { /* première ouverture sur ce navigateur : on ne rejoue que le dernier match */ }
   GS.last = null; // le résumé s'ouvre : les animations du match ne doivent plus jamais être rejouées
@@ -1643,9 +1660,10 @@ const A = {
     const P = liveMine(); if (!liveOk(P) || P.stage === "done") return;
     const S2 = P.side[UID()], pid = el.dataset.pid, line = el.dataset.line, idx = +el.dataset.i, p = liveSnapById(S2, pid);
     if (LIVE.boost) { askConfirm(`Poser ta carte Boost +${S2.boost.value} sur ${p.name} ?`, "Poser le Boost").then((ok) => { if (!ok) return; LIVE.boost = false; run(async () => { await api({ action: "live_boost", gameId: S.G.game.id, playerId: pid }); await loadGame(S.G.game.id); }); }); return; }
+    if (LIVE.sub && S2.out?.[pid] === "red") { LIVE.sub = null; renderLive(); return toast("Un joueur expulsé ne peut pas être remplacé.", true); }
     if (LIVE.sub) { const nb = S.G.pl.find((x) => x.id === LIVE.sub); askConfirm(`Remplacer ${p.name} par ${nb?.name} ? (${3 - S2.subs} remplacement(s) restant(s))`, "Remplacer").then((ok) => { const sp = LIVE.sub; LIVE.sub = null; if (!ok) return renderLive(); run(async () => { await api({ action: "live_sub", gameId: S.G.game.id, line, index: idx, playerId: sp }); await loadGame(S.G.game.id); }); }); return; }
     const role = liveRole(P); if (!role) return;
-    if (S2.spent.includes(pid) || !lineRoles[role].includes(line)) return toast(S2.spent.includes(pid) ? "Ce joueur a déjà joué : il est grisé." : role === "att" ? "Seuls les milieux et attaquants peuvent attaquer." : "Seuls le gardien, les défenseurs et les milieux peuvent défendre.", true);
+    if (S2.spent.includes(pid) || !lineOk(P, S2, role, line)) return toast(S2.spent.includes(pid) ? "Ce joueur a déjà joué : il est grisé." : role === "att" ? "Seuls les milieux et attaquants peuvent attaquer." : "Seuls le gardien, les défenseurs et les milieux peuvent défendre.", true);
     const k = LIVE.sel.indexOf(pid);
     if (k >= 0) LIVE.sel.splice(k, 1); else if (LIVE.sel.length < 3) LIVE.sel.push(pid); else return toast("3 joueurs au maximum.", true);
     V.liveCache = ""; renderLive();
@@ -1841,6 +1859,7 @@ $viewer.addEventListener("drop", (e) => {
     e.preventDefault(); const sp = BDRAG; BDRAG = null; document.body.classList.remove("benchdrag");
     const P = liveMine(); if (!liveOk(P) || P.stage === "done") return;
     const S2 = P.side[UID()], p = liveSnapById(S2, t.dataset.pid), nb = S.G.pl.find((x) => x.id === sp), line = t.dataset.line, idx = +t.dataset.i;
+    if (S2.out?.[t.dataset.pid] === "red") return toast("Un joueur expulsé ne peut pas être remplacé.", true);
     if (S2.subs >= 3) return toast("Tu as déjà utilisé tes 3 remplacements.", true);
     askConfirm(`Remplacer ${p?.name} par ${nb?.name} ? (${3 - S2.subs} remplacement(s) restant(s))`, "Remplacer").then((ok) => { if (!ok) return; run(async () => { await api({ action: "live_sub", gameId: S.G.game.id, line, index: idx, playerId: sp }); await loadGame(S.G.game.id); }); });
     return;

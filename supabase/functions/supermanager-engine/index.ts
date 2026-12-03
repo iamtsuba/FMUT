@@ -583,7 +583,14 @@ function liveRefresh(game: any, P: any, pl: any[]) {
 }
 const elig = (P: any, uid: string, role: "att" | "def") => {
   const S = P.side[uid], ids: string[] = role === "att" ? [...S.lineup.mid, ...S.lineup.att] : [S.lineup.gk, ...S.lineup.def, ...S.lineup.mid];
-  return ids.filter((id) => !S.spent.includes(id));
+  const free = ids.filter((id) => !S.spent.includes(id));
+  // « Dernier corner, dernière chance » : plus aucun milieu ni attaquant, et l'adversaire n'a plus personne pour défendre
+  // → le gardien ou les défenseurs restants peuvent monter marquer.
+  if (role === "att" && !free.length) {
+    const O = P.side[otherId(P, uid)];
+    if (O && ![O.lineup.gk, ...O.lineup.def, ...O.lineup.mid].some((id: string) => !O.spent.includes(id))) return [S.lineup.gk, ...S.lineup.def].filter((id: string) => !S.spent.includes(id));
+  }
+  return free;
 };
 function canSub(P: any, uid: string, pl: any[]) {
   if (isGhost(uid)) return false;
@@ -687,7 +694,8 @@ function engage(game: any, P: any, uid: string, ids: string[], role: "att" | "de
   const S = P.side[uid], { L, cap } = lineupOf(game, P, uid, pl);
   const line: Record<string, string> = { [L.gk.id]: "GK" };
   L.def.forEach((p: any) => (line[p.id] = "DEF")); L.mid.forEach((p: any) => (line[p.id] = "MID")); L.att.forEach((p: any) => (line[p.id] = "ATT"));
-  const allowed = role === "att" ? [...L.mid, ...L.att] : [L.gk, ...L.def, ...L.mid];
+  const lastChance = role === "att" && !L.mid.concat(L.att).some((p: any) => !S.spent.includes(p.id)) && elig(P, uid, "att").length > 0;
+  const allowed = role === "att" ? [...L.mid, ...L.att, ...(lastChance ? [L.gk, ...L.def] : [])] : [L.gk, ...L.def, ...L.mid];
   const uniq = [...new Set(ids)];
   if (uniq.length > MAX_ENGAGE || (uniq.length < 1 && !(role === "def" && !elig(P, uid, "def").length))) fail(`Choisis de 1 à ${MAX_ENGAGE} joueurs.`);
   if (role === "def") {
@@ -703,7 +711,7 @@ function engage(game: any, P: any, uid: string, ids: string[], role: "att" | "de
   const tactic = uniq.length ? (TACTICS[S.tactic] as any)[role] : 0;
   const card = uniq.length && !S.cardDone[role] ? S.card?.mods?.[role] ?? 0 : 0;
   const staff = uniq.length ? (S.playing?.mods?.[role] ?? 0) + (S.playing?.reroll ?? 0) : 0;
-  return { ids: uniq, parts, sum, links, linkSum, tactic, card, staff, total: Math.max(0, round1(sum + linkSum + tactic + card + staff)), tie: !!S.playing?.tie };
+  return { ids: uniq, parts, sum, links, linkSum, tactic, card, staff, total: Math.max(0, round1(sum + linkSum + tactic + card + staff)), tie: !!S.playing?.tie, last: lastChance || undefined };
 }
 function commit(P: any, uid: string, role: "att" | "def", e: any) {
   const S = P.side[uid];
@@ -720,6 +728,7 @@ async function doAttack(game: any, P: any, uid: string, ids: string[], pl: any[]
   const e = engage(game, P, uid, ids, "att", pl);
   commit(P, uid, "att", e);
   P.cur = { atk: e }; P.stage = "defense"; P.turn = otherId(P, uid); P.passes = 0;
+  if (e.last) await addLog(game.id, `⏱️ Dernier corner, dernière chance ! ${P.side[uid].name} lance ses derniers joueurs à l'attaque.`, "match");
   await addLog(game.id, `🗡️ ${P.side[uid].name} attaque avec ${e.parts.map((x: any) => x.name).join(", ")} : total ${e.total}.`, "match");
 }
 async function doDefend(game: any, P: any, uid: string, ids: string[], pl: any[]) {
@@ -794,6 +803,7 @@ async function liveSub(game: any, uid: string, line: string, index: number, play
   if ([L.gk, ...L.def, ...L.mid, ...L.att].includes(playerId)) fail("Ce joueur est déjà sur le terrain.");
   if (S.spent.includes(playerId)) fail("Ce joueur a déjà joué : il ne peut plus rentrer.");
   if (S.subs >= MAX_SUBS) fail(`Tu as déjà utilisé tes ${MAX_SUBS} remplacements.`);
+  if (S.out?.[line === "gk" ? L.gk : L[line][index]] === "red") fail("Un joueur expulsé ne peut pas être remplacé.");
   if (P.cur?.atk?.ids.includes(line === "gk" ? L.gk : L[line][index]) && P.turn !== uid) { /* joueur engagé : le remplacer reste possible */ }
   if (line === "gk") L.gk = playerId; else L[line][index] = playerId;
   S.subs += 1;
@@ -1083,7 +1093,7 @@ async function finishLive(game: any) {
       power: S.pow ? { mid: round1(S.pow.mid), att: round1(S.pow.att), def: round1(S.pow.def) } : { mid: 0, att: 0, def: 0 },
       points: pts[i], injury: injuries[i],
     });
-    const turns = P.turns.map((t: any) => ({ n: t.n, att: t.att === P.ids.a ? "a" : "b", a: { names: t.a.parts.map((x: any) => x.name), total: t.a.total }, d: { names: t.d.parts.map((x: any) => x.name), total: t.d.total }, goal: t.goal, var: !!t.var }));
+    const turns = P.turns.map((t: any) => ({ n: t.n, att: t.att === P.ids.a ? "a" : "b", a: { names: t.a.parts.map((x: any) => x.name), total: t.a.total, last: !!t.a.last }, d: { names: t.d.parts.map((x: any) => x.name), total: t.d.total }, goal: t.goal, var: !!t.var }));
     await must(admin.from(T.ma).insert({ game_id: game.id, season: game.season, round: game.round, home_id: ua, away_id: ub, goals_home: ga, goals_away: gb, detail: { v: 2, live: true, mid: P.mid, turns, a: side(A, ua, 0), b: side(B, ub, 1) } }));
     await addLog(game.id, `Journée ${game.round} : ${A.name} ${ga}-${gb} ${B.name}`, "match");
   }

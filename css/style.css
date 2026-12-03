@@ -766,3 +766,5 @@ body.benchdrag .livepitch .tok.lt[draggable="true"]{outline:2px dashed var(--gol
 .capslot .capp span{font-size:14px}
 .tok .capb{position:absolute;top:-6px;right:-6px;z-index:5;width:22px;height:22px;border-radius:50%;background:var(--gold,#f5c542);color:#10131f;font-weight:900;font-size:13px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #10131f}
 .actbar{justify-content:center}
+
+.atkfx.lastfx .atkt{font-size:40px;color:#ff8a4c;text-shadow:0 0 26px #ff5a1faa}
