@@ -1126,6 +1126,7 @@ function renderLive() {
 }
 // Buts : animation quand un tour se termine par un but
 // Dernier tour du match : le match est déjà terminé côté serveur, on rejoue ses buts restants AVANT le score et le résumé
+const GS = {}, AS = {}, DS = {};
 async function playLastGoals() {
   const L = GS.last, G = S.G;
   if (!L || !G || L.id !== G.game.id || GS[L.key] === undefined) return;
