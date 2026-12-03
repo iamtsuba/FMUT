@@ -87,6 +87,8 @@ async function api(body, retry = true) {
   if (data?.error) throw new Error(data.error);
   return data;
 }
+// Efface les animations en cours, mais jamais une boîte de confirmation (sinon l'action en attente est perdue)
+const clearFx = () => document.querySelectorAll("#dicefx:not(.askfx)").forEach((x) => x.remove());
 const run = async (fn) => { try { await fn(); } catch (e) { toast(e.message, true); } };
 const me = () => S.G.gps.find((g) => g.user_id === UID());
 const gpOf = (uid) => S.G.gps.find((g) => g.user_id === uid);
@@ -1075,7 +1077,7 @@ function midSide(P, key, base, linkStart) {
 }
 function showMidDuel(P) {
   return new Promise((resolve) => {
-    document.getElementById("dicefx")?.remove();
+    clearFx();
     const A = midSide(P, "a", 0, 1.3), B = midSide(P, "b", 0, 1.3), tEnd = Math.max(A.tEnd, B.tEnd) + 0.7, wId = P.mid.winner, wS = P.side[wId], bv = wS.boost?.value ?? 1;
     const rare = ["", "r1", "r2", "r3", "r4"][bv];
     const el = document.createElement("div");
@@ -1200,7 +1202,7 @@ async function playLastStep() {
 // Animation « Attaque lancée ! » : les cartes qui attaquent et leurs liens
 function showAttack(o) {
   return new Promise((resolve) => {
-    document.getElementById("dicefx")?.remove();
+    clearFx();
     const el = document.createElement("div");
     el.id = "dicefx"; el.className = "solid atkfx" + (o.def ? " deffx" : "");
     el.innerHTML = `<div class="dbox"><div class="atkt">${o.def ? "🛡️ Défense en place !" : "🗡️ Attaque lancée !"}</div><div class="gwho atkwho">${esc(o.team)}</div>
@@ -1448,7 +1450,7 @@ async function playDiceEvents() {
 
 function showVar(v) {
   return new Promise((resolve) => {
-    document.getElementById("dicefx")?.remove();
+    clearFx();
     const el = document.createElement("div");
     el.id = "dicefx"; el.className = "solid varfx";
     el.innerHTML = `<div class="dbox"><div class="vartv"><div class="vscreen"><span class="vtag">VAR</span><div class="vref">🧑‍⚖️</div><div class="vwhistle">📣</div></div><div class="vstand"></div></div><div class="vbut">${esc(v.text)}</div><div class="gwho">${esc(v.who)}</div></div>`;
@@ -1461,7 +1463,7 @@ function showVar(v) {
 }
 function showGoal(scorer, nmA, nmB, ga, gb) {
   return new Promise((resolve) => {
-    document.getElementById("dicefx")?.remove();
+    clearFx();
     const el = document.createElement("div");
     el.id = "dicefx"; el.className = "solid goalfx";
     el.innerHTML = `<div class="dbox"><div class="goalscene"><div class="gnet"></div><div class="gpost l"></div><div class="gpost r"></div><div class="gbar"></div><div class="gball">⚽</div></div><div class="gbut">BUT !</div><div class="gwho">${esc(scorer)}</div><div class="gscore"><span>${esc(nmA)}</span> <b>${ga}</b> – <b>${gb}</b> <span>${esc(nmB)}</span></div></div>`;
@@ -1474,9 +1476,9 @@ function showGoal(scorer, nmA, nmB, ga, gb) {
 }
 function askConfirm(text, yes = "Confirmer") {
   return new Promise((resolve) => {
-    document.getElementById("dicefx")?.remove();
+    document.querySelectorAll("#dicefx.askfx").forEach((x) => x.remove());
     const el = document.createElement("div");
-    el.id = "dicefx"; el.className = "solid";
+    el.id = "dicefx"; el.className = "solid askfx";
     el.innerHTML = `<div class="dbox ntc" style="cursor:default"><div class="ntcb">${esc(text)}</div><div class="row" style="justify-content:center;gap:10px;margin-top:18px"><button class="ok" data-y="1">${esc(yes)}</button><button class="ghost" data-y="0">Annuler</button></div></div>`;
     document.body.appendChild(el);
     el.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; el.remove(); resolve(b.dataset.y === "1"); });
@@ -1493,7 +1495,7 @@ function boostCard(text) {
 }
 function showNotice(text) {
   return new Promise((resolve) => {
-    document.getElementById("dicefx")?.remove();
+    clearFx();
     const el = document.createElement("div");
     el.id = "dicefx"; el.className = "solid";
     el.innerHTML = `<div class="dbox ntc"><div class="ntcb">${esc(text)}</div><div class="dhint muted small">Clique pour continuer</div></div>`;
@@ -1506,7 +1508,7 @@ function showNotice(text) {
 }
 function showTrain(c) {
   return new Promise((resolve) => {
-    document.getElementById("dicefx")?.remove();
+    clearFx();
     const el = document.createElement("div");
     el.id = "dicefx"; el.className = "solid";
     const mk = (r) => pcard({ name: c.name, position: c.position, rating: r, owner_id: UID(), injured: 0 }, { full: true });
@@ -1529,7 +1531,7 @@ function showTrain(c) {
 }
 function showDice(groups, title, hold = 1800, hand = false) {
   return new Promise((resolve) => {
-    document.getElementById("dicefx")?.remove();
+    clearFx();
     const el = document.createElement("div");
     el.id = "dicefx";
     el.innerHTML = `<div class="dbox">${hand ? `<div class="handfx">✊</div>` : ""}<div class="dtitle">${esc(title || "🎲")}</div><div class="dgrps">${groups.map((g) => `<div class="dgrp"><div class="dlbl">${esc(g.label)}</div><div class="drow">${g.dice.map((d) => `<div class="die f${d.f} roll" data-f="${d.f}" data-v="${d.v}"><b>?</b></div>`).join("")}</div><div class="dsum"></div></div>`).join("")}</div><div class="dhint muted small">Clique pour continuer</div></div>`;
