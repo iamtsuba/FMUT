@@ -177,7 +177,7 @@ export const RULES_SECTIONS = [
     <table class="rtab"><tr><th>Dé 2 (après le dé de l'adversaire)</th><th>Effet</th></tr>
     <tr><td>1</td><td>+1 pour <b>chaque joueur</b> de ton équipe, jusqu'à la fin du match.</td></tr>
     <tr><td>2, 4, 5</td><td>Il ne se passe rien.</td></tr>
-    <tr><td>3</td><td>📺 <b>Carte VAR</b> (dans ton Staff, valable pour ce match) : elle <b>annule un but encaissé</b>. À jouer juste après le but, avant ta prochaine attaque. Animation « BUT ANNULÉ ».</td></tr>
+    <tr><td>3</td><td>📺 <b>Carte VAR</b> (dans ton Staff, valable pour ce match) : elle <b>annule un but encaissé</b>. À jouer sur le dernier but encaissé, tant qu'aucun nouveau tour n'a été joué (même si la main est déjà passée à l'adversaire). Animation « BUT ANNULÉ ».</td></tr>
     <tr><td>6</td><td>Un de tes joueurs grisés <b>revient sur le terrain</b> : tu le choisis.</td></tr></table>
     <p>Un joueur écarté est grisé et marqué (🩹 / 🚑 / 🟥) ; seul un remplaçant peut prendre sa place. Quand un dé demande un choix à l'adversaire, le match attend sa décision.</p>
     <p><b>Absences</b> : blessure légère = ce match ; carton rouge = ce match et le suivant ; blessure grave = jusqu'à la fin de la saison. Un joueur absent ne peut pas être aligné. Il n'existe aucune autre blessure dans le jeu.</p>` },

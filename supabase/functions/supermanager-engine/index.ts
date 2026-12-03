@@ -909,7 +909,7 @@ async function liveVar(game: any, uid: string) {
   if (P.stage === "done") fail("Ton match est terminé.");
   if (!S.staff.some((c: Staff) => c.k === "var")) fail("Tu n'as pas de carte VAR.");
   const t = P.turns[P.turns.length - 1];
-  if (!t || !t.goal || t.def !== uid || t.var || P.stage !== "attack" || P.attacker !== uid) fail("La VAR s'utilise juste après un but encaissé, avant ta prochaine attaque.");
+  if (!t || !t.goal || t.def !== uid || t.var) fail("La VAR s'utilise sur le dernier but encaissé, tant qu'aucun nouveau tour n'a été joué.");
   t.goal = false; t.var = true; P.goals[keyOf(P, t.att)] -= 1;
   S.staff = S.staff.filter((c: Staff) => c.k !== "var");
   pushEvent(game, uid, "📺 VAR", []);

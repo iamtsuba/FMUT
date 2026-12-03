@@ -1041,8 +1041,8 @@ function liveCtl(P) {
     parts.unshift(pq.by === me ? `<div class="lsec dicepick"><b>🎲 Clique sur le joueur à ${KT[pq.kind]}</b>${pq.kind === "return" ? " (un de tes joueurs grisés)" : pq.of === me ? " (un de tes joueurs)" : " (un joueur adverse)"}.</div>` : `<div class="lsec muted small">⏳ ${esc(P.side[pq.by]?.name || "L'adversaire")} doit choisir un joueur (dé).</div>`);
   }
   if (S2.staff.some((c) => c.k === "var")) {
-    const t = P.turns[P.turns.length - 1], can = t && t.goal && t.def === me && !t.var && P.stage === "attack" && P.attacker === me;
-    parts.push(`<div class="lsec"><button class="lchip boostbtn" data-act="livevar" ${can ? "" : "disabled"}>📺 Carte VAR ${can ? "— annuler le but encaissé" : "(juste après un but encaissé)"}</button></div>`);
+    const t = P.turns[P.turns.length - 1], can = t && t.goal && t.def === me && !t.var && P.stage !== "done";
+    parts.push(`<div class="lsec"><button class="lchip boostbtn" data-act="livevar" ${can ? "" : "disabled"}>📺 Carte VAR ${can ? "— annuler le but encaissé" : "(sur le dernier but encaissé)"}</button></div>`);
   }
   // Carte Boost
   if (S2.boost && !S2.boost.used) parts.push(`<div class="lsec"><button class="lchip boostbtn ${LIVE.boost ? "on" : ""}" data-act="liveboostmode">⚡ Carte Boost +${S2.boost.value} ${LIVE.boost ? "— clique sur un de tes joueurs" : "(à poser sur un joueur)"}</button></div>`);
