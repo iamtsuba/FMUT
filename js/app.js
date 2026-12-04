@@ -925,14 +925,14 @@ function miniBoard() {
   const full = myRoster().length >= 22;
   // ----- Marché : propositions ouvertes à tous (ventes et prêts proposés par les autres managers) -----
   const items = [];
-  for (const o of M0.offers) if (!o.to && o.from !== UID()) items.push({ k: "sale", act: "miniaccept", id: o.id, from: o.from, pids: o.give.pids, price: o.want.money, n: o.give.pids.length });
-  for (const r of reqs) if (r.from === r.owner && !r.to && r.from !== UID()) items.push({ k: r.kind, act: "loanaccept", id: r.id, from: r.from, pids: [r.pid], price: r.price, n: 1 });
+  for (const o of M0.offers) if (!o.to) items.push({ k: "sale", act: "miniaccept", id: o.id, from: o.from, pids: o.give.pids, price: o.want.money, n: o.give.pids.length });
+  for (const r of reqs) if (r.from === r.owner && !r.to) items.push({ k: r.kind, act: "loanaccept", id: r.id, from: r.from, pids: [r.pid], price: r.price, n: 1 });
   const tile = (it) => {
     const cost = it.k === "sale" ? Number(it.price) : 0, short = it.k === "sale" && Number(g.budget) < cost, sq = myRoster().length + it.n > 22;
-    const dis = short || sq;
+    const own = it.from === UID(), dis = short || sq || own;
     return `<div class="mktile ${it.n > 1 ? "multi" : ""}"><div class="mkc">${it.pids.map((id) => { const p = byId(id); return p ? pcard(p, { full: true, size: "tiny" }) : ""; }).join("")}</div>
-      <div class="mkfrom small muted">${esc(clubName(it.from))}</div>
-      <button class="mkbtn ${MK[it.k][0]}" data-act="${it.act}" data-id="${it.id}" ${dis ? "disabled" : ""} title="${esc(short ? "Budget insuffisant" : sq ? "Effectif complet (22 joueurs)" : mkHelp(it.k, it.price))}">${mkLabel(it.k, it.price)}</button></div>`;
+      <div class="mkfrom small muted">${own ? "Mon offre" : esc(clubName(it.from))}</div>
+      <button class="mkbtn ${MK[it.k][0]}" data-act="${it.act}" data-id="${it.id}" ${dis ? "disabled" : ""} title="${esc(own ? "Ton offre : annule-la dans « Offres faites »" : short ? "Budget insuffisant" : sq ? "Effectif complet (22 joueurs)" : mkHelp(it.k, it.price))}">${mkLabel(it.k, it.price)}</button></div>`;
   };
   // ----- Offres reçues / faites -----
   const pn = (id) => { const p = byId(id); return p ? `${pcard(p, { size: "tiny" })}` : "?"; };
