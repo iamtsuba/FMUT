@@ -51,7 +51,7 @@ const GUIDE = {
   invest: { ico: "🏗️", title: "Intersaison · étape 4/5 — Investissements", what: "Améliore les infrastructures de ton club. Ce sont des gains durables, mais tu ne peux en améliorer que 2 sur 4 à chaque intersaison.", todo: "Coche au maximum 2 bâtiments à améliorer, puis valide.", more: ["Coût : 20 M€ (niveau 1), 35 M€ (niveau 2), 50 M€ (niveau 3).", "Stade : +15 M€ de revenus par saison et par niveau (0, 15, 30, 45). Entraînement : plus de joueurs entraînés. Recruteurs : plus de tirages de joueurs.", "Coaching : dès que tu le coches, on te propose des cartes Staff (2 pour le niveau 1, 3 pour le niveau 2, 4 pour le niveau 3). Tu peux en acheter 0 ou 1 ; elle reste à toi, avant ou pendant tes matchs, tant que tu ne l'as pas jouée.", "Niveau maximum : 3."] },
   deadline: { ico: "⚡", title: "Intersaison · étape 5/5 — Dernier jour du mercato", what: "Chaque manager choisit à son tour un poste : un joueur (note de 1 à 10) est alors mis aux enchères en direct pendant 30 secondes. Celui qui propose le plus l'emporte et le paie.", todo: "Quand c'est ton tour, choisis un poste. Sur chaque enchère, tu peux surenchérir tant que le chrono tourne. Le bouton « Pas intéressé » te retire de l'enchère : si tous les managers (sauf celui qui mène) passent, elle se termine aussitôt.", more: ["Chaque manager joue un tour, dans l'ordre Joueur 1, 2, 3… puis le Joueur 1 rejoue : lui seul a 2 tours.", "Dans les 10 dernières secondes, chaque nouvelle enchère remet le chrono à 10 secondes, jusqu'à ce qu'il y ait un gagnant.", "Tu ne peux pas enchérir au-delà de ton budget, ni mener deux fois de suite contre toi-même.", "À chaque nouvelle saison, l'ordre tourne : le Joueur 1 devient le dernier, le Joueur 2 devient Joueur 1, etc.", "Si personne n'enchérit, le joueur repart sans club."] },
   match: { ico: "⚽", title: "La saison : prépare ton match", what: "Choisis ta formation, place tes 11 joueurs sur le terrain et choisis ta tactique. Tout est secret jusqu'au coup de sifflet, puis le match se joue en direct, tour par tour, en trois confrontations.", todo: "1) Choisis une formation. 2) Clique un joueur puis un emplacement (ou glisse-dépose). 3) Choisis une tactique. 4) Valide.", more: ["Trois confrontations : milieu contre milieu, ton attaque contre leur défense, leur attaque contre ta défense. L'équipe à domicile lance ses dés en premier.","Avant de lancer tes dés : 1 changement de système (modifiable ou annulable tant que tu n'as pas lancé tes dés) et 2 remplacements max par match (glisser-déposer ; réorganiser les titulaires est gratuit), et une carte Staff (si tu en as achetée).","Le vainqueur du milieu choisit qui lance en premier au duel suivant.", "Dans chacune : puissance de la ligne + bonus de tactique + bonus de carte + 2 dés. Le plus haut total marque un but.", "Un joueur hors de son poste perd 2 points de note (3 dans les buts).", "Victoire = 3 points, nul = 1, défaite = 0. Une saison = des matchs aller (chacun affronte chaque autre manager), un Mini-Mercato, puis les matchs retour.", "Le manager qui ne joue pas une journée (nombre impair de joueurs) assiste au match en spectateur : une fois par match, il peut cliquer sur un titulaire pour lui donner +1. Ce joueur aura −1 à son prochain match.", "Les blessures et expulsions n'existent que par les dés du match (dé 1 et dé 2) : aucune blessure au hasard après un match."] },
-  mini: { ico: "🤝", title: "Mini-Mercato : vendre et échanger", what: "Les matchs aller sont terminés. Avant les matchs retour, vous pouvez vous vendre des joueurs à prix fixe ou vous proposer des échanges : un ou plusieurs joueurs + de l'argent contre un ou plusieurs joueurs + de l'argent.", todo: "Crée une offre (à un manager précis, ou à tout le monde pour une vente à prix fixe), accepte celles qu'on te fait, puis clique sur « J'ai terminé ».", more: ["Une offre ouverte à tous propose un joueur contre un prix fixe : le premier manager qui l'accepte l'achète.", "Un échange est adressé à un manager précis : il peut l'accepter ou la refuser.", "Après un accord, il doit rester à chaque club entre 11 et 22 joueurs dont au moins un gardien, et personne ne peut être dans le rouge.", "Les matchs retour commencent quand tous les managers ont terminé."] },
+  mini: { ico: "🤝", title: "Mini-Mercato : acheter, vendre, échanger, prêter", what: "Les matchs aller sont terminés. Avant les matchs retour, les managers se vendent des joueurs à prix fixe, s'échangent des joueurs et de l'argent, ou se prêtent des joueurs pour la saison (+1 à la note pendant le prêt et +1 au retour).", todo: "Prends un joueur sur le marché (à gauche) ou fais une offre (à droite), accepte celles qu'on te fait, puis clique sur « J'ai terminé ».", more: ["Le marché (à gauche) affiche les propositions ouvertes à tous : bouton vert = vente, orange = prêt avec obligation d'achat, jaune = prêt avec option d'achat, bleu clair = prêt simple. Le premier qui clique l'obtient.", "À droite : « Faire une offre » (achat/échange, prêt avec option, prêt avec obligation, prêt simple), « Offres reçues » et « Offres faites ».", "Un échange ou un prêt adressé à un manager précis apparaît dans ses offres reçues : il peut l'accepter ou le refuser.", "Après un accord, il doit rester à chaque club entre 11 et 22 joueurs dont au moins un gardien, et personne ne peut être dans le rouge.", "Un joueur prêté ne peut être ni vendu ni échangé. Les matchs retour commencent quand tous les managers ont terminé."] },
   finished: { ico: "🏆", title: "Partie terminée", what: "Un manager a atteint la gloire cible ou gagné 3 titres.", todo: "Tu peux revoir tous les matchs dans l'onglet Résultats.", more: [] },
 };
 
@@ -321,9 +321,16 @@ function render() {
   else $app.innerHTML = homeView();
   renderDrafter();
   renderLive();
+  centerActbar();
   if (pst) { const pb = document.querySelector(".popbody"); if (pb) pb.scrollTop = pst; }
   if (pq0) { const q = document.getElementById("rulesq"); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
 }
+
+function centerActbar() {
+  const mc = document.querySelector(".mainc");
+  if (mc) { const r = mc.getBoundingClientRect(); document.documentElement.style.setProperty("--abx", Math.round(r.left + r.width / 2) + "px"); }
+}
+window.addEventListener("resize", centerActbar);
 
 function authView() {
   return `<div class="card" style="max-width:480px;margin:60px auto">
@@ -455,6 +462,7 @@ function topActs() {
 function todoLine() {
   const { game } = S.G, g = GUIDE[game.phase], gp = me();
   if (!g || ["lobby", "draft", "deadline"].includes(game.phase)) return "";
+  if (gp?.ready && WAITING.includes(game.phase)) return "";
   let todo = g.todo;
   if (game.phase === "training") todo = `Tu peux entraîner <b>${1 + gp.lvl_training}</b> joueur(s). ${g.todo}`;
   if (game.phase === "scouting") todo = `Tu as <b>${1 + gp.lvl_scouting}</b> tirage(s) de joueur. ${g.todo}`;
@@ -503,7 +511,7 @@ function gameView() {
   const tabBody = tabEff === "squad" ? squadPanel() : tabEff === "calendar" ? calendarPanel() : tabEff === "results" ? resultsPanel() : tabEff === "rank" ? standings() : null;
   return `<div class="layout3 ${lobby ? "nolobby" : ""}">${lobby ? "" : `<div class="lside">${leftPanel()}</div>`}<div class="mainc">
     <div class="row sp" style="margin-bottom:10px"><div><a href="#/">← Mes parties</a> &nbsp; ${lobby ? "" : topActs()}</div><div>${game.host_id === UID() ? `<button class="danger" data-act="delgame" data-id="${game.id}" data-code="${esc(game.code)}">🗑 Supprimer la partie</button> &nbsp; ` : ""}<span class="muted">Code</span> <b style="font-size:18px;letter-spacing:.15em">${esc(game.code)}</b></div></div>
-    ${lobby ? "" : stepper()}
+    ${lobby ? "" : stepper()}${lobby ? "" : waitBar()}
     ${lobby || early ? "" : `<div class="tabs">${[["play", "🏠 Accueil"], ["squad", "🧑‍🤝‍🧑 Effectif"], ["calendar", "📅 Calendrier"], ["results", "📊 Résultats"], ["rank", "🏆 Classement"]].map(([k, l]) => `<button data-act="tab" data-tab="${k}" class="${tabEff === k ? "on" : ""}">${l}</button>`).join("")}</div>`}
     ${early ? todoLine() + phasePanel() : tabBody ?? (inMatch ? matchStatus() : todoLine() + phasePanel())}
   </div><div class="side">${logBox()}</div></div>${popupBox()}`;
@@ -555,11 +563,19 @@ function phasePanel() {
   return ({ lobby: lobbyPanel, order: orderPanel, colors: colorsPanel, draft: draftPanel, finance: financePanel, training: trainingPanel, scouting: scoutingPanel, invest: investPanel, deadline: deadlinePanel, mini: miniPanel, match: matchStatus, finished: finishedPanel }[game.phase] || (() => ""))();
 }
 const hostForce = () => (S.G.game.host_id === UID() ? `<button data-act="force" title="Résout la phase avec les choix déjà enregistrés (composition auto pour les absents)">⏩ Forcer la suite (hôte)</button>` : "");
-function waitBox(extra = "") {
-  return `<div class="card"><h2>✅ Tes choix sont enregistrés</h2>${extra}
-    <p class="muted">La phase se résout quand tous les managers sont prêts :</p>
-    <div class="row">${S.G.gps.map((g) => `<span class="pill ${g.ready ? "ok" : "wait"}"><span class="dot" style="background:${esc(g.color)}"></span>${esc(g.club_name)} ${g.ready ? "✓" : "…"}</span>`).join("")}</div>
-    <div class="row" style="margin-top:14px"><button data-act="unready">✏️ Modifier mes choix</button>${hostForce()}</div></div>`;
+const WAITING = ["finance", "training", "scouting", "invest", "mini", "match"];
+// Les statuts « en attente des managers » sont regroupés en haut de page (plus de panneau dans le centre)
+function waitBox() { return ""; }
+function waitBar() {
+  const { game, gps } = S.G, ph = game.phase, g = me(), F = game.state.finance;
+  if (!g || game.state.dice || game.state.live || !WAITING.includes(ph)) return "";
+  let items, label;
+  if (ph === "finance" && F?.stage === "sell") { items = F.need.map((u) => ({ u, ok: !!F.sold[u] })); label = "⚠️ Ventes forcées : en attente de"; }
+  else if (ph === "finance" && F?.stage === "loan") { items = [...new Set((game.state.loans || []).map((l) => l.borrower))].map((u) => ({ u, ok: false })); label = "🤝 Décisions de prêt : en attente de"; }
+  else if (ph === "finance" && !["paid", "market"].includes(F?.stage)) return "";
+  else { items = gps.map((x) => ({ u: x.user_id, ok: x.ready })); label = g.ready ? "✅ Tes choix sont enregistrés — en attente des autres" : "⏳ Validation des managers"; }
+  const canBack = g.ready && !(ph === "finance" && F?.stage !== "paid");
+  return `<div class="waitbar"><span class="wlab">${label}</span>${items.map(({ u, ok }) => { const x = gpOf(u); return `<span class="pill ${ok ? "ok" : "wait"}"><span class="dot" style="background:${esc(x?.color)}"></span>${esc(x?.club_name)} ${ok ? "✓" : "…"}</span>`; }).join("")}<span class="grow"></span>${ph === "scouting" ? loanBtn() : ""}${canBack ? `<button data-act="unready">✏️ Modifier mes choix</button>` : ""}${hostForce()}</div>`;
 }
 const readyBtn = (label = "Valider et être prêt", dis = false) => `<button class="ok" data-act="submit" ${dis ? "disabled" : ""}>${label}</button>`;
 function posFilter() {
@@ -573,7 +589,8 @@ function lobbyPanel() {
     <div class="card"><h2>Managers (${gps.length}/${game.settings.maxPlayers})</h2>
       <table>${gps.map((g) => `<tr><td><span class="dot" style="background:${esc(g.color)}"></span><b>${esc(g.club_name)}</b></td><td>${esc(g.display_name)}</td><td>${g.user_id === game.host_id ? "👑 hôte" : ""}</td></tr>`).join("")}</table>
       <p class="muted small">Budget de départ : ${game.settings.startBudget} M€ · gloire à atteindre : ${game.settings.targetGloire} · ou 3 titres de champion · joueurs ${game.settings.realPlayers ? "réels" + (game.settings.championshipLabel ? " (" + esc(game.settings.championshipLabel) + ")" : "") : "fictifs"}.</p>
-      <div class="row">${host ? `<button class="ok" data-act="start" ${gps.length < 2 ? "disabled" : ""}>Lancer la partie</button>` : `<span class="muted">En attente du lancement par l'hôte…</span><button data-act="leave">Quitter</button>`}</div></div>`;
+      ${host ? "" : `<div class="row"><span class="muted">En attente du lancement par l'hôte…</span><button data-act="leave">Quitter</button></div>`}</div>
+    ${host ? `<div class="actbar"><button class="ok" data-act="start" ${gps.length < 2 ? "disabled" : ""}>Lancer la partie</button></div>` : ""}`;
 }
 
 const jLabel = (uid) => { const o = S.G.game.state.seasonOrder || S.G.game.state.draft?.order || S.G.game.state.order?.final; const k = o ? o.indexOf(uid) : -1; return k >= 0 ? `J${k + 1}` : ""; };
@@ -598,8 +615,9 @@ function orderPanel() {
       const r = o.rolls[u]; const pr = prev?.rolls?.[u];
       return `<tr class="${u === UID() ? "me" : ""}"><td><b>${tied ? `${pos}-${pos + o.groups[gi].length - 1}` : "J" + pos}</b></td><td><span class="dot" style="background:${esc(c?.color)}"></span>${esc(c?.club_name)}</td>
         <td style="font-size:30px">${tied ? (r ? DICE[r] : `<span class="muted small">à lancer…</span>`) : DICE[pr] || ""}</td><td>${tied ? "" : `<span class="pill ok">placé</span>`}${tied && prev ? ` <span class="muted small">égalité (précédent : ${pr ?? "-"})</span>` : ""}</td></tr>`; }).join("")}</table>
-    <div class="row" style="margin-top:12px">${mustRoll ? `<button class="ok" data-act="roll" style="font-size:18px;padding:12px 24px">🎲 Lancer mon dé</button>` : `<span class="muted">${nextRoller ? `C'est à <b>${esc(gpOf(nextRoller)?.club_name)}</b> de lancer le dé…` : "En attente…"}</span>`}</div>
+    ${mustRoll ? "" : `<div class="row" style="margin-top:12px"><span class="muted">${nextRoller ? `C'est à <b>${esc(gpOf(nextRoller)?.club_name)}</b> de lancer le dé…` : "En attente…"}</span></div>`}
     ${hostForce() ? `<p class="muted small" style="margin-top:12px">Si un manager est absent : ${hostForce()} (lance les dés manquants).</p>` : ""}</div>
+    ${mustRoll ? `<div class="actbar"><button class="ok" data-act="roll">🎲 Lancer mon dé</button></div>` : ""}
     ${o.history.length ? `<div class="card"><h3>Tours précédents</h3>${o.history.map((h, i) => `<div class="small">Tour ${i + 1} : ${Object.entries(h.rolls).map(([u, v]) => `${esc(gpOf(u)?.club_name)} ${DICE[v]}`).join(" · ")}</div>`).join("")}</div>` : ""}`;
 }
 
@@ -661,7 +679,7 @@ function dicePanel() {
     if (mine) {
       const st = steps(mine), n = mine.rolls.length, i = mine.b ? n >> 1 : n, nx = st[n], lb = labels(mine);
       body = `<div style="text-align:left;max-width:560px;margin:12px auto">${mine.rolls.map((r, k) => `<div class="small">${dot(st[k])}<b>${esc(cl(st[k]))}</b> · ${esc(lb[mine.b ? k >> 1 : k])} : 🎲 ${sum(r)}</div>`).join("")}</div>
-        ${nx === uid ? `<p><b>Confrontation ${i + 1}/3 — ${esc(lb[i])}</b></p><p><button class="ok bigdice" data-act="rolldice">🎲 Lancer mes dés</button></p>`
+        ${nx === uid ? `<p><b>Confrontation ${i + 1}/3 — ${esc(lb[i])}</b></p><div class="actbar"><button class="ok" data-act="rolldice">🎲 Lancer mes dés</button></div>`
           : nx ? `<p>Confrontation ${i + 1}/3 — ${esc(lb[i])}</p><p class="muted">C'est à <b>${esc(cl(nx))}</b> de lancer ses dés, tu verras le résultat…</p>`
           : `<p class="ok">Tous les dés de ton match sont lancés ✓ — en attente des autres matchs.</p>`}`;
     } else body = `<p class="muted">Tu n'as pas de match à jouer : en attente des autres managers.</p>`;
@@ -669,7 +687,7 @@ function dicePanel() {
   } else {
     const nx = dc.queue.find((u) => !dc.rolls[u]);
     what = "Entraînement : 2 dés pour chaque joueur entraîné. Les managers lancent à tour de rôle, chacun voit les lancers des autres.";
-    body = `${dc.need[uid] ? (nx === uid ? `<p><button class="ok bigdice" data-act="rolldice">🎲 Lancer mes dés</button></p>` : dc.rolls[uid] ? `<p class="ok">Tes dés sont lancés ✓</p>` : `<p class="muted">C'est à <b>${esc(cl(nx))}</b> de lancer ses dés, puis ce sera ton tour.</p>`) : `<p class="muted">Tu n'as pas de dés à lancer : tu regardes les autres.</p>`}
+    body = `${dc.need[uid] ? (nx === uid ? `<div class="actbar"><button class="ok" data-act="rolldice">🎲 Lancer mes dés</button></div>` : dc.rolls[uid] ? `<p class="ok">Tes dés sont lancés ✓</p>` : `<p class="muted">C'est à <b>${esc(cl(nx))}</b> de lancer ses dés, puis ce sera ton tour.</p>`) : `<p class="muted">Tu n'as pas de dés à lancer : tu regardes les autres.</p>`}
       <div class="row" style="justify-content:center;margin-top:14px">${dc.queue.map((u) => `<span class="pill ${dc.rolls[u] ? "ok" : u === nx ? "wait" : ""}">${dot(u)}${esc(cl(u))} ${dc.rolls[u] ? "✓" : u === nx ? "… à lancer" : "en attente"}</span>`).join("")}</div>`;
   }
   return `<div class="card center"><h2>🎲 Place aux dés !</h2><p class="muted">${what}</p>${body}${hostForce() ? `<p class="muted small" style="margin-top:12px">Si un manager est absent : ${hostForce()}</p>` : ""}</div>`;
@@ -691,25 +709,23 @@ function forcedSellBox() {
 function financePanel() {
   const { game, gps } = S.G, F = game.state.finance, ls = game.state.lastSeason, g = me();
   if (!F) return `<div class="card"><p class="muted">Bilan en préparation…</p></div>`;
-  const pills = (f) => gps.map((x) => `<span class="pill ${f(x) ? "ok" : "wait"}"><span class="dot" style="background:${esc(x.color)}"></span>${esc(x.club_name)} ${f(x) ? "✓" : "…"}</span>`).join("");
   if (F.stage === "loan") {
     const all = game.state.loans || [], mineL = all.filter((l) => l.borrower === UID());
     return `<div class="card"><h2>🤝 Fin des prêts</h2><p class="muted">La saison est terminée : les joueurs prêtés avec option d'achat rentrent dans leur club, sauf si leur emprunteur lève l'option. Un joueur qui rentre gagne encore son bonus de prêt.</p>
       ${mineL.length ? mineL.map((l) => { const can = Number(g.budget) >= l.price; return `<div class="offer"><div><b>${esc(l.name)}</b> (prêté par ${esc(clubName(l.owner))}) · option d'achat <b>${l.price} M€</b> · ton budget ${M(g.budget)} M€</div><div class="row"><button class="ok" data-act="loandecide" data-id="${l.id}" data-buy="1" ${can ? "" : "disabled"}>✓ Lever l'option</button><button data-act="loandecide" data-id="${l.id}" data-buy="0">↩ Rendre le joueur</button></div></div>`; }).join("") : `<p class="muted">Tu n'as pas de décision à prendre.</p>`}
-      <div class="row" style="margin-top:10px">${all.map((l) => `<span class="pill wait">${esc(clubName(l.borrower))} … ${esc(l.name)}</span>`).join("")}</div>${hostForce() ? `<p class="muted small">Si un manager est absent : ${hostForce()}</p>` : ""}</div>`;
+      </div>`;
   }
   if (F.stage === "sell") {
     const mineDone = F.need.includes(UID()) ? F.sold[UID()] : true;
     return `<div class="card"><h2>⚠️ Salaires impayés</h2><p class="muted">${F.need.map((u) => esc(gpOf(u)?.club_name)).join(", ")} doi${F.need.length > 1 ? "vent" : "t"} vendre des joueurs pour pouvoir payer les salaires. Il est impossible d'être dans le rouge.</p>
-      <div class="row">${F.need.map((u) => `<span class="pill ${F.sold[u] ? "ok" : "wait"}">${esc(gpOf(u)?.club_name)} ${F.sold[u] ? "✓ a choisi" : "… choisit ses joueurs"}</span>`).join("")}</div>
-      ${mineDone ? "" : `<p>Une fenêtre s'est ouverte pour sélectionner tes joueurs à vendre.</p>`}${hostForce() ? `<p class="muted small">Si un manager est absent : ${hostForce()}</p>` : ""}</div>`;
+      ${mineDone ? "" : `<p>Une fenêtre s'est ouverte pour sélectionner tes joueurs à vendre.</p>`}</div>`;
   }
   if (F.stage === "market") {
     const list = F.listings.filter((l) => l.seller !== UID());
     return `<div class="card"><div class="row sp"><h2>🏪 Marché des ventes forcées</h2><div class="muted small">Ton budget : <b>${M(g.budget)} M€</b></div></div>
       <p class="muted">Ces joueurs sont proposés à <b>75 %</b> de leur valeur. Les invendus iront au club fantôme à 50 %. Clique sur un joueur pour l'acheter, puis « J'ai terminé ».</p>
       <div class="cards">${list.map((l) => { const can = Number(g.budget) >= l.price && myRoster().length < 22; return pcard({ ...l, id: l.pid, owner_id: null, injured: 0 }, { full: true, click: can, dim: !can, act: can ? "marketbuy" : "", data: { id: l.id }, sub: `${l.price} M€ · ${esc(gpOf(l.seller)?.club_name)}` }); }).join("") || `<p class="muted">Plus aucun joueur sur le marché.</p>`}</div>
-      <div class="row" style="margin-top:14px">${g.ready ? `<span class="ok">Tu as terminé ✓</span>` : `<button class="ok" data-act="marketdone">J'ai terminé</button>`}<div class="row">${pills((x) => x.ready)}</div>${hostForce()}</div></div>`;
+      </div>${g.ready ? "" : `<div class="actbar"><button class="ok" data-act="marketdone">✅ J'ai terminé</button></div>`}`;
   }
   if (g.ready) return waitBox();
   const rk = ls?.ranking || [], per = F.per?.[UID()];
@@ -742,14 +758,14 @@ function trainingPanel() {
 
 function scoutingPanel() {
   const g = me(), draws = 1 + g.lvl_scouting;
-  if (g.ready) return waitBox(`<div class="row" style="margin-bottom:8px">${loanBtn()}</div>`);
+  if (g.ready) return "";
   const offers = S.G.game.state.offers?.[UID()] || [];
   const onLoan = loanedSet();
   const r = [...myRoster()].sort((a, b) => POS_ORDER.indexOf(a.position) - POS_ORDER.indexOf(b.position) || a.rating - b.rating);
   const cost = [...S.ui.sign].reduce((s, id) => s + value(offers.find((o) => o.id === id)?.rating ?? 0), 0);
   const gain = [...S.ui.sell].reduce((s, id) => s + value(S.G.pl.find((p) => p.id === id)?.rating ?? 0) / 2, 0);
   const left = draws - offers.length;
-  return `<div class="card"><div class="row sp"><h2>🔎 Joueurs proposés par tes recruteurs</h2><div><b>${offers.length}/${draws}</b> tirage(s) · achats <b>${cost} M€</b> · ventes <b>+${gain} M€</b> · budget <b>${M(g.budget)} M€</b> ${loanBtn()}</div></div>
+  return `<div class="card"><div class="row sp"><h2>🔎 Joueurs proposés par tes recruteurs</h2><div><b>${offers.length}/${draws}</b> tirage(s) · achats <b>${cost} M€</b> · ventes <b>+${gain} M€</b> · budget <b>${M(g.budget)} M€</b></div></div>
     ${left > 0 ? `<div class="help">Il te reste <b>${left}</b> tirage(s). Choisis le poste du joueur que tes recruteurs vont chercher : sa note est aléatoire.</div>
       <div class="chips" style="margin:10px 0">${["GK", "DEF", "MID", "ATT"].map((pos) => `<span class="chip" data-act="scoutdraw" data-pos="${pos}">🎲 Tirer un ${POS_LABEL[pos].slice(0, -1).toLowerCase()}</span>`).join("")}</div>` : `<p class="muted">Tous tes tirages sont utilisés.</p>`}
     <div class="cards" style="margin-top:14px">${offers.map((o) => { const on = S.ui.sign.has(o.id), p = { ...o, owner_id: null, injured: 0 };
@@ -842,8 +858,8 @@ function seasonTimeline() {
 // ======================================================================
 //  Mini-Mercato
 // ======================================================================
-const mini = () => (S.ui.mini ??= { to: "", give: new Set(), want: new Set(), gm: "", wm: "" });
-function miniSync() { const u = mini(), v = (id) => document.getElementById(id)?.value; if (v("mgm") !== undefined) u.gm = v("mgm"); if (v("mwm") !== undefined) u.wm = v("mwm"); }
+const mini = () => (S.ui.mini ??= { to: "", give: new Set(), want: new Set(), gm: "", wm: "", tab: "make", type: "buy", dir: "lend", pid: null, price: "" });
+function miniSync() { const u = mini(), v = (id) => document.getElementById(id)?.value; if (v("mgm") !== undefined) u.gm = v("mgm"); if (v("mwm") !== undefined) u.wm = v("mwm"); if (v("mlp") !== undefined) u.price = v("mlp"); }
 const pchip = (p, act, on) => pcard(p, { size: "tiny", click: true, act, data: { id: p.id }, sel: on });
 const plist = (ids) => ids.length ? `<span class="mcards">${ids.map((id) => { const p = S.G.pl.find((x) => x.id === id); return p ? pcard(p, { size: "tiny" }) : "?"; }).join("")}</span>` : "";
 function offerText(o) {
@@ -858,7 +874,7 @@ const loanUi = () => (S.ui.loan ??= { to: "", pid: null, kind: "none", price: ""
 function loanSync() { const u = loanUi(), v = (id) => document.getElementById(id)?.value; if (v("lkind") !== undefined) u.kind = v("lkind"); if (v("lprice") !== undefined) u.price = v("lprice"); }
 const loanKindText = (l) => (l.kind === "none" ? "sans option d'achat" : l.kind === "option" ? `option d'achat ${l.price} M€` : `obligation d'achat ${l.price} M€`);
 const loanedSet = () => new Set((S.G.game.state.loans || []).map((l) => l.pid));
-const loanInbox = () => (S.G.game.state.loanReqs || []).filter((r) => r.owner === UID()).length;
+const loanInbox = () => (S.G.game.state.loanReqs || []).filter((r) => r.owner === UID() && r.from !== UID()).length;
 function loanBtn() {
   const n = loanInbox();
   return `<button data-act="popup" data-p="loans">🤝 Prêts${n ? ` <span class="pill wait">${n} demande(s)</span>` : ""}</button>`;
@@ -871,7 +887,7 @@ function loanBox() {
   }
   const bonus = ph === "mini" ? 1 : 2, loaned = loanedSet(), others = gps.filter((x) => x.user_id !== UID());
   const partner = u.to ? pl.filter((p) => p.owner_id === u.to && !loaned.has(p.id)).sort((a, b) => POS_ORDER.indexOf(a.position) - POS_ORDER.indexOf(b.position) || b.rating - a.rating) : [];
-  const reqs = game.state.loanReqs || [], inc = reqs.filter((r) => r.owner === UID()), out = reqs.filter((r) => r.from === UID());
+  const reqs = game.state.loanReqs || [], inc = reqs.filter((r) => r.owner === UID() && r.from !== UID()), out = reqs.filter((r) => r.from === UID() && r.from !== r.owner);
   const pn = (id) => pl.find((p) => p.id === id), who = (id) => esc(clubName(id));
   const row = (r) => { const p = pn(r.pid); return p ? `${esc(p.name)} (${POS_LABEL[p.position]?.slice(0, -1) || p.position}, note ${p.rating})` : "joueur"; };
   const form = `<div class="card"><h2>Demander un prêt</h2>
@@ -889,26 +905,70 @@ function loanBox() {
 function loanActive(list) {
   return `<div class="card"><h2>Prêts en cours</h2>${list.map((l) => `<div class="offer"><div><b>${esc(l.name)}</b> · ${esc(clubName(l.owner))} → ${esc(clubName(l.borrower))} · ${loanKindText(l)}</div></div>`).join("")}</div>`;
 }
+const MK = { sale: ["sale", "Vente"], option: ["option", "Prêt avec option"], oblig: ["oblig", "Prêt avec obligation"], none: ["simple", "Prêt simple"] };
+const mkLabel = (k, price) => (k === "sale" ? `${M(price)} M€` : k === "option" ? `Prêt · option ${price} M€` : k === "oblig" ? `Prêt · obligation ${price} M€` : "Prêt simple");
+const mkHelp = (k, price) => (k === "sale" ? `Acheter pour ${M(price)} M€` : k === "option" ? `Prêt d'une saison (+1 à la note), puis option d'achat à ${price} M€` : k === "oblig" ? `Prêt d'une saison (+1 à la note), puis achat obligatoire à ${price} M€` : "Prêt d'une saison (+1 à la note), le joueur rentre ensuite");
 function miniPanel() {
-  const { game, gps } = S.G, g = me(), M0 = game.state.mini || { offers: [] }, u = mini();
+  const { game, gps, pl } = S.G, g = me(), M0 = game.state.mini || { offers: [] }, u = mini(), reqs = game.state.loanReqs || [];
+  const byId = (id) => pl.find((p) => p.id === id);
+  const loaned = loanedSet();
   const mine = myRoster().sort((a, b) => POS_ORDER.indexOf(a.position) - POS_ORDER.indexOf(b.position) || b.rating - a.rating);
   const others = gps.filter((x) => x.user_id !== UID());
-  const partner = u.to ? S.G.pl.filter((p) => p.owner_id === u.to).sort((a, b) => POS_ORDER.indexOf(a.position) - POS_ORDER.indexOf(b.position) || b.rating - a.rating) : [];
-  const open = !u.to;
-  const incoming = M0.offers.filter((o) => o.from !== UID() && (!o.to || o.to === UID())), outgoing = M0.offers.filter((o) => o.from === UID());
-  const status = `<div class="card"><div class="row sp"><h2>🤝 Mini-Mercato <span class="muted small">Budget : ${M(g.budget)} M€</span></h2>
-      <div class="row">${loanBtn()}${g.ready ? `<button data-act="unready">✏️ Reprendre</button>` : `<button class="ok" data-act="minidone">✅ J'ai terminé</button>`}${hostForce()}</div></div>
-    <div class="row" style="margin-top:8px">${gps.map((x) => `<span class="pill ${x.ready ? "ok" : "wait"}"><span class="dot" style="background:${esc(x.color)}"></span>${esc(x.club_name)} ${x.ready ? "✓ terminé" : "…"}</span>`).join("")}</div></div>`;
-  const form = `<div class="card"><h2>Faire une offre</h2>
-    <div class="row" style="margin-bottom:8px"><span class="muted">À :</span><select id="mto" data-act="noop">${`<option value="">Tout le monde (vente à prix fixe)</option>` + others.map((x) => `<option value="${x.user_id}" ${u.to === x.user_id ? "selected" : ""}>${esc(x.club_name)}</option>`).join("")}</select></div>
-    <div class="small muted">Je donne (clique sur tes joueurs) :</div><div class="cards mcards" style="margin:6px 0 10px">${mine.map((p) => pchip(p, "mgive", u.give.has(p.id))).join("")}</div>
-    ${open ? "" : `<div class="small muted">Je veux en échange (joueurs de ${esc(clubName(u.to))}) :</div><div class="cards mcards" style="margin:6px 0 10px">${partner.map((p) => pchip(p, "mwant", u.want.has(p.id))).join("")}</div>`}
-    <div class="row">${open ? "" : `<label>J'ajoute <input id="mgm" type="number" min="0" step="1" value="${esc(u.gm)}" style="width:90px"> M€</label>`}<label>${open ? "Prix demandé" : "Je demande en plus"} <input id="mwm" type="number" min="0" step="1" value="${esc(u.wm)}" style="width:90px"> M€</label>
-      <button class="ok" data-act="miniofferbtn" ${g.ready ? "disabled" : ""}>📨 Envoyer l'offre</button></div>
-    <p class="muted small">${open ? "Vente ouverte à tous : le premier manager qui accepte achète le joueur au prix indiqué." : "Échange : un ou plusieurs joueurs + de l'argent contre un ou plusieurs joueurs + de l'argent. Le manager peut accepter ou refuser."}</p></div>`;
-  const inc = `<div class="card"><h2>Offres reçues et ventes ouvertes (${incoming.length})</h2>${incoming.length ? incoming.map((o) => `<div class="offer"><div>${offerText(o)} ${o.to ? `<span class="pill">pour toi</span>` : `<span class="pill">vente ouverte</span>`}</div><div class="row"><button class="ok" data-act="miniaccept" data-id="${o.id}">✓ Accepter</button>${o.to ? `<button data-act="minicancel" data-id="${o.id}">✕ Refuser</button>` : ""}</div></div>`).join("") : `<p class="muted">Aucune offre pour le moment.</p>`}</div>`;
-  const out = `<div class="card"><h2>Mes offres en cours (${outgoing.length})</h2>${outgoing.length ? outgoing.map((o) => `<div class="offer"><div>${offerText(o)} <span class="muted small">→ ${o.to ? esc(clubName(o.to)) : "tous"}</span></div><button data-act="minicancel" data-id="${o.id}">Annuler</button></div>`).join("") : `<p class="muted">Aucune offre en cours.</p>`}</div>`;
-  return status + form + inc + out;
+  const sortP = (a, b) => POS_ORDER.indexOf(a.position) - POS_ORDER.indexOf(b.position) || b.rating - a.rating;
+  const partner = u.to ? pl.filter((p) => p.owner_id === u.to).sort(sortP) : [];
+  const full = myRoster().length >= 22;
+  // ----- Marché : propositions ouvertes à tous (ventes et prêts proposés par les autres managers) -----
+  const items = [];
+  for (const o of M0.offers) if (!o.to && o.from !== UID()) items.push({ k: "sale", act: "miniaccept", id: o.id, from: o.from, pids: o.give.pids, price: o.want.money, n: o.give.pids.length });
+  for (const r of reqs) if (r.from === r.owner && !r.to && r.from !== UID()) items.push({ k: r.kind, act: "loanaccept", id: r.id, from: r.from, pids: [r.pid], price: r.price, n: 1 });
+  const tile = (it) => {
+    const cost = it.k === "sale" ? Number(it.price) : 0, short = it.k === "sale" && Number(g.budget) < cost, sq = myRoster().length + it.n > 22;
+    const dis = short || sq;
+    return `<div class="mktile ${it.n > 1 ? "multi" : ""}"><div class="mkc">${it.pids.map((id) => { const p = byId(id); return p ? pcard(p, { full: true, size: "tiny" }) : ""; }).join("")}</div>
+      <div class="mkfrom small muted">${esc(clubName(it.from))}</div>
+      <button class="mkbtn ${MK[it.k][0]}" data-act="${it.act}" data-id="${it.id}" ${dis ? "disabled" : ""} title="${esc(short ? "Budget insuffisant" : sq ? "Effectif complet (22 joueurs)" : mkHelp(it.k, it.price))}">${mkLabel(it.k, it.price)}</button></div>`;
+  };
+  const market = `<div class="card mkcard"><div class="row sp"><h2>🏪 Marché des transferts</h2><div class="muted small">Budget : <b>${M(g.budget)} M€</b> · effectif ${myRoster().length}/22</div></div>
+    <div class="mklegend small"><span class="mkbtn sale">Vente</span><span class="mkbtn oblig">Prêt + obligation d'achat</span><span class="mkbtn option">Prêt + option d'achat</span><span class="mkbtn simple">Prêt simple</span></div>
+    <div class="mkgrid">${items.map(tile).join("") || `<p class="muted">Aucune proposition sur le marché pour le moment. Les propositions ouvertes à tous les managers apparaissent ici : clique sur le bouton d'une carte pour l'acheter ou la prendre en prêt.</p>`}</div></div>`;
+  // ----- Offres reçues / faites -----
+  const pn = (id) => { const p = byId(id); return p ? `${pcard(p, { size: "tiny" })}` : "?"; };
+  const loanSide = (r) => `<span class="mcards">${pn(r.pid)}</span> <span class="pill mk-${MK[r.kind][0]}">${MK[r.kind][1]}${r.kind === "none" ? "" : " " + r.price + " M€"}</span>`;
+  const recv = [
+    ...M0.offers.filter((o) => o.to === UID()).map((o) => ({ ord: o.at, html: `<div>${offerText(o)}</div><div class="row"><button class="ok" data-act="miniaccept" data-id="${o.id}">✓ Accepter</button><button data-act="minicancel" data-id="${o.id}">✕ Refuser</button></div>` })),
+    ...reqs.filter((r) => (r.from === r.owner ? r.to === UID() : r.owner === UID())).map((r) => ({ ord: r.at, html: `<div><b>${esc(clubName(r.from))}</b> ${r.from === r.owner ? "te propose en prêt" : "te demande en prêt"} ${loanSide(r)}</div><div class="row"><button class="ok" data-act="loanaccept" data-id="${r.id}">✓ Accepter</button><button data-act="loancancel" data-id="${r.id}">✕ Refuser</button></div>` })),
+  ].sort((a, b) => b.ord - a.ord);
+  const sent = [
+    ...M0.offers.filter((o) => o.from === UID()).map((o) => ({ ord: o.at, html: `<div>${offerText(o)} <span class="muted small">→ ${o.to ? esc(clubName(o.to)) : "tous"}</span></div><button data-act="minicancel" data-id="${o.id}">Annuler</button>` })),
+    ...reqs.filter((r) => r.from === UID()).map((r) => ({ ord: r.at, html: `<div>${r.from === r.owner ? "Tu prêtes" : "Tu demandes en prêt"} ${loanSide(r)} <span class="muted small">→ ${r.from === r.owner ? (r.to ? esc(clubName(r.to)) : "tous") : esc(clubName(r.owner))}</span></div><button data-act="loancancel" data-id="${r.id}">Annuler</button>` })),
+  ].sort((a, b) => b.ord - a.ord);
+  const list = (arr, none) => arr.length ? arr.map((x) => `<div class="offer">${x.html}</div>`).join("") : `<p class="muted">${none}</p>`;
+  // ----- Formulaire -----
+  const types = [["buy", "💶 Achat / vente", "sale"], ["option", "Prêt avec option", "option"], ["oblig", "Prêt avec obligation", "oblig"], ["none", "Prêt simple", "simple"]];
+  const toSel = `<div class="row" style="margin:10px 0 8px"><span class="muted">À :</span><select id="mto" data-act="noop"><option value="">Tout le monde (marché)</option>${others.map((x) => `<option value="${x.user_id}" ${u.to === x.user_id ? "selected" : ""}>${esc(x.club_name)}</option>`).join("")}</select></div>`;
+  let formBody;
+  if (u.type === "buy") {
+    const open = !u.to;
+    formBody = `${toSel}<div class="small muted">Je donne (clique sur tes joueurs) :</div><div class="cards mcards" style="margin:6px 0 10px">${mine.filter((p) => !loaned.has(p.id)).map((p) => pchip(p, "mgive", u.give.has(p.id))).join("")}</div>
+      ${open ? "" : `<div class="small muted">Je veux en échange (joueurs de ${esc(clubName(u.to))}) :</div><div class="cards mcards" style="margin:6px 0 10px">${partner.filter((p) => !loaned.has(p.id)).map((p) => pchip(p, "mwant", u.want.has(p.id))).join("")}</div>`}
+      <div class="row">${open ? "" : `<label>J'ajoute <input id="mgm" type="number" min="0" step="1" value="${esc(u.gm)}" style="width:90px"> M€</label>`}<label>${open ? "Prix demandé" : "Je demande en plus"} <input id="mwm" type="number" min="0" step="1" value="${esc(u.wm)}" style="width:90px"> M€</label>
+        <button class="ok" data-act="miniofferbtn" ${g.ready ? "disabled" : ""}>📨 Envoyer l'offre</button></div>
+      <p class="muted small">${open ? "Vente ouverte à tous : elle apparaît sur le marché, le premier manager qui clique achète au prix indiqué." : "Un ou plusieurs joueurs + de l'argent contre un ou plusieurs joueurs + de l'argent (pour acheter un joueur : demande-le et donne de l'argent). Le manager accepte ou refuse."}</p>`;
+  } else {
+    const dir = u.to ? u.dir : "lend", src = dir === "lend" ? mine : partner;
+    formBody = `${toSel}${u.to ? `<div class="chips" style="margin-bottom:8px"><span class="chip ${dir === "lend" ? "on" : ""}" data-act="mdir" data-d="lend">Je prête un de mes joueurs</span><span class="chip ${dir === "borrow" ? "on" : ""}" data-act="mdir" data-d="borrow">J'emprunte un de ses joueurs</span></div>` : `<p class="muted small">Ton joueur sera proposé en prêt à tous les managers sur le marché.</p>`}
+      <div class="small muted">${dir === "lend" ? "Joueur prêté (clique) :" : `Joueur demandé à ${esc(clubName(u.to))} (clique) :`}</div><div class="cards mcards" style="margin:6px 0 10px">${src.filter((p) => !loaned.has(p.id)).map((p) => pchip(p, "mlpick", u.pid === p.id)).join("") || `<span class="muted">Aucun joueur disponible.</span>`}</div>
+      <div class="row">${u.type !== "none" ? `<label>${u.type === "option" ? "Prix de l'option d'achat" : "Prix de l'obligation d'achat"} <input id="mlp" type="number" min="1" step="1" value="${esc(u.price)}" style="width:90px"> M€</label>` : ""}
+        <button class="ok" data-act="miniloansend" ${g.ready || !u.pid ? "disabled" : ""}>📨 Envoyer ${dir === "lend" ? "la proposition" : "la demande"}</button></div>
+      <p class="muted small">Prêt d'une saison : le joueur gagne <b>+1</b> à sa note chez l'emprunteur et <b>+1</b> à son retour. ${u.type === "none" ? "Sans option, il rentre en fin de saison." : u.type === "option" ? "En fin de saison, l'emprunteur choisit de l'acheter ou de le rendre." : "En fin de saison, l'emprunteur l'achète automatiquement (sinon il est rendu si son budget ne suffit pas)."}</p>`;
+  }
+  const act = (game.state.loans || []).filter((l) => l.owner === UID() || l.borrower === UID());
+  const tabs = [["make", "✍️ Faire une offre"], ["in", `📥 Offres reçues (${recv.length})`], ["out", `📤 Offres faites (${sent.length})`]];
+  const body = u.tab === "in" ? `<h3 style="margin:0 0 6px">Offres reçues (achat et prêt)</h3>${list(recv, "Aucune offre reçue pour le moment.")}`
+    : u.tab === "out" ? `<h3 style="margin:0 0 6px">Offres faites (achat et prêt)</h3>${list(sent, "Aucune offre en cours.")}`
+    : `<div class="mktypes">${types.map(([k, l, c]) => `<button class="mkbtn ${c} ${u.type === k ? "on" : ""}" data-act="mtype" data-t="${k}">${l}</button>`).join("")}</div>${formBody}`;
+  return `<div class="minigrid">${market}<div><div class="card"><div class="tabs mtabs">${tabs.map(([k, l]) => `<button data-act="mtab" data-tab="${k}" class="${u.tab === k ? "on" : ""}">${l}</button>`).join("")}</div>${body}</div>${act.length ? loanActive(act) : ""}</div></div>
+    ${g.ready ? "" : `<div class="actbar"><button class="ok" data-act="minidone">✅ J'ai terminé</button></div>`}`;
 }
 const staffTotal = () => 0;
 function staffBox(g) {
@@ -927,8 +987,8 @@ function matchStatus() {
   if (resting()) return `<div class="card center"><h2>👀 Tu ne joues pas cette journée</h2><p class="muted">Tu assistes au match en spectateur.</p>${game.state.live ? `<button class="ok" data-act="livereturn">👀 Regarder le match</button>` : `<p class="muted small">En attente du coup d'envoi…</p>`}</div>`;
   if (liveMine()) return `<div class="card center"><h2>⚽ Match en cours</h2><p class="muted">${liveMine().stage === "done" ? "Ton match est terminé. En attente des autres matchs de la journée…" : "Ton match se joue en direct."}</p><button class="ok" data-act="livereturn">Revenir au match</button></div>`;
   if (g.ready) return waitBox();
-  return `<div class="card"><div class="row sp"><div><h2>⚽ Journée ${game.round} : prépare ton match</h2><p class="muted">Formation, composition, remplaçants et tactique se règlent dans la fenêtre « Formation » (panneau à gauche). Tout reste secret jusqu'au coup d'envoi.</p></div><button class="ok" data-act="openform">🏟️ Ouvrir ma formation</button></div>
-    <div class="row" style="margin-top:8px">${S.G.gps.map((x) => `<span class="pill ${x.ready ? "ok" : "wait"}"><span class="dot" style="background:${esc(x.color)}"></span>${esc(x.club_name)} ${x.ready ? "✓" : "…"}</span>`).join("")}</div></div>`;
+  return `<div class="card"><h2>⚽ Journée ${game.round} : prépare ton match</h2><p class="muted">Formation, composition, remplaçants et tactique se règlent dans la fenêtre « Formation » (panneau à gauche). Tout reste secret jusqu'au coup d'envoi.</p></div>
+    <div class="actbar"><button class="ok" data-act="openform">🏟️ Ouvrir ma formation</button></div>`;
 }
 function matchEditor() {
   const { game } = S.G, g = me();
@@ -1728,6 +1788,11 @@ const A = {
   roll: () => run(async () => { await api({ action: "roll_order", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   watchpair: (el) => { S.view.watch = +el.dataset.k; V.liveCache = ""; renderLive(); },
   minidone: () => run(async () => { await api({ action: "mini_done", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
+  mtab: (el) => { miniSync(); mini().tab = el.dataset.tab; render(); },
+  mtype: (el) => { miniSync(); const u = mini(); u.type = el.dataset.t; u.pid = null; render(); },
+  mdir: (el) => { miniSync(); const u = mini(); u.dir = el.dataset.d; u.pid = null; render(); },
+  mlpick: (el) => { miniSync(); const u = mini(); u.pid = u.pid === el.dataset.id ? null : el.dataset.id; render(); },
+  miniloansend: () => run(async () => { miniSync(); const u = mini(), dir = u.to ? u.dir : "lend"; await api({ action: "loan_request", gameId: S.G.game.id, pid: u.pid, kind: u.type, price: +u.price || 0, dir, to: u.to || null }); u.pid = null; u.price = ""; u.tab = "out"; toast(dir === "lend" ? "Proposition envoyée ✓" : "Demande envoyée ✓"); await loadGame(S.G.game.id); }),
   lpick: (el) => { loanSync(); const u = loanUi(); u.pid = u.pid === el.dataset.id ? null : el.dataset.id; render(); },
   loansend: () => run(async () => { loanSync(); const u = loanUi(); await api({ action: "loan_request", gameId: S.G.game.id, pid: u.pid, kind: u.kind, price: +u.price || 0 }); S.ui.loan = null; toast("Demande envoyée ✓"); await loadGame(S.G.game.id); }),
   loanaccept: (el) => run(async () => { await api({ action: "loan_accept", gameId: S.G.game.id, id: el.dataset.id }); toast("Prêt conclu ✓"); await loadGame(S.G.game.id); }),
@@ -1735,7 +1800,7 @@ const A = {
   loandecide: (el) => run(async () => { await api({ action: "loan_decide", gameId: S.G.game.id, id: el.dataset.id, buy: el.dataset.buy === "1" }); await loadGame(S.G.game.id); }),
   mgive: (el) => { miniSync(); const u = mini(); u.give.has(el.dataset.id) ? u.give.delete(el.dataset.id) : u.give.add(el.dataset.id); render(); },
   mwant: (el) => { miniSync(); const u = mini(); u.want.has(el.dataset.id) ? u.want.delete(el.dataset.id) : u.want.add(el.dataset.id); render(); },
-  miniofferbtn: () => run(async () => { miniSync(); const u = mini(); await api({ action: "mini_offer", gameId: S.G.game.id, to: u.to || null, give: { pids: [...u.give], money: u.to ? +u.gm || 0 : 0 }, want: { pids: u.to ? [...u.want] : [], money: +u.wm || 0 } }); S.ui.mini = null; toast("Offre envoyée ✓"); await loadGame(S.G.game.id); }),
+  miniofferbtn: () => run(async () => { miniSync(); const u = mini(); await api({ action: "mini_offer", gameId: S.G.game.id, to: u.to || null, give: { pids: [...u.give], money: u.to ? +u.gm || 0 : 0 }, want: { pids: u.to ? [...u.want] : [], money: +u.wm || 0 } }); S.ui.mini = null; mini().tab = "out"; toast("Offre envoyée ✓"); await loadGame(S.G.game.id); }),
   miniaccept: (el) => run(async () => { await api({ action: "mini_accept", gameId: S.G.game.id, offerId: el.dataset.id }); toast("Accord conclu ✓"); await loadGame(S.G.game.id); }),
   minicancel: (el) => run(async () => { await api({ action: "mini_cancel", gameId: S.G.game.id, offerId: el.dataset.id }); await loadGame(S.G.game.id); }),
   livequit: () => { V.liveHide = true; renderLive(); render(); },
@@ -1834,7 +1899,7 @@ document.getElementById("drafter").addEventListener("click", onClick);
 document.getElementById("topright").addEventListener("click", onClick);
 $app.addEventListener("change", (e) => { if (e.target.dataset.act === "toggle") A.toggle(e.target); });
 $app.addEventListener("change", (e) => { if (e.target.id === "lto") { loanSync(); const u = loanUi(); u.to = e.target.value; u.pid = null; render(); } else if (e.target.id === "lkind") { loanSync(); render(); } });
-$app.addEventListener("change", (e) => { if (e.target.id === "mto") { miniSync(); const u = mini(); u.to = e.target.value; u.want.clear(); render(); } });
+$app.addEventListener("change", (e) => { if (e.target.id === "mto") { miniSync(); const u = mini(); u.to = e.target.value; u.want.clear(); u.pid = null; if (!u.to) u.dir = "lend"; render(); } });
 $app.addEventListener("change", async (e) => {
   if (e.target.id !== "c-real") return;
   const wrap = document.getElementById("c-champ-wrap"), sel = document.getElementById("c-champ");

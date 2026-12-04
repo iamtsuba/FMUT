@@ -746,7 +746,9 @@ button.bigdice{font-size:22px;padding:16px 34px}
 body.benchdrag .livepitch .tok.lt[draggable="true"]{outline:2px dashed var(--gold,#f5c542);outline-offset:2px;border-radius:8px}
 
 /* Barre d'action collée en bas : le bouton « Valider » reste toujours visible, sans scroller */
-.actbar{position:sticky;bottom:0;z-index:12;margin:16px -4px -4px;padding:12px 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:linear-gradient(180deg,#0e153000,#0e1530 38%);border-top:1px solid var(--line);border-radius:0 0 14px 14px}
+.actbar{position:fixed;left:var(--abx,50%);bottom:14px;transform:translateX(-50%);z-index:60;margin:0;padding:10px 20px;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;background:#0e1530f2;border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 34px #000b;max-width:calc(100vw - 32px)}
+.actbar .ok{min-width:260px;font-size:17px;padding:10px 26px}
+.mainc{padding-bottom:96px}
 
 /* Fenêtre Formation : tout tient dans l'écran, sans défilement */
 .pop.wide{display:flex;flex-direction:column;overflow:hidden;height:97vh;max-height:97vh}
@@ -758,7 +760,7 @@ body.benchdrag .livepitch .tok.lt[draggable="true"]{outline:2px dashed var(--gol
 .fm3 .fm-m .pitch{flex:1;height:auto;min-height:0}
 .fm3 .tiles{grid-template-columns:1fr 1fr;gap:6px}
 .fm3 .tile{padding:6px 8px}.fm3 .tile .muted{font-size:11px;line-height:1.25}
-.pop.wide .actbar{position:static;justify-content:center;margin:6px 0 0;padding:6px 0;background:none;border:none;border-radius:0}
+.pop.wide .actbar{position:static;left:auto;transform:none;justify-content:center;margin:6px 0 0;padding:6px 0;background:none;border:none;border-radius:0;box-shadow:none;max-width:none}
 .pop.wide .actbar .ok{min-width:320px;font-size:17px;padding:10px 26px}
 .capslot{border:2px dashed var(--gold,#f5c542)!important;text-align:center;transition:background .15s}
 .capslot.over{background:#f5c54222}
@@ -768,3 +770,28 @@ body.benchdrag .livepitch .tok.lt[draggable="true"]{outline:2px dashed var(--gol
 .actbar{justify-content:center}
 
 .atkfx.lastfx .atkt{font-size:40px;color:#ff8a4c;text-shadow:0 0 26px #ff5a1faa}
+
+/* Barre de statut des managers, en haut de page */
+.waitbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 12px;padding:8px 14px;border:1px solid var(--line);border-radius:12px;background:#0e1530}
+.waitbar .wlab{font-weight:700;font-size:13px}.waitbar .grow{flex:1}
+.waitbar button{padding:5px 12px;font-size:13px}
+/* Mini-Mercato : marché à gauche, offres à droite */
+.minigrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;align-items:start}
+.mkcard{margin:0}
+.mkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:12px;margin-top:10px}
+.mktile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px;border:1px solid var(--line);border-radius:12px;background:#0b1229}
+.mktile.multi{grid-column:span 2}
+.mktile .mkc{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.mktile .mkfrom{text-align:center}
+.mkbtn{display:inline-block;padding:7px 12px;border-radius:9px;border:1px solid transparent;font-weight:700;font-size:13px;cursor:pointer;text-align:center;line-height:1.2}
+button.mkbtn.sale,.mkbtn.sale{background:#2fb344;border-color:#2fb344;color:#fff}
+button.mkbtn.oblig,.mkbtn.oblig{background:#f57c00;border-color:#f57c00;color:#fff}
+button.mkbtn.option,.mkbtn.option{background:#f6d21b;border-color:#f6d21b;color:#111}
+button.mkbtn.simple,.mkbtn.simple{background:#7ec8f5;border-color:#7ec8f5;color:#0b1229}
+.mktile .mkbtn{width:100%}
+.mklegend{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.mklegend .mkbtn{cursor:default;padding:3px 9px;font-size:11px}
+.mktypes{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.mktypes .mkbtn{opacity:.55;padding:8px 12px}.mktypes .mkbtn.on{opacity:1;box-shadow:0 0 0 2px #fff}
+.mtabs{margin-bottom:12px}.mtabs button{flex:1;padding:8px 10px;font-size:13px}
+.pill.mk-sale{color:#2fb344;border-color:#2fb344}.pill.mk-oblig{color:#f57c00;border-color:#f57c00}.pill.mk-option{color:#f6d21b;border-color:#f6d21b}.pill.mk-simple{color:#7ec8f5;border-color:#7ec8f5}
+@media(max-width:1100px){.minigrid{grid-template-columns:1fr}}

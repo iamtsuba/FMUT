@@ -1053,6 +1053,7 @@ async function miniAccept(game: any, uid: string, offerId: string) {
   await saveGp(A); await saveGp(B);
   const moved = new Set<string>([...o.give.pids, ...o.want.pids]);
   M.offers = M.offers.filter((x: any) => x.id !== o.id && ![...x.give.pids, ...x.want.pids].some((id: string) => moved.has(id)));
+  game.state.loanReqs = (game.state.loanReqs ?? []).filter((x: any) => !moved.has(x.pid));
   await saveGame(game);
   const names = (ids: string[]) => ids.map((id) => pl.find((p) => p.id === id)!).map((p) => `${p.name} (${p.position}, ${p.rating})`).join(", ") || "—";
   await addLog(game.id, `🤝 Accord ! ${A.club_name} cède ${names(o.give.pids)}${o.give.money ? ` + ${o.give.money} M€` : ""} à ${B.club_name} contre ${names(o.want.pids)}${o.want.money ? ` + ${o.want.money} M€` : ""}.`, "phase");
@@ -1086,42 +1087,53 @@ async function loanRequest(game: any, uid: string, b: any) {
   const gps = await getGps(game.id), me = gps.find((g) => g.user_id === uid)!;
   if (me.ready) fail("Tu as déjà validé ta phase : clique sur « Modifier mes choix » pour continuer.");
   const p = (await getPlayers(game.id)).find((x) => x.id === String(b.pid)) ?? fail("Joueur inconnu.");
-  if (!p.owner_id || p.owner_id === uid) fail("Choisis un joueur d'un autre manager.");
+  const lend = b.dir === "lend"; // le propriétaire propose son joueur (à un manager précis ou à tous, Mini-Mercato)
+  if (lend) {
+    if (p.owner_id !== uid) fail("Tu ne peux prêter que tes propres joueurs.");
+    if (game.phase !== "mini") fail("Les propositions de prêt se font pendant le Mini-Mercato.");
+  } else if (!p.owner_id || p.owner_id === uid) fail("Choisis un joueur d'un autre manager.");
+  const to: string | null = lend && b.to ? String(b.to) : null;
+  if (to && (to === uid || !gps.find((g) => g.user_id === to))) fail("Manager inconnu.");
   if (loanedIds(game).has(p.id)) fail("Ce joueur est déjà prêté.");
   const kind = ["none", "option", "oblig"].includes(b.kind) ? String(b.kind) : fail("Type de prêt inconnu.");
   const price = kind === "none" ? 0 : Math.floor(Number(b.price));
   if (kind !== "none" && !(price >= 1 && price <= 500)) fail("Indique un prix d'achat en M€ (de 1 à 500).");
   const R: any[] = (game.state.loanReqs ??= []);
-  if (R.some((r) => r.from === uid && r.pid === p.id)) fail("Tu as déjà fait une demande pour ce joueur.");
+  if (R.some((r) => r.from === uid && r.pid === p.id)) fail(lend ? "Tu as déjà proposé ce joueur en prêt." : "Tu as déjà fait une demande pour ce joueur.");
   if (R.filter((r) => r.from === uid).length >= 6) fail("Tu as déjà 6 demandes en cours : annule-en une.");
-  R.push({ id: crypto.randomUUID(), from: uid, owner: p.owner_id, pid: p.id, kind, price, at: Date.now() });
+  R.push({ id: crypto.randomUUID(), from: uid, owner: p.owner_id, to: lend ? to : p.owner_id, pid: p.id, kind, price, at: Date.now() });
   await saveGame(game);
+  if (lend) { await addLog(game.id, `🤝 Prêt : ${clubOf(gps, uid)} propose ${p.name} (${p.position}, ${p.rating}) en prêt à ${to ? clubOf(gps, to) : "tous les managers"}${kind === "none" ? " (sans option d'achat)" : kind === "option" ? ` (option d'achat ${price} M€)` : ` (obligation d'achat ${price} M€)`}.`, "phase"); return; }
   await addLog(game.id, `🤝 Prêt : ${clubOf(gps, uid)} demande ${p.name} (${p.position}, ${p.rating}) à ${clubOf(gps, p.owner_id)}${kind === "none" ? " (sans option d'achat)" : kind === "option" ? ` (option d'achat ${price} M€)` : ` (obligation d'achat ${price} M€)`}.`, "phase");
 }
 async function loanAccept(game: any, uid: string, id: string) {
   if (!["scouting", "mini"].includes(game.phase)) fail("Les prêts se concluent pendant le Recrutement ou le Mini-Mercato.");
   const R: any[] = (game.state.loanReqs ??= []);
   const r = R.find((x) => x.id === id) ?? fail("Cette demande n'existe plus.");
-  if (r.owner !== uid) fail("Cette demande ne te concerne pas.");
-  const pl = await getPlayers(game.id), p = pl.find((x) => x.id === r.pid && x.owner_id === uid) ?? fail("Ce joueur n'est plus dans ton effectif.");
+  const lend = r.from === r.owner; // proposition du propriétaire : c'est l'emprunteur qui accepte
+  if (lend) { if (uid === r.from) fail("Tu ne peux pas accepter ta propre proposition."); if (r.to && r.to !== uid) fail("Cette proposition ne t'est pas destinée."); }
+  else if (r.owner !== uid) fail("Cette demande ne te concerne pas.");
+  const borrower: string = lend ? uid : r.from;
+  const pl = await getPlayers(game.id), p = pl.find((x) => x.id === r.pid && x.owner_id === r.owner) ?? fail("Ce joueur a changé de club : la proposition n'est plus valable.");
   if (loanedIds(game).has(p.id)) fail("Ce joueur est déjà prêté.");
-  const keep = pl.filter((x) => x.owner_id === uid && x.id !== p.id);
+  const keep = pl.filter((x) => x.owner_id === r.owner && x.id !== p.id);
   if (keep.length < MIN_SQUAD) fail(`Il doit te rester au moins ${MIN_SQUAD} joueurs.`);
   if (!keep.some((x) => x.position === "GK")) fail("Il doit te rester au moins un gardien.");
-  if (pl.filter((x) => x.owner_id === r.from).length >= MAX_SQUAD) fail("L'effectif du demandeur est complet (22 joueurs).");
+  if (pl.filter((x) => x.owner_id === borrower).length >= MAX_SQUAD) fail(lend ? "Ton effectif est complet (22 joueurs)." : "L'effectif du demandeur est complet (22 joueurs).");
   const gps = await getGps(game.id), bonus = game.phase === "mini" ? 1 : 2, before = p.rating;
-  await must(admin.from(T.pl).update({ owner_id: r.from }).eq("id", p.id));
-  p.owner_id = r.from;
-  await loanRate(game, p, bonus, "🤝 Prêt", `${p.name} est prêté à ${clubOf(gps, r.from)} : note ${before} → ${Math.min(10, before + bonus)} (+${bonus} pendant le prêt).`, [uid, r.from]);
-  loansOf(game).push({ id: r.id, pid: p.id, name: p.name, position: p.position, owner: uid, borrower: r.from, kind: r.kind, price: r.price, bonus, season: game.season, mini: game.phase === "mini" });
+  await must(admin.from(T.pl).update({ owner_id: borrower }).eq("id", p.id));
+  p.owner_id = borrower;
+  await loanRate(game, p, bonus, "🤝 Prêt", `${p.name} est prêté à ${clubOf(gps, borrower)} : note ${before} → ${Math.min(10, before + bonus)} (+${bonus} pendant le prêt).`, [r.owner, borrower]);
+  loansOf(game).push({ id: r.id, pid: p.id, name: p.name, position: p.position, owner: r.owner, borrower, kind: r.kind, price: r.price, bonus, season: game.season, mini: game.phase === "mini" });
   game.state.loanReqs = R.filter((x) => x.pid !== p.id);
+  if (game.state.mini?.offers) game.state.mini.offers = game.state.mini.offers.filter((o: any) => ![...o.give.pids, ...o.want.pids].includes(p.id));
   await saveGame(game);
-  await addLog(game.id, `🤝 Prêt conclu : ${p.name} (${p.position}) part de ${clubOf(gps, uid)} à ${clubOf(gps, r.from)} pour la saison, note ${before} → ${p.rating}${r.kind === "none" ? "" : r.kind === "option" ? ` · option d'achat ${r.price} M€` : ` · obligation d'achat ${r.price} M€`}.`, "phase");
+  await addLog(game.id, `🤝 Prêt conclu : ${p.name} (${p.position}) part de ${clubOf(gps, r.owner)} à ${clubOf(gps, borrower)} pour la saison, note ${before} → ${p.rating}${r.kind === "none" ? "" : r.kind === "option" ? ` · option d'achat ${r.price} M€` : ` · obligation d'achat ${r.price} M€`}.`, "phase");
 }
 async function loanCancel(game: any, uid: string, id: string) {
   const R: any[] = (game.state.loanReqs ??= []);
   const r = R.find((x) => x.id === id) ?? fail("Cette demande n'existe plus.");
-  if (r.from !== uid && r.owner !== uid) fail("Cette demande ne te concerne pas.");
+  if (r.from !== uid && r.owner !== uid && r.to !== uid) fail("Cette demande ne te concerne pas.");
   game.state.loanReqs = R.filter((x) => x.id !== id);
   await saveGame(game);
 }
