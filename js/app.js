@@ -500,11 +500,11 @@ function squadBoard(roster, opts = {}) {
 }
 function squadPanel() {
   const r = myRoster();
-  return `<div class="card"><h2>Mon effectif (${r.length} joueurs)</h2><p class="muted small">Masse salariale : ${M(r.reduce((s, p) => s + (SALARY[Math.max(1, Math.min(10, Math.round(p.rating)))] || 0), 0))} M€ par saison.</p><div style="zoom:${squadZoom(r)}">${squadBoard(r)}</div></div>`;
+  return `<div class="card"><h2>Mon effectif (${r.length} joueurs)</h2><p class="muted small">Masse salariale : ${M(r.reduce((s, p) => s + (SALARY[Math.max(1, Math.min(10, Math.round(p.rating)))] || 0), 0))} M€ par saison.</p><div class="sqfit" style="zoom:${squadZoom(r)}">${squadBoard(r)}</div></div>`;
 }
 // Effectif sans scroll : réduit l'échelle des cartes pour que toutes les lignes tiennent dans la fenêtre
 function squadZoom(r) {
-  const W = Math.min(window.innerWidth, 1760) - 56 - 40, H = window.innerHeight - 250;
+  const W = Math.min(window.innerWidth, 1760) - 56 - 40, H = window.innerHeight - 400;
   const counts = POS_ORDER.map((pos) => r.filter((p) => p.position === pos).length);
   for (let z = 1; z >= 0.35; z -= 0.05) {
     const per = Math.max(1, Math.floor((W / z - 90) / 112));
@@ -1881,3 +1881,13 @@ $viewer.addEventListener("drop", (e) => {
   run(async () => { await api({ action: "live_swap", gameId: S.G.game.id, line: a.line, index: a.i, line2: b.line, index2: b.i }); await loadGame(S.G.game.id); });
 });
 $viewer.addEventListener("dragend", () => { LDRAG = null; BDRAG = null; document.body.classList.remove("benchdrag"); });
+
+// Effectif : ajustement fin après affichage (mesure réelle de la place disponible)
+const _fitSquad = () => requestAnimationFrame(() => {
+  const el = document.querySelector(".sqfit"); if (!el) return;
+  const z = parseFloat(el.style.zoom) || 1, top = el.getBoundingClientRect().top, h = el.getBoundingClientRect().height;
+  const room = window.innerHeight - top - 24;
+  if (h > room + 2 && room > 80) el.style.zoom = Math.max(0.3, z * room / h).toFixed(3);
+});
+new MutationObserver(_fitSquad).observe(document.body, { childList: true, subtree: true });
+window.addEventListener("resize", _fitSquad);
