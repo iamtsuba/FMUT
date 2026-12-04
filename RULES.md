@@ -120,3 +120,9 @@ Le bouton « 📖 Règles » ouvre les règles complètes (`js/rules.js`) : somm
 ## Spectateur en match en direct
 
 Le manager qui ne joue pas la journée regarde le match ; **une fois par match** il clique sur un titulaire d'une des deux équipes pour lui donner **+1** (action `live_spec`). Ce joueur aura **−1** à son prochain match (`state.specPen`).
+
+## Interface : attente des managers et boutons d'action
+
+- Partout où le jeu attend la validation des managers (finances, entraînement, recrutement, investissements, Mini-Mercato, formation), l'état de chacun est affiché dans une **barre en haut de page** (« Modifier mes choix » pour reprendre, bouton de forçage pour l'hôte). Les anciens panneaux d'attente ont été supprimés.
+- Les **boutons verts qui font avancer la partie** sont fixés **en bas, au centre** de la zone principale (`.actbar`).
+- Mini-Mercato : l'onglet « Faire offre » propose **achat / prêt avec option / prêt avec obligation / prêt simple** ; une offre ciblée sur un manager apparaît dans « Offres reçues », une offre ouverte à tous sur le marché.
