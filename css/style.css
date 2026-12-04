@@ -804,3 +804,15 @@ body.withsteps{padding-left:104px}
 .stepper .st:last-child{border-bottom:0}
 .stepper .st.cur::after{left:-1px;right:auto;bottom:auto;top:50%;width:3px;height:26px;margin:-13px 0 0 0}
 .logrules{margin-bottom:8px}
+
+/* Mini-Mercato : trois colonnes, plein écran, chaque colonne défile seule */
+.minigrid3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,.9fr);gap:12px;height:calc(100vh - 270px);min-height:420px}
+.minigrid3 .mcol{min-height:0;display:flex}
+.minigrid3 .mcol .card{margin:0;flex:1;min-height:0;display:flex;flex-direction:column;padding:12px}
+.minigrid3 h2{font-size:17px;margin:0 0 8px}
+.minigrid3 .mscroll{overflow:auto;flex:1;min-height:0;margin-top:8px;padding-right:4px}
+.minigrid3 .mkgrid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));margin-top:0}
+.minigrid3 .chips{display:flex;gap:6px;flex-wrap:wrap}
+.msel{border:1px solid var(--accent,#4f8cff);background:#10224d;border-radius:12px;padding:8px 10px;margin:8px 0;display:flex;flex-direction:column;gap:8px}
+.msel .row{flex-wrap:wrap;gap:8px}
+.mhint{margin:2px 0 0}

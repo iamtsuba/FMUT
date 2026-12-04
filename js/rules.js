@@ -199,10 +199,10 @@ export const RULES_SECTIONS = [
     <li><b>orange</b> : prêt avec <b>obligation</b> d'achat ;</li>
     <li><b>jaune</b> : prêt avec <b>option</b> d'achat ;</li>
     <li><b>bleu clair</b> : prêt simple, sans option.</li></ul>
-    <p><b>À droite</b>, trois onglets :</p>
-    <ul><li><b>Faire offre</b> : tu choisis le type (<b>achat</b>, <b>prêt avec option</b>, <b>prêt avec obligation</b> ou <b>prêt simple</b>). Pour un achat : un joueur à prix fixe pour tout le monde, ou un échange avec un manager précis (joueurs + argent contre joueurs + argent). Pour un prêt, tu indiques si tu <b>prêtes</b> ton joueur ou si tu <b>demandes</b> celui d'un autre, et à quel prix d'achat si le prêt en comporte un ;</li>
-    <li><b>Offres reçues</b> : achats et prêts qui te sont adressés (une offre visant un manager précis apparaît ici et non sur le marché) ; tu acceptes ou refuses ;</li>
-    <li><b>Offres faites</b> : tes propres offres en attente, que tu peux annuler.</li></ul>
+    <p>L'écran tient en <b>trois colonnes</b> sans défilement de page :</p>
+    <ul><li><b>Marché</b> : les puces du haut (« Tous » ou un club) filtrent le marché. Choisis un manager pour voir tout son effectif : clique sur un joueur pour lui <b>demander</b> en <b>achat</b>, <b>prêt avec option</b>, <b>prêt avec obligation</b> ou <b>prêt simple</b>, avec un prix ;</li>
+    <li><b>Mon club</b> : clique sur un de tes joueurs pour le <b>vendre</b> ou le <b>prêter</b> (mêmes types), à tout le monde (il apparaît sur le marché) ou à un manager précis (il apparaît dans ses offres reçues) ;</li>
+    <li><b>Offres</b> : les offres <b>reçues</b> (accepter ou refuser) et les offres <b>faites</b> (annuler), achats et prêts.</li></ul>
     <p>Après un accord, chaque club doit garder entre <b>11 et 22 joueurs</b> dont un gardien, et personne ne peut être dans le rouge. Les matchs retour commencent quand tous les managers ont cliqué sur « J'ai terminé ».</p>` },
   { id: "prets", ico: "🔁", title: "Les prêts de joueurs", html: `
     <p>Pendant le <b>Recrutement</b> et le <b>Mini-Mercato</b>, un manager peut demander en <b>prêt</b> un joueur d'un autre manager (bouton « Prêts »), <b>sans option d'achat</b>, avec une <b>option d'achat</b> ou avec une <b>obligation d'achat</b> à un prix qu'il propose. Le propriétaire accepte ou refuse. Pendant le Mini-Mercato, le propriétaire peut aussi <b>proposer son joueur en prêt</b> à un manager précis ou à tout le marché (bouton coloré sur la carte : orange = obligation, jaune = option, bleu clair = prêt simple).</p>
