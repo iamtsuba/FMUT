@@ -861,7 +861,7 @@ function seasonTimeline() {
 // ======================================================================
 //  Mini-Mercato
 // ======================================================================
-const mini = () => (S.ui.mini ??= { to: "", give: new Set(), want: new Set(), gm: "", wm: "", tab: "make", type: "buy", dir: "lend", pid: null, price: "", view: "", selId: null });
+const mini = () => (S.ui.mini ??= { to: "", give: new Set(), want: new Set(), gm: "", wm: "", tab: "make", type: "buy", dir: "lend", pid: null, price: "", view: "", selId: null, swap: false });
 const fail0 = (m) => { throw new Error(m); };
 function miniSync() { const u = mini(), v = (id) => document.getElementById(id)?.value; if (v("mgm") !== undefined) u.gm = v("mgm"); if (v("mwm") !== undefined) u.wm = v("mwm"); if (v("mlp") !== undefined) u.price = v("mlp"); }
 const pchip = (p, act, on) => pcard(p, { size: "tiny", click: true, act, data: { id: p.id }, sel: on });
@@ -943,9 +943,9 @@ function miniPanel() {
   const viewItems = view ? items.filter((it) => it.from === view) : items, shown = new Set(viewItems.flatMap((it) => it.pids));
   const theirs = view ? pl.filter((p) => p.owner_id === view && !loaned.has(p.id) && !shown.has(p.id)).sort(sortP) : [];
   const chips = `<div class="chips"><span class="chip ${view ? "" : "on"}" data-act="mview" data-id="">Tous</span>${others.map((x) => `<span class="chip ${view === x.user_id ? "on" : ""}" data-act="mview" data-id="${x.user_id}">${esc(x.club_name)}</span>`).join("")}</div>`;
-  const market = `<div class="mcol"><div class="card"><h2>🏪 Marché</h2>${chips}${sel && !selMine ? panel() : ""}
+  const market = `<div class="mcol"><div class="card"><h2>🏪 Marché</h2>${chips}${!u.swap && sel && !selMine ? panel() : ""}
     <div class="mklegend small"><span class="mkbtn sale">Vente</span><span class="mkbtn oblig">Prêt + obligation</span><span class="mkbtn option">Prêt + option</span><span class="mkbtn simple">Prêt simple</span></div>
-    <div class="mscroll"><div class="mkgrid">${viewItems.map(tile).join("")}${theirs.map((p) => `<div class="mktile">${pchip(p, "mpick", sel?.id === p.id)}</div>`).join("") || ""}${viewItems.length || theirs.length ? "" : `<p class="muted">Aucune proposition sur le marché pour le moment.</p>`}</div></div></div></div>`;
+    <div class="mscroll"><div class="mkgrid">${viewItems.map(tile).join("")}${theirs.map((p) => `<div class="mktile">${pchip(p, "mpick", u.swap ? u.want.has(p.id) : sel?.id === p.id)}</div>`).join("") || ""}${viewItems.length || theirs.length ? "" : `<p class="muted">Aucune proposition sur le marché pour le moment.</p>`}</div></div></div></div>`;
   // ----- Offres reçues / faites -----
   const pn = (id) => { const p = byId(id); return p ? `${pcard(p, { size: "tiny" })}` : "?"; };
   const loanSide = (r) => `<span class="mcards">${pn(r.pid)}</span> <span class="pill mk-${MK[r.kind][0]}">${MK[r.kind][1]}${r.kind === "none" ? "" : " " + r.price + " M€"}</span>`;
@@ -959,8 +959,13 @@ function miniPanel() {
   ].sort((a, b) => b.ord - a.ord);
   const list = (arr, none) => arr.length ? arr.map((x) => `<div class="offer">${x.html}</div>`).join("") : `<p class="muted">${none}</p>`;
   const act = (game.state.loans || []).filter((l) => l.owner === UID() || l.borrower === UID());
-  const club = `<div class="mcol"><div class="card"><div class="row sp"><h2>🧑‍🤝‍🧑 Mon club</h2><span class="muted small"><b>${M(g.budget)} M€</b> · ${myRoster().length}/22</span></div>${sel && selMine ? panel() : `<p class="muted small mhint">Clique sur un de tes joueurs pour le vendre ou le prêter.</p>`}
-    <div class="mscroll"><div class="mkgrid">${mine.filter((p) => !loaned.has(p.id)).map((p) => `<div class="mktile">${pchip(p, "mpick", sel?.id === p.id)}</div>`).join("")}</div></div></div></div>`;
+  const vn = view ? clubName(view) : "";
+  const swapPanel = `<div class="msel"><div class="row sp"><b>🔄 Échange${view ? " avec " + esc(vn) : ""}</b><button class="ghost" data-act="mswap">✕ Annuler</button></div>
+    ${view ? `<div class="small muted">Clique tes joueurs à donner (ici) et ceux de ${esc(vn)} que tu veux (dans le marché) : ${u.give.size} donné(s), ${u.want.size} demandé(s).</div>
+    <div class="row"><label class="small">J'ajoute <input id="mgm" type="number" min="0" step="1" value="${esc(u.gm)}" style="width:70px"> M€</label><label class="small">Je demande <input id="mwm" type="number" min="0" step="1" value="${esc(u.wm)}" style="width:70px"> M€</label>
+    <button class="ok" data-act="mswapsend" ${g.ready ? "disabled" : ""}>📨 Envoyer</button></div>` : `<div class="small">Choisis d'abord un manager avec les puces du marché (à gauche).</div>`}</div>`;
+  const club = `<div class="mcol"><div class="card"><div class="row sp"><h2>🧑‍🤝‍🧑 Mon club</h2><span class="muted small"><b>${M(g.budget)} M€</b> · ${myRoster().length}/22</span></div>${u.swap ? "" : `<button class="mkbtn swapbtn" data-act="mswap">🔄 Proposer un échange</button>`}${u.swap ? swapPanel : sel && selMine ? panel() : `<p class="muted small mhint">Clique sur un de tes joueurs pour le vendre ou le prêter.</p>`}
+    <div class="mscroll"><div class="mkgrid">${mine.filter((p) => !loaned.has(p.id)).map((p) => `<div class="mktile">${pchip(p, "mpick", u.swap ? u.give.has(p.id) : sel?.id === p.id)}</div>`).join("")}</div></div></div></div>`;
   const offers = `<div class="mcol"><div class="card"><h2>📨 Offres</h2><div class="mscroll"><h4 style="margin:4px 0">Reçues (${recv.length})</h4>${list(recv, "Aucune offre reçue.")}<h4 style="margin:12px 0 4px">Faites (${sent.length})</h4>${list(sent, "Aucune offre en cours.")}${act.length ? loanActive(act) : ""}</div></div></div>`;
   return `<div class="minigrid3">${market}${club}${offers}</div>
      ${g.ready ? "" : `<div class="actbar"><button class="ok" data-act="minidone">✅ J'ai terminé</button></div>`}`;
@@ -1783,8 +1788,10 @@ const A = {
   roll: () => run(async () => { await api({ action: "roll_order", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   watchpair: (el) => { S.view.watch = +el.dataset.k; V.liveCache = ""; renderLive(); },
   minidone: () => run(async () => { await api({ action: "mini_done", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
-  mview: (el) => { miniSync(); const u = mini(); u.view = el.dataset.id || ""; u.selId = null; render(); },
-  mpick: (el) => { miniSync(); const u = mini(); u.selId = u.selId === el.dataset.id ? null : el.dataset.id; render(); },
+  mview: (el) => { miniSync(); const u = mini(); u.view = el.dataset.id || ""; u.selId = null; u.want.clear(); render(); },
+  mswap: () => { miniSync(); const u = mini(); u.swap = !u.swap; u.selId = null; u.give.clear(); u.want.clear(); render(); },
+  mswapsend: () => run(async () => { miniSync(); const u = mini(), gid = S.G.game.id; if (!u.view) throw new Error("Choisis un manager."); await api({ action: "mini_offer", gameId: gid, to: u.view, give: { pids: [...u.give], money: +u.gm || 0 }, want: { pids: [...u.want], money: +u.wm || 0 } }); u.swap = false; u.give.clear(); u.want.clear(); u.gm = ""; u.wm = ""; toast("Offre d'échange envoyée ✓"); await loadGame(gid); }),
+  mpick: (el) => { miniSync(); const u = mini(); if (u.swap) { const p = S.G.pl.find((x) => x.id === el.dataset.id), set = p && p.owner_id === UID() ? u.give : u.want; set.has(p.id) ? set.delete(p.id) : set.add(p.id); return render(); } u.selId = u.selId === el.dataset.id ? null : el.dataset.id; render(); },
   msend: () => run(async () => {
     miniSync(); const u = mini(), p = S.G.pl.find((x) => x.id === u.selId) ?? fail0("Choisis un joueur."), mineP = p.owner_id === UID(), price = +u.price || 0, gid = S.G.game.id;
     if (u.type === "buy") await api({ action: "mini_offer", gameId: gid, to: mineP ? u.to || null : p.owner_id, give: mineP ? { pids: [p.id], money: 0 } : { pids: [], money: price }, want: mineP ? { pids: [], money: price } : { pids: [p.id], money: 0 } });

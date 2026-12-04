@@ -816,3 +816,4 @@ body.withsteps{padding-left:104px}
 .msel{border:1px solid var(--accent,#4f8cff);background:#10224d;border-radius:12px;padding:8px 10px;margin:8px 0;display:flex;flex-direction:column;gap:8px}
 .msel .row{flex-wrap:wrap;gap:8px}
 .mhint{margin:2px 0 0}
+.swapbtn{background:#4f8cff;border-color:#4f8cff;color:#fff;width:100%;margin-top:8px}

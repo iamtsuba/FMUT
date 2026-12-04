@@ -202,6 +202,7 @@ export const RULES_SECTIONS = [
     <p>L'écran tient en <b>trois colonnes</b> sans défilement de page :</p>
     <ul><li><b>Marché</b> : les puces du haut (« Tous » ou un club) filtrent le marché. Choisis un manager pour voir tout son effectif : clique sur un joueur pour lui <b>demander</b> en <b>achat</b>, <b>prêt avec option</b>, <b>prêt avec obligation</b> ou <b>prêt simple</b>, avec un prix ;</li>
     <li><b>Mon club</b> : clique sur un de tes joueurs pour le <b>vendre</b> ou le <b>prêter</b> (mêmes types), à tout le monde (il apparaît sur le marché) ou à un manager précis (il apparaît dans ses offres reçues) ;</li>
+    <li>Pour un <b>échange</b>, clique sur « Proposer un échange » dans Mon club, choisis un manager dans le marché, puis clique tes joueurs et les siens : joueurs + argent contre joueurs + argent ;</li>
     <li><b>Offres</b> : les offres <b>reçues</b> (accepter ou refuser) et les offres <b>faites</b> (annuler), achats et prêts.</li></ul>
     <p>Après un accord, chaque club doit garder entre <b>11 et 22 joueurs</b> dont un gardien, et personne ne peut être dans le rouge. Les matchs retour commencent quand tous les managers ont cliqué sur « J'ai terminé ».</p>` },
   { id: "prets", ico: "🔁", title: "Les prêts de joueurs", html: `
