@@ -313,6 +313,8 @@ function render() {
   if (S.hold) return;
   const user = S.session?.user;
   document.getElementById("topright").innerHTML = user ? `<span class="muted small">${esc(user.email)}</span> &nbsp; <button data-act="logout">Déconnexion</button>` : "";
+  const tm = document.getElementById("topmid"), inG = /^#\/game\//.test(location.hash) && S.G && S.G.game.phase !== "lobby";
+  if (tm) tm.innerHTML = user && inG ? waitBar() : "";
   if (!user) return void ($app.innerHTML = authView());
   const pb0 = document.querySelector(".popbody"), pst = pb0 ? pb0.scrollTop : 0, pq0 = document.activeElement?.id === "rulesq";
   const m = location.hash.match(/^#\/game\/(.+)$/);
@@ -511,7 +513,7 @@ function gameView() {
   const tabBody = tabEff === "squad" ? squadPanel() : tabEff === "calendar" ? calendarPanel() : tabEff === "results" ? resultsPanel() : tabEff === "rank" ? standings() : null;
   return `<div class="layout3 ${lobby ? "nolobby" : ""}">${lobby ? "" : `<div class="lside">${leftPanel()}</div>`}<div class="mainc">
     <div class="row sp" style="margin-bottom:10px"><div><a href="#/">← Mes parties</a> &nbsp; ${lobby ? "" : topActs()}</div><div>${game.host_id === UID() ? `<button class="danger" data-act="delgame" data-id="${game.id}" data-code="${esc(game.code)}">🗑 Supprimer la partie</button> &nbsp; ` : ""}<span class="muted">Code</span> <b style="font-size:18px;letter-spacing:.15em">${esc(game.code)}</b></div></div>
-    ${lobby ? "" : stepper()}${lobby ? "" : waitBar()}
+    ${lobby ? "" : stepper()}
     ${lobby || early ? "" : `<div class="tabs">${[["play", "🏠 Accueil"], ["squad", "🧑‍🤝‍🧑 Effectif"], ["calendar", "📅 Calendrier"], ["results", "📊 Résultats"], ["rank", "🏆 Classement"]].map(([k, l]) => `<button data-act="tab" data-tab="${k}" class="${tabEff === k ? "on" : ""}">${l}</button>`).join("")}</div>`}
     ${early ? todoLine() + phasePanel() : tabBody ?? (inMatch ? matchStatus() : todoLine() + phasePanel())}
   </div><div class="side">${logBox()}</div></div>${popupBox()}`;
@@ -1897,6 +1899,7 @@ $app.addEventListener("click", onClick);
 $viewer.addEventListener("click", onClick);
 document.getElementById("drafter").addEventListener("click", onClick);
 document.getElementById("topright").addEventListener("click", onClick);
+document.getElementById("topmid").addEventListener("click", onClick);
 $app.addEventListener("change", (e) => { if (e.target.dataset.act === "toggle") A.toggle(e.target); });
 $app.addEventListener("change", (e) => { if (e.target.id === "lto") { loanSync(); const u = loanUi(); u.to = e.target.value; u.pid = null; render(); } else if (e.target.id === "lkind") { loanSync(); render(); } });
 $app.addEventListener("change", (e) => { if (e.target.id === "mto") { miniSync(); const u = mini(); u.to = e.target.value; u.want.clear(); u.pid = null; if (!u.to) u.dir = "lend"; render(); } });

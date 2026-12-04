@@ -772,7 +772,8 @@ body.benchdrag .livepitch .tok.lt[draggable="true"]{outline:2px dashed var(--gol
 .atkfx.lastfx .atkt{font-size:40px;color:#ff8a4c;text-shadow:0 0 26px #ff5a1faa}
 
 /* Barre de statut des managers, en haut de page */
-.waitbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 12px;padding:8px 14px;border:1px solid var(--line);border-radius:12px;background:#0e1530}
+#topmid{flex:1;display:flex;justify-content:center;min-width:0;padding:0 16px}
+.waitbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 8px;margin:0;padding:5px 12px;border:1px solid var(--line);border-radius:12px;background:#0e1530;max-width:100%}
 .waitbar .wlab{font-weight:700;font-size:13px}.waitbar .grow{flex:1}
 .waitbar button{padding:5px 12px;font-size:13px}
 /* Mini-Mercato : marché à gauche, offres à droite */
