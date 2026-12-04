@@ -1975,6 +1975,12 @@ document.addEventListener("mouseover", (e) => {
       const r = fm.getBoundingClientRect(), last = fm.lastElementChild?.getBoundingClientRect(), w = r.width, top = Math.max(r.top, (last?.bottom ?? r.top) + 12), h = Math.max(Math.min(w * 1.4, window.innerHeight - top - 8), Math.min(w * 1.4, window.innerHeight * 0.55));
       z.className = "pz"; z.style.cssText = `left:${r.left}px;top:${Math.min(top, window.innerHeight - h - 8)}px;width:${w}px;height:${h}px;font-size:${Math.min(w * 0.075, h / 18.7)}px`;
     }
+    const mm = !tk && !fm && c.closest(".minigrid") && document.querySelector(".lside .clubcard"); // Mini-Mercato : carte agrandie dans la colonne de gauche, à la place des bâtiments
+    if (mm) {
+      const cr = mm.getBoundingClientRect(), ft = document.querySelector(".lside .ftile")?.getBoundingClientRect(), top = cr.bottom + 10, w = cr.width;
+      const h = Math.max(160, Math.min(w * 1.4, (ft ? ft.top - 10 : window.innerHeight - 12) - top));
+      z.className = "pz"; z.style.cssText = `left:${cr.left}px;top:${top}px;width:${w}px;height:${h}px;font-size:${Math.min(w * 0.075, h / 18.7)}px`;
+    }
     const k = z.firstElementChild; k.className = k.className.replace(/\b(tiny|mini|nano|click|sel|dim)\b/g, "") + " big"; ["data-act", "draggable"].forEach((a) => k.removeAttribute(a));
     if (k.querySelector(".rate2") && k.dataset.main) k.querySelector(".rate").textContent = k.dataset.main;
     document.body.appendChild(z);
