@@ -315,6 +315,7 @@ function render() {
   document.getElementById("topright").innerHTML = user ? `<span class="muted small">${esc(user.email)}</span> &nbsp; <button data-act="logout">Déconnexion</button>` : "";
   const tm = document.getElementById("topmid"), inG = /^#\/game\//.test(location.hash) && S.G && S.G.game.phase !== "lobby";
   if (tm) tm.innerHTML = user && inG ? waitBar() : "";
+  document.body.classList.toggle("withsteps", !!(user && inG));
   if (!user) return void ($app.innerHTML = authView());
   const pb0 = document.querySelector(".popbody"), pst = pb0 ? pb0.scrollTop : 0, pq0 = document.activeElement?.id === "rulesq";
   const m = location.hash.match(/^#\/game\/(.+)$/);
@@ -420,7 +421,7 @@ function logLine(l) {
   const rest = (text.slice(0, i) + " " + text.slice(i + g.club_name.length)).replace(/\s+/g, " ").replace(/^\s*[:·\-–—]\s*/, "").replace(/\s+([,.;!])/g, "$1").trim();
   return `<div class="${esc(l.kind)}"><span class="lgb" style="background:${sc.c1};color:${sc.c2};border-color:${sc.c2}">${esc(g.club_name)}</span><span class="lt"> : ${esc(rest)}</span></div>`;
 }
-const logBox = () => `<div class="card logcard"><h3>📜 Journal</h3><div class="log">${S.G.log.map(logLine).join("")}</div></div>`;
+const logBox = () => `<div class="card logcard"><div class="hbtn logrules"><button class="ghost" data-act="popup" data-p="rules">📖 Règles</button></div><h3>📜 Journal</h3><div class="log">${S.G.log.map(logLine).join("")}</div></div>`;
 const SCHEMES = {
   ciel: { n: "Bleu clair / blanc", c1: "#7ec8f5", c2: "#ffffff" }, rouge: { n: "Rouge / blanc", c1: "#d62839", c2: "#ffffff" }, marine: { n: "Bleu foncé / rouge", c1: "#1b2f7a", c2: "#e5484d" },
   orange: { n: "Orange / noir", c1: "#f57c00", c2: "#111111" }, jaune: { n: "Jaune / noir", c1: "#f6d21b", c2: "#111111" }, blanc: { n: "Blanc / noir", c1: "#f5f5f5", c2: "#111111" },
@@ -459,11 +460,11 @@ function formationTile() {
 }
 function topActs() {
   const r = recapAvail();
-  return `<div class="hbtn"><button class="ghost" data-act="popup" data-p="rules">📖 Règles</button>${r ? `<button class="hot" data-act="popup" data-p="recap">🧾 Résultat précédent</button>` : ""}</div>`;
+  return `<div class="hbtn">${r ? `<button class="hot" data-act="popup" data-p="recap">🧾 Résultat précédent</button>` : ""}</div>`;
 }
 function todoLine() {
   const { game } = S.G, g = GUIDE[game.phase], gp = me();
-  if (!g || ["lobby", "draft", "deadline"].includes(game.phase)) return "";
+  if (!g || ["lobby", "draft", "deadline", "mini"].includes(game.phase)) return "";
   if (gp?.ready && WAITING.includes(game.phase)) return "";
   let todo = g.todo;
   if (game.phase === "training") todo = `Tu peux entraîner <b>${1 + gp.lvl_training}</b> joueur(s). ${g.todo}`;
@@ -1977,8 +1978,8 @@ document.addEventListener("mouseover", (e) => {
     }
     const mm = !tk && !fm && c.closest(".minigrid") && document.querySelector(".lside .clubcard"); // Mini-Mercato : carte agrandie dans la colonne de gauche, à la place des bâtiments
     if (mm) {
-      const cr = mm.getBoundingClientRect(), ft = document.querySelector(".lside .ftile")?.getBoundingClientRect(), top = cr.bottom + 10, w = cr.width;
-      const h = Math.max(160, Math.min(w * 1.4, (ft ? ft.top - 10 : window.innerHeight - 12) - top));
+      const cr = mm.getBoundingClientRect(), bc = [...document.querySelectorAll(".lside .bcard")], w = cr.width;
+      const top = bc.length ? bc[0].getBoundingClientRect().top : cr.bottom + 10, h = bc.length ? bc[bc.length - 1].getBoundingClientRect().bottom - top : Math.min(w * 1.4, 420);
       z.className = "pz"; z.style.cssText = `left:${cr.left}px;top:${top}px;width:${w}px;height:${h}px;font-size:${Math.min(w * 0.075, h / 18.7)}px`;
     }
     const k = z.firstElementChild; k.className = k.className.replace(/\b(tiny|mini|nano|click|sel|dim)\b/g, "") + " big"; ["data-act", "draggable"].forEach((a) => k.removeAttribute(a));
