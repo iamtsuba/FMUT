@@ -492,6 +492,7 @@ function popupBox() {
     title = "🏟️ Ma formation";
     body = liveMine() ? `<p class="muted">Ton match est en cours : gère ta formation depuis l'écran du match.</p>` : S.G.game.phase !== "match" ? `<p class="muted">Ta formation se prépare avant chaque match.</p>` : me().ready ? waitBox() : matchEditor();
   }
+  else if (k === "loans") { title = "🤝 Prêts de joueurs"; body = loanBox(); }
   else if (k === "recap") { const r = recapAvail(); title = r ? `🧾 Résultat de ${r.lbl}` : "Résultat"; body = r ? (r.lines.length ? r.lines.map((l) => `<div class="rl">• ${esc(l)}</div>`).join("") : `<div class="muted">Aucun changement.</div>`) : ""; }
   return `<div class="popback" data-act="popclose"><div class="pop ${k === "formation" ? "wide" : k === "rules" ? "rules" : ""}" data-act="noop"><div class="row sp pophead"><h2>${title}</h2><button class="ghost" data-act="popclose">✕ Fermer</button></div><div class="popbody">${body}</div></div></div>`;
 }
@@ -691,6 +692,12 @@ function financePanel() {
   const { game, gps } = S.G, F = game.state.finance, ls = game.state.lastSeason, g = me();
   if (!F) return `<div class="card"><p class="muted">Bilan en préparation…</p></div>`;
   const pills = (f) => gps.map((x) => `<span class="pill ${f(x) ? "ok" : "wait"}"><span class="dot" style="background:${esc(x.color)}"></span>${esc(x.club_name)} ${f(x) ? "✓" : "…"}</span>`).join("");
+  if (F.stage === "loan") {
+    const all = game.state.loans || [], mineL = all.filter((l) => l.borrower === UID());
+    return `<div class="card"><h2>🤝 Fin des prêts</h2><p class="muted">La saison est terminée : les joueurs prêtés avec option d'achat rentrent dans leur club, sauf si leur emprunteur lève l'option. Un joueur qui rentre gagne encore son bonus de prêt.</p>
+      ${mineL.length ? mineL.map((l) => { const can = Number(g.budget) >= l.price; return `<div class="offer"><div><b>${esc(l.name)}</b> (prêté par ${esc(clubName(l.owner))}) · option d'achat <b>${l.price} M€</b> · ton budget ${M(g.budget)} M€</div><div class="row"><button class="ok" data-act="loandecide" data-id="${l.id}" data-buy="1" ${can ? "" : "disabled"}>✓ Lever l'option</button><button data-act="loandecide" data-id="${l.id}" data-buy="0">↩ Rendre le joueur</button></div></div>`; }).join("") : `<p class="muted">Tu n'as pas de décision à prendre.</p>`}
+      <div class="row" style="margin-top:10px">${all.map((l) => `<span class="pill wait">${esc(clubName(l.borrower))} … ${esc(l.name)}</span>`).join("")}</div>${hostForce() ? `<p class="muted small">Si un manager est absent : ${hostForce()}</p>` : ""}</div>`;
+  }
   if (F.stage === "sell") {
     const mineDone = F.need.includes(UID()) ? F.sold[UID()] : true;
     return `<div class="card"><h2>⚠️ Salaires impayés</h2><p class="muted">${F.need.map((u) => esc(gpOf(u)?.club_name)).join(", ")} doi${F.need.length > 1 ? "vent" : "t"} vendre des joueurs pour pouvoir payer les salaires. Il est impossible d'être dans le rouge.</p>
@@ -735,19 +742,21 @@ function trainingPanel() {
 
 function scoutingPanel() {
   const g = me(), draws = 1 + g.lvl_scouting;
-  if (g.ready) return waitBox();
+  if (g.ready) return waitBox(`<div class="row" style="margin-bottom:8px">${loanBtn()}</div>`);
   const offers = S.G.game.state.offers?.[UID()] || [];
+  const onLoan = loanedSet();
   const r = [...myRoster()].sort((a, b) => POS_ORDER.indexOf(a.position) - POS_ORDER.indexOf(b.position) || a.rating - b.rating);
   const cost = [...S.ui.sign].reduce((s, id) => s + value(offers.find((o) => o.id === id)?.rating ?? 0), 0);
   const gain = [...S.ui.sell].reduce((s, id) => s + value(S.G.pl.find((p) => p.id === id)?.rating ?? 0) / 2, 0);
   const left = draws - offers.length;
-  return `<div class="card"><div class="row sp"><h2>🔎 Joueurs proposés par tes recruteurs</h2><div><b>${offers.length}/${draws}</b> tirage(s) · achats <b>${cost} M€</b> · ventes <b>+${gain} M€</b> · budget <b>${M(g.budget)} M€</b></div></div>
+  return `<div class="card"><div class="row sp"><h2>🔎 Joueurs proposés par tes recruteurs</h2><div><b>${offers.length}/${draws}</b> tirage(s) · achats <b>${cost} M€</b> · ventes <b>+${gain} M€</b> · budget <b>${M(g.budget)} M€</b> ${loanBtn()}</div></div>
     ${left > 0 ? `<div class="help">Il te reste <b>${left}</b> tirage(s). Choisis le poste du joueur que tes recruteurs vont chercher : sa note est aléatoire.</div>
       <div class="chips" style="margin:10px 0">${["GK", "DEF", "MID", "ATT"].map((pos) => `<span class="chip" data-act="scoutdraw" data-pos="${pos}">🎲 Tirer un ${POS_LABEL[pos].slice(0, -1).toLowerCase()}</span>`).join("")}</div>` : `<p class="muted">Tous tes tirages sont utilisés.</p>`}
     <div class="cards" style="margin-top:14px">${offers.map((o) => { const on = S.ui.sign.has(o.id), p = { ...o, owner_id: null, injured: 0 };
       const can = on || value(o.rating) <= Number(g.budget) + gain - cost;
       return pcard(p, { click: can, dim: !can, act: "toggle", data: { set: "sign", id: o.id, max: 99 }, sel: on, sub: `${value(o.rating)} M€${can ? "" : " · fonds insuffisants"}`, tag: on ? "ACHAT" : "" }); }).join("") || `<p class="muted">Aucun joueur tiré pour l'instant.</p>`}</div></div>
     <div class="card"><h2>Mon effectif — joueurs à vendre <span class="muted small">(${r.length}/22)</span></h2><div class="cards">${r.map((p) => { const on = S.ui.sell.has(p.id);
+      if (onLoan.has(p.id)) return pcard(p, { dim: true, sub: "en prêt", tag: "PRÊT" });
       return pcard(p, { click: true, act: "toggle", data: { set: "sell", id: p.id, max: 99 }, sel: on, sub: `+${value(p.rating) / 2} M€`, tag: on ? "VENDU" : "" }); }).join("")}</div>
     <div class="actbar">${readyBtn()}</div></div>`;
 }
@@ -841,6 +850,45 @@ function offerText(o) {
   const side = (x) => [plist(x.pids), x.money ? `<b>${M(x.money)} M€</b>` : ""].filter(Boolean).join(" + ") || "rien";
   return `<b>${esc(clubName(o.from))}</b> donne ${side(o.give)} <span class="muted">contre</span> ${side(o.want)}`;
 }
+
+// ======================================================================
+//  Prêts de joueurs
+// ======================================================================
+const loanUi = () => (S.ui.loan ??= { to: "", pid: null, kind: "none", price: "" });
+function loanSync() { const u = loanUi(), v = (id) => document.getElementById(id)?.value; if (v("lkind") !== undefined) u.kind = v("lkind"); if (v("lprice") !== undefined) u.price = v("lprice"); }
+const loanKindText = (l) => (l.kind === "none" ? "sans option d'achat" : l.kind === "option" ? `option d'achat ${l.price} M€` : `obligation d'achat ${l.price} M€`);
+const loanedSet = () => new Set((S.G.game.state.loans || []).map((l) => l.pid));
+const loanInbox = () => (S.G.game.state.loanReqs || []).filter((r) => r.owner === UID()).length;
+function loanBtn() {
+  const n = loanInbox();
+  return `<button data-act="popup" data-p="loans">🤝 Prêts${n ? ` <span class="pill wait">${n} demande(s)</span>` : ""}</button>`;
+}
+function loanBox() {
+  const { game, gps, pl } = S.G, ph = game.phase, u = loanUi(), g = me();
+  if (ph !== "scouting" && ph !== "mini") {
+    const act = (game.state.loans || []).filter((l) => l.owner === UID() || l.borrower === UID());
+    return act.length ? loanActive(act) : `<p class="muted">Les prêts se demandent pendant le Recrutement et le Mini-Mercato.</p>`;
+  }
+  const bonus = ph === "mini" ? 1 : 2, loaned = loanedSet(), others = gps.filter((x) => x.user_id !== UID());
+  const partner = u.to ? pl.filter((p) => p.owner_id === u.to && !loaned.has(p.id)).sort((a, b) => POS_ORDER.indexOf(a.position) - POS_ORDER.indexOf(b.position) || b.rating - a.rating) : [];
+  const reqs = game.state.loanReqs || [], inc = reqs.filter((r) => r.owner === UID()), out = reqs.filter((r) => r.from === UID());
+  const pn = (id) => pl.find((p) => p.id === id), who = (id) => esc(clubName(id));
+  const row = (r) => { const p = pn(r.pid); return p ? `${esc(p.name)} (${POS_LABEL[p.position]?.slice(0, -1) || p.position}, note ${p.rating})` : "joueur"; };
+  const form = `<div class="card"><h2>Demander un prêt</h2>
+    <p class="muted small">Le joueur est prêté <b>pour la saison</b> : il gagne <b>+${bonus}</b> à sa note pendant le prêt. En fin de saison : sans option, il rentre ; avec obligation, tu l'achètes ; avec option, tu choisis. Quand il rentre dans son club, il gagne encore <b>+${bonus}</b>.${ph === "mini" ? " (Mini-Mercato : bonus de +1 au lieu de +2.)" : ""}</p>
+    <div class="row" style="margin:8px 0"><span class="muted">Au manager :</span><select id="lto" data-act="noop"><option value="">— choisir —</option>${others.map((x) => `<option value="${x.user_id}" ${u.to === x.user_id ? "selected" : ""}>${esc(x.club_name)}</option>`).join("")}</select></div>
+    ${u.to ? `<div class="small muted">Joueur demandé (clique) :</div><div class="cards mcards" style="margin:6px 0 10px">${partner.map((p) => pchip(p, "lpick", u.pid === p.id)).join("") || `<span class="muted">Aucun joueur disponible.</span>`}</div>
+    <div class="row"><select id="lkind" data-act="noop"><option value="none" ${u.kind === "none" ? "selected" : ""}>Sans option d'achat</option><option value="option" ${u.kind === "option" ? "selected" : ""}>Avec option d'achat</option><option value="oblig" ${u.kind === "oblig" ? "selected" : ""}>Avec obligation d'achat</option></select>
+      ${u.kind !== "none" ? `<label>Prix d'achat <input id="lprice" type="number" min="1" step="1" value="${esc(u.price)}" style="width:90px"> M€</label>` : ""}
+      <button class="ok" data-act="loansend" ${g.ready || !u.pid ? "disabled" : ""}>📨 Envoyer la demande</button></div>` : ""}</div>`;
+  const incB = `<div class="card"><h2>Demandes reçues (${inc.length})</h2>${inc.length ? inc.map((r) => `<div class="offer"><div>${who(r.from)} demande ${row(r)} en prêt, ${loanKindText(r)}.</div><div class="row"><button class="ok" data-act="loanaccept" data-id="${r.id}">✓ Accepter</button><button data-act="loancancel" data-id="${r.id}">✕ Refuser</button></div></div>`).join("") : `<p class="muted">Aucune demande.</p>`}</div>`;
+  const outB = `<div class="card"><h2>Mes demandes (${out.length})</h2>${out.length ? out.map((r) => `<div class="offer"><div>${row(r)} · ${who(r.owner)} · ${loanKindText(r)}</div><button data-act="loancancel" data-id="${r.id}">Annuler</button></div>`).join("") : `<p class="muted">Aucune demande en cours.</p>`}</div>`;
+  const act = (game.state.loans || []).filter((l) => l.owner === UID() || l.borrower === UID());
+  return form + incB + outB + (act.length ? loanActive(act) : "");
+}
+function loanActive(list) {
+  return `<div class="card"><h2>Prêts en cours</h2>${list.map((l) => `<div class="offer"><div><b>${esc(l.name)}</b> · ${esc(clubName(l.owner))} → ${esc(clubName(l.borrower))} · ${loanKindText(l)}</div></div>`).join("")}</div>`;
+}
 function miniPanel() {
   const { game, gps } = S.G, g = me(), M0 = game.state.mini || { offers: [] }, u = mini();
   const mine = myRoster().sort((a, b) => POS_ORDER.indexOf(a.position) - POS_ORDER.indexOf(b.position) || b.rating - a.rating);
@@ -849,7 +897,7 @@ function miniPanel() {
   const open = !u.to;
   const incoming = M0.offers.filter((o) => o.from !== UID() && (!o.to || o.to === UID())), outgoing = M0.offers.filter((o) => o.from === UID());
   const status = `<div class="card"><div class="row sp"><h2>🤝 Mini-Mercato <span class="muted small">Budget : ${M(g.budget)} M€</span></h2>
-      <div class="row">${g.ready ? `<button data-act="unready">✏️ Reprendre</button>` : `<button class="ok" data-act="minidone">✅ J'ai terminé</button>`}${hostForce()}</div></div>
+      <div class="row">${loanBtn()}${g.ready ? `<button data-act="unready">✏️ Reprendre</button>` : `<button class="ok" data-act="minidone">✅ J'ai terminé</button>`}${hostForce()}</div></div>
     <div class="row" style="margin-top:8px">${gps.map((x) => `<span class="pill ${x.ready ? "ok" : "wait"}"><span class="dot" style="background:${esc(x.color)}"></span>${esc(x.club_name)} ${x.ready ? "✓ terminé" : "…"}</span>`).join("")}</div></div>`;
   const form = `<div class="card"><h2>Faire une offre</h2>
     <div class="row" style="margin-bottom:8px"><span class="muted">À :</span><select id="mto" data-act="noop">${`<option value="">Tout le monde (vente à prix fixe)</option>` + others.map((x) => `<option value="${x.user_id}" ${u.to === x.user_id ? "selected" : ""}>${esc(x.club_name)}</option>`).join("")}</select></div>
@@ -1680,6 +1728,11 @@ const A = {
   roll: () => run(async () => { await api({ action: "roll_order", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   watchpair: (el) => { S.view.watch = +el.dataset.k; V.liveCache = ""; renderLive(); },
   minidone: () => run(async () => { await api({ action: "mini_done", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
+  lpick: (el) => { loanSync(); const u = loanUi(); u.pid = u.pid === el.dataset.id ? null : el.dataset.id; render(); },
+  loansend: () => run(async () => { loanSync(); const u = loanUi(); await api({ action: "loan_request", gameId: S.G.game.id, pid: u.pid, kind: u.kind, price: +u.price || 0 }); S.ui.loan = null; toast("Demande envoyée ✓"); await loadGame(S.G.game.id); }),
+  loanaccept: (el) => run(async () => { await api({ action: "loan_accept", gameId: S.G.game.id, id: el.dataset.id }); toast("Prêt conclu ✓"); await loadGame(S.G.game.id); }),
+  loancancel: (el) => run(async () => { await api({ action: "loan_cancel", gameId: S.G.game.id, id: el.dataset.id }); await loadGame(S.G.game.id); }),
+  loandecide: (el) => run(async () => { await api({ action: "loan_decide", gameId: S.G.game.id, id: el.dataset.id, buy: el.dataset.buy === "1" }); await loadGame(S.G.game.id); }),
   mgive: (el) => { miniSync(); const u = mini(); u.give.has(el.dataset.id) ? u.give.delete(el.dataset.id) : u.give.add(el.dataset.id); render(); },
   mwant: (el) => { miniSync(); const u = mini(); u.want.has(el.dataset.id) ? u.want.delete(el.dataset.id) : u.want.add(el.dataset.id); render(); },
   miniofferbtn: () => run(async () => { miniSync(); const u = mini(); await api({ action: "mini_offer", gameId: S.G.game.id, to: u.to || null, give: { pids: [...u.give], money: u.to ? +u.gm || 0 : 0 }, want: { pids: u.to ? [...u.want] : [], money: +u.wm || 0 } }); S.ui.mini = null; toast("Offre envoyée ✓"); await loadGame(S.G.game.id); }),
@@ -1780,6 +1833,7 @@ $viewer.addEventListener("click", onClick);
 document.getElementById("drafter").addEventListener("click", onClick);
 document.getElementById("topright").addEventListener("click", onClick);
 $app.addEventListener("change", (e) => { if (e.target.dataset.act === "toggle") A.toggle(e.target); });
+$app.addEventListener("change", (e) => { if (e.target.id === "lto") { loanSync(); const u = loanUi(); u.to = e.target.value; u.pid = null; render(); } else if (e.target.id === "lkind") { loanSync(); render(); } });
 $app.addEventListener("change", (e) => { if (e.target.id === "mto") { miniSync(); const u = mini(); u.to = e.target.value; u.want.clear(); render(); } });
 $app.addEventListener("change", async (e) => {
   if (e.target.id !== "c-real") return;

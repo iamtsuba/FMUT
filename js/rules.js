@@ -195,6 +195,12 @@ export const RULES_SECTIONS = [
     <ul><li>proposer un joueur à <b>prix fixe</b> à tout le monde : le premier qui accepte l'achète ;</li>
     <li>faire une offre d'<b>échange</b> à un manager précis : un ou plusieurs joueurs + de l'argent contre un ou plusieurs joueurs + de l'argent. Le destinataire accepte ou refuse.</li></ul>
     <p>Après un accord, chaque club doit garder entre <b>11 et 22 joueurs</b> dont un gardien, et personne ne peut être dans le rouge. Les matchs retour commencent quand tous les managers ont cliqué sur « J'ai terminé ».</p>` },
+  { id: "prets", ico: "🔁", title: "Les prêts de joueurs", html: `
+    <p>Pendant le <b>Recrutement</b> et le <b>Mini-Mercato</b>, un manager peut demander en <b>prêt</b> un joueur d'un autre manager (bouton « Prêts »), <b>sans option d'achat</b>, avec une <b>option d'achat</b> ou avec une <b>obligation d'achat</b> à un prix qu'il propose. Le propriétaire accepte ou refuse.</p>
+    <ul><li>Le joueur est prêté <b>pour la saison</b> et gagne <b>+2</b> à sa note (<b>+1</b> si le prêt a lieu pendant le Mini-Mercato), avec l'animation d'évolution de note.</li>
+    <li>En fin de saison : sans option, le joueur rentre ; avec <b>obligation</b>, il est acheté automatiquement (si le budget ne suffit pas, il rentre) ; avec <b>option</b>, l'emprunteur choisit de le garder (il paie le prix, la note +2 reste) ou de le rendre.</li>
+    <li>Quand un joueur rentre dans son club, il gagne <b>encore +2</b> (+1 pour un prêt du Mini-Mercato), avec animation.</li>
+    <li>Un joueur prêté ne peut être ni vendu ni échangé. Le propriétaire doit garder 11 joueurs dont un gardien ; l'emprunteur 22 joueurs au maximum. Note maximale : 10.</li></ul>` },
   { id: "finsaison", ico: "🏁", title: "Fin de saison : primes, capitaine, gloire", html: `
     <p>À la fin de la saison :</p>
     <ul><li><b>Primes</b> : 1er +100 M€, 2e +90, 3e +80, 4e +70, 5e +60, 6e à 8e +50.</li>
