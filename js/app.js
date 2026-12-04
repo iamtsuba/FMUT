@@ -257,7 +257,28 @@ async function resetUi(key, gameId) {
     if (ph === "invest") S.ui.build = new Set(p.build);
     if (ph === "match") { S.ui.formation = p.formation; S.ui.tactic = p.tactic; S.ui.lineup = p.lineup; S.ui.staff = new Set(p.staff || []); S.ui.captain = p.captain || null; }
   }
-  if (ph === "match" && !S.ui.lineup) S.ui.lineup = autoLineup(myRoster(), S.ui.formation);
+  if (ph === "match" && !S.ui.lineup) {
+    // Pas encore de choix pour cette journée : on reprend la dernière composition validée (formation, tactique, capitaine)
+    const { data: prev } = await sb.from("supermanager_choices").select("payload").eq("game_id", gameId).like("key", "match:%").neq("key", key).order("updated_at", { ascending: false }).limit(1).maybeSingle();
+    const q = prev?.payload;
+    if (q?.lineup && FORMS[q.formation]) {
+      S.ui.formation = q.formation; S.ui.tactic = q.tactic || "balance"; S.ui.captain = q.captain || null;
+      S.ui.lineup = keepLineup(q.lineup, myRoster(), q.formation);
+      const ids = [S.ui.lineup.gk, ...S.ui.lineup.def, ...S.ui.lineup.mid, ...S.ui.lineup.att];
+      if (!ids.includes(S.ui.captain)) S.ui.captain = null;
+    } else S.ui.lineup = autoLineup(myRoster(), S.ui.formation);
+  }
+}
+// Reprend une composition : garde les joueurs encore disponibles, remplace les blessés / partis par le meilleur dispo au poste
+function keepLineup(prev, roster, f) {
+  const ok = new Map(roster.filter((p) => p.injured <= 0).map((p) => [p.id, p]));
+  const keep = (id) => (ok.has(id) ? id : null);
+  const L = { gk: keep(prev.gk), def: (prev.def || []).map(keep), mid: (prev.mid || []).map(keep), att: (prev.att || []).map(keep) };
+  const used = new Set([L.gk, ...L.def, ...L.mid, ...L.att].filter(Boolean));
+  const best = (pos) => { const c = [...ok.values()].filter((p) => !used.has(p.id)).sort((a, b) => (a.position === pos ? 0 : 1) - (b.position === pos ? 0 : 1) || (pos !== "GK" && a.position === "GK") - (pos !== "GK" && b.position === "GK") || b.rating - a.rating)[0]; if (c) used.add(c.id); return c ? c.id : null; };
+  if (!L.gk) L.gk = best("GK");
+  for (const [line, pos] of [["def", "DEF"], ["mid", "MID"], ["att", "ATT"]]) L[line] = L[line].map((id) => id || best(pos));
+  return L;
 }
 function subscribe(id) {
   if (S.ch && S.chId === id) return;
