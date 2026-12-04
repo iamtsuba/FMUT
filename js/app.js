@@ -1635,7 +1635,7 @@ function showTrain(c) {
     clearFx();
     const el = document.createElement("div");
     el.id = "dicefx"; el.className = "solid";
-    const mk = (r) => pcard({ name: c.name, position: c.position, rating: r, owner_id: UID(), injured: 0 }, { full: true });
+    const real = (S.G?.pl || []).find((x) => x.name === c.name), mk = (r) => pcard({ id: real?.id, name: c.name, position: c.position, rating: r, owner_id: UID(), injured: 0, country_code: real?.country_code, club: real?.club, ratings: real?.ratings }, { full: true });
     const up = c.after > c.before, down = c.after < c.before, d = c.after - c.before;
     el.innerHTML = `<div class="dbox"><div class="dtitle">${c.title || "🏋️ Entraînement"}</div><div class="trainwrap"><div class="trainc">${mk(c.before)}</div><div class="trainfx"></div></div><div class="trainres"></div><div class="dhint muted small">Clique pour continuer</div></div>`;
     document.body.appendChild(el);
