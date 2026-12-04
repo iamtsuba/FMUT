@@ -970,8 +970,10 @@ function miniBoard() {
     <div class="mklegend small"><span class="mkbtn sale">Vente</span><span class="mkbtn oblig">Prêt + oblig.</span><span class="mkbtn option">Prêt + option</span><span class="mkbtn simple">Prêt simple</span></div>
     <div class="mscroll"><div class="mkgrid">${items.map(tile).join("") || `<p class="muted">Aucune proposition ouverte à tous pour le moment.</p>`}</div></div></div></div>`;
   const theirs = view ? pl.filter((p) => p.owner_id === view && !loaned.has(p.id)).sort(sortP) : [];
+  const loansOf2 = game.state.loans || [], lentOut = loansOf2.filter((l) => l.owner === UID()).map((l) => byId(l.pid)).filter(Boolean);
+  const loanTile = (p, lab) => `<div class="mktile loaned">${pcard(p, { size: "tiny" })}<span class="loanband">Prêt</span><span class="small muted">${esc(lab.replace("Prêt · ", ""))}</span></div>`;
   const mid = `<div class="mcol mmid"><div class="card"><div class="row sp"><h2>🧑‍🤝‍🧑 Mon équipe</h2><span class="muted small"><b>${M(g.budget)} M€</b> · ${myRoster().length}/22</span></div>
-      <div class="mscroll"><div class="mkgrid">${mine.filter((p) => !loaned.has(p.id)).map((p) => `<div class="mktile">${pchip(p, "mpick", u.give.has(p.id))}</div>`).join("")}</div></div></div>
+      <div class="mscroll"><div class="mkgrid">${mine.map((p) => loaned.has(p.id) ? loanTile(p, `Prêt · de ${clubName(loansOf2.find((l) => l.pid === p.id)?.owner)}`) : `<div class="mktile">${pchip(p, "mpick", u.give.has(p.id))}</div>`).join("")}${lentOut.map((p) => loanTile(p, `Prêt · à ${clubName(p.owner_id)}`)).join("")}</div></div></div>
     <div class="card"><h2>⚔️ Équipes adverses</h2><div class="chips">${others.map((x) => `<span class="chip ${view === x.user_id ? "on" : ""}" data-act="mview" data-id="${x.user_id}">${esc(x.club_name)}</span>`).join("")}</div>
       <div class="mscroll"><div class="mkgrid">${theirs.map((p) => `<div class="mktile">${pchip(p, "mpick", u.want.has(p.id))}</div>`).join("")}</div></div></div></div>`;
   const right = `<div class="mcol mright"><div class="card"><h2>📝 Mon offre</h2><div class="mform">${form}</div></div>
