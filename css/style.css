@@ -879,3 +879,9 @@ body.withsteps{padding-left:104px}
 .slotnote .sn-rank{font-size:30px;line-height:1}
 .slotnote .sn-note{font-size:11px;font-weight:700}
 .slotnote .sn-avg{font-size:8.5px;line-height:1.15;opacity:.85}
+/* Popup de confirmation de vente */
+.cfmback{z-index:300}
+.pop.cfm{max-width:440px;text-align:center}
+.cfmcards{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:10px 0}
+.cfmgain{font-size:34px;font-weight:800;color:#4ade80;margin:4px 0 8px}
+.cfmbtns{justify-content:center;gap:12px;margin-top:14px}

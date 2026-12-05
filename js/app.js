@@ -506,6 +506,19 @@ function rulesFilter() {
   const c = document.getElementById("rcount"); if (c) c.textContent = q ? `${n} section(s)` : "";
 }
 document.addEventListener("input", (e) => { if (e.target.id === "rulesq") { S.view.rq = e.target.value; rulesFilter(); } });
+function confirmBox() {
+  const c = S.view.cfm; if (!c) return "";
+  const ps = c.pids.map((id) => S.G.pl.find((p) => p.id === id)).filter(Boolean);
+  if (!ps.length) { S.view.cfm = null; return ""; }
+  const tot = ps.reduce((t, p) => t + value(p.rating) / 2, 0);
+  return `<div class="popback cfmback" data-act="cfmno"><div class="pop cfm" data-act="noop"><h2>💸 Vente au club fantôme</h2>
+    <div class="cfmcards">${ps.map((p) => pcard(p, { size: "tiny" })).join("")}</div>
+    <p class="cfmtxt">${ps.length === 1 ? `<b>${esc(p0(ps))}</b> sera vendu` : `<b>${ps.length} joueurs</b> seront vendus`} à <b>50 %</b> de la valeur de leur carte.</p>
+    <div class="cfmgain">+${M(tot)} M€</div>
+    <p class="muted small">${ps.length > 1 ? "Ces joueurs quittent" : "Ce joueur quitte"} définitivement ton effectif. Cette action est irréversible.</p>
+    <div class="row cfmbtns"><button data-act="cfmno">Annuler</button><button class="danger" data-act="cfmok">💸 Confirmer la vente</button></div></div></div>`;
+}
+const p0 = (ps) => `${ps[0].name} (${ps[0].position}, ${ps[0].rating})`;
 function popupBox() {
   const F = S.G.game.phase === "finance" ? S.G.game.state.finance : null;
   if (F?.stage === "sell" && F.need.includes(UID()) && !F.sold[UID()]) return forcedSellBox();
@@ -535,7 +548,7 @@ function gameView() {
     ${lobby ? "" : stepper()}
     ${lobby || early ? "" : `<div class="tabs">${[["play", "🏠 Accueil"], ["squad", "🧑‍🤝‍🧑 Effectif"], ["budget", "💰 Budget"], ["calendar", "📅 Calendrier"], ["results", "📊 Résultats"], ["rank", "🏆 Classement"]].map(([k, l]) => `<button data-act="tab" data-tab="${k}" class="${tabEff === k ? "on" : ""}">${l}</button>`).join("")}</div>`}
     ${early ? todoLine() + phasePanel() : tabBody ?? (inMatch ? matchStatus() : todoLine() + phasePanel())}
-  </div><div class="side">${logBox()}</div></div>${popupBox()}`;
+  </div><div class="side">${logBox()}</div></div>${popupBox()}${confirmBox()}`;
 }
 
 // ======================================================================
@@ -1881,8 +1894,10 @@ const A = {
   minidone: () => run(async () => { await api({ action: "mini_done", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   motab: (el) => { miniSync(); mini().otab = el.dataset.tab; render(); },
   minibuyfree: (el) => run(async () => { await api({ action: "mini_buy_free", gameId: S.G.game.id, id: el.dataset.id }); toast("Joueur recruté ✓"); await loadGame(S.G.game.id); }),
-  minisell: () => run(async () => { const u = mini(), ids = [...u.give], gid = S.G.game.id; if (!ids.length) return; const tot = ids.reduce((t, id) => t + value(S.G.pl.find((p) => p.id === id)?.rating ?? 0) / 2, 0); if (!confirm(`Vendre ${ids.length} joueur(s) au club fantôme pour ${M(tot)} M€ ? C'est définitif.`)) return; await api({ action: "mini_sell", gameId: gid, pids: ids }); u.give.clear(); toast("Vente effectuée ✓"); await loadGame(gid); }),
-  dlsell: (el) => run(async () => { const gid = S.G.game.id, p = S.G.pl.find((x) => x.id === el.dataset.id); if (!p) return; const price = M(value(p.rating) / 2); if (!confirm(`Vendre ${p.name} (${p.position}, ${p.rating}) au club fantôme pour ${price} M€ ? C'est définitif.`)) return; await api({ action: "mini_sell", gameId: gid, pids: [p.id] }); toast(`${p.name} vendu : +${price} M€ ✓`); await loadGame(gid); }),
+  minisell: () => { const u = mini(); if (u.give.size) { S.view.cfm = { pids: [...u.give], clear: true }; render(); } },
+  dlsell: (el) => { if (S.G.pl.find((x) => x.id === el.dataset.id)) { S.view.cfm = { pids: [el.dataset.id] }; render(); } },
+  cfmno: () => { S.view.cfm = null; render(); },
+  cfmok: () => run(async () => { const c = S.view.cfm, gid = S.G.game.id; if (!c) return; const tot = c.pids.reduce((t, id) => t + value(S.G.pl.find((p) => p.id === id)?.rating ?? 0) / 2, 0); S.view.cfm = null; await api({ action: "mini_sell", gameId: gid, pids: c.pids }); if (c.clear) mini().give.clear(); toast(`Vente effectuée : +${M(tot)} M€ ✓`); await loadGame(gid); }),
   mclear: () => { const u = mini(); u.give.clear(); u.want.clear(); render(); },
   msend2: () => run(async () => {
     miniSync(); const u = mini(), gid = S.G.game.id, g = [...u.give], w = [...u.want], price = +u.price || 0, view = u.view || S.G.gps.find((x) => x.user_id !== UID())?.user_id;
