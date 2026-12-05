@@ -2013,7 +2013,7 @@ sb.auth.getSession().then(({ data }) => { S.session = data.session; route(); });
 
 // Survol d'une carte : aperçu agrandi au centre de l'écran
 const CZ = { cur: null, t: null };
-function czHide() { clearTimeout(CZ.t); CZ.cur = null; document.getElementById("cardzoom")?.remove(); }
+function czHide() { clearTimeout(CZ.t); CZ.cur = null; document.getElementById("cardzoom")?.remove(); document.querySelectorAll(".zblur").forEach((x) => x.classList.remove("zblur")); }
 document.addEventListener("mouseover", (e) => {
   const c = e.target.closest?.(".pcard");
   if (!c || c.closest("#cardzoom") || c.closest("#dicefx") || c.closest(".cards.pool") || c.closest(".nozoom") || c.classList.contains("ghost")) { if (CZ.cur) czHide(); return; }
@@ -2035,9 +2035,10 @@ document.addEventListener("mouseover", (e) => {
       z.className = "pz"; z.style.cssText = `left:${r.left}px;top:${Math.min(top, window.innerHeight - h - 8)}px;width:${w}px;height:${h}px;font-size:${Math.min(w * 0.075, h / 18.7)}px`;
     }
     const mm = !tk && !fm && c.closest(".minipop") && document.querySelector(".minipop .minigrid3 .mcol"); // Mini-Mercato : carte agrandie dans la colonne de gauche, à la place des bâtiments
-    if (mm) { // Mini-Mercato : carte agrandie dans la colonne de gauche (marché), en bas
+    if (mm) { // Mini-Mercato : carte agrandie dans la colonne de gauche (marché), 
       const r = mm.getBoundingClientRect(), w = Math.min(r.width - 16, 340), h = Math.min(w * 1.4, r.height - 16);
-      z.className = "pz"; z.style.cssText = `left:${r.left + (r.width - w) / 2}px;top:${r.bottom - h - 8}px;width:${w}px;height:${h}px;font-size:${Math.min(w * 0.075, h / 18.7)}px`;
+      z.className = "pz"; z.style.cssText = `left:${r.left + (r.width - w) / 2}px;top:${r.top + (r.height - h) / 2}px;width:${w}px;height:${h}px;font-size:${Math.min(w * 0.075, h / 18.7)}px`;
+      mm.classList.add("zblur");
     }
     const k = z.firstElementChild; k.className = k.className.replace(/\b(tiny|mini|nano|click|sel|dim)\b/g, "") + " big"; ["data-act", "draggable"].forEach((a) => k.removeAttribute(a));
     if (k.querySelector(".rate2") && k.dataset.main) k.querySelector(".rate").textContent = k.dataset.main;

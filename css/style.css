@@ -848,3 +848,5 @@ body.withsteps{padding-left:104px}
 .oline .pill{font-size:11px;white-space:nowrap}
 .olegend{margin:2px 0 4px}
 .pop.minipop .mright .card:last-child .mtabs{margin-bottom:6px}
+
+.mcol.zblur .card{filter:blur(4px);transition:filter .12s}
