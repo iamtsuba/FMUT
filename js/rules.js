@@ -193,6 +193,9 @@ export const RULES_SECTIONS = [
   { id: "points", ico: "📊", title: "Points, classement et départage", html: `
     <p>Victoire = <b>3 points</b>, nul = <b>1</b>, défaite = <b>0</b>. Le classement de la saison se fait aux points, puis à la <b>différence de buts</b>, puis aux <b>buts marqués</b>.</p>
     <p><b>Calendrier</b> : chaque manager affronte chacun des autres <b>une fois à l'aller</b> et <b>une fois au retour</b>. Les matchs d'une même journée se jouent en parallèle. Entre l'aller et le retour, il y a le Mini-Mercato.</p>` },
+  { id: "mercato", ico: "🤝", title: "Le Mercato (intersaison)", html: `
+    <p>Entre les <b>Investissements</b> et le <b>Dernier jour du mercato</b>, une phase <b>Mercato</b> reprend exactement l'écran du Mini-Mercato : vendre à prix fixe, échanger des joueurs (avec ou sans argent) et prêter des joueurs. La seule différence : un joueur prêté gagne <b>+2</b> à sa note pendant le prêt (au lieu de +1).</p>
+    <p>Sur l'accueil, <b>« Entrer dans le Mercato »</b> ouvre la grande fenêtre, <b>« Terminer le Mercato »</b> te déclare prêt. La phase se termine quand tous les managers ont terminé. La limite de <b>3 prêts par saison</b> s'applique aussi ici.</p>` },
   { id: "mini", ico: "🤝", title: "Le Mini-Mercato (entre l'aller et le retour)", html: `
     <p>L'écran est coupé en deux. <b>À gauche</b>, le <b>marché des transferts</b> : les cartes des joueurs proposés à tout le monde, avec un bouton de prix. Un clic = tu achètes ou tu prends le joueur. La couleur du bouton indique le type d'offre :</p>
     <ul><li><b>vert</b> : vente (achat définitif) ;</li>

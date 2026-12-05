@@ -328,7 +328,11 @@ async function resetReady(gameId: string) {
 }
 async function enterPhase(game: any, phase: string) {
   game.phase = phase;
-  if (["finance", "training", "scouting", "invest", "deadline"].includes(phase)) game.round = 0;
+  if (["finance", "training", "scouting", "invest", "mercato", "deadline"].includes(phase)) game.round = 0;
+  if (phase === "mercato") {
+    game.state.mini = { offers: [], help: { v: 2, uids: [], by: {} } }; game.state.loanReqs = [];
+    await addLog(game.id, "🤝 Mercato ! Avant le dernier jour, proposez des joueurs à prix fixe, des échanges (joueurs + argent) ou des prêts (+2 à la note pendant le prêt) aux autres managers. Le dernier jour du mercato commence quand tout le monde a terminé.", "phase");
+  }
   if (phase === "scouting") game.state.offers = {};
   if (phase === "invest") game.state.coachOffers = {};
   if (phase === "deadline") {
@@ -1043,7 +1047,7 @@ async function miniHelp(game: any) {
 }
 async function miniBuyFree(game: any, uid: string, id: string) {
   const M = game.state.mini;
-  if (game.phase !== "mini" || !M?.help) fail("Le Mini-Mercato n'est pas ouvert.");
+  if (game.phase !== "mini" || !M?.help) fail("Les joueurs du coup de pouce ne sont plus disponibles.");
   const mine: any[] = M.help.by?.[uid] ?? fail("Ces joueurs ne te sont pas destinés.");
   const c = mine.find((x: any) => x.id === id) ?? fail("Ce joueur n'est plus disponible.");
   const gps = await getGps(game.id), me = gps.find((g) => g.user_id === uid)!;
@@ -1056,6 +1060,11 @@ async function miniBuyFree(game: any, uid: string, id: string) {
   await saveGame(game);
   await addLog(game.id, `🆘 ${me.club_name} recrute ${c.name} (${c.position}, ${c.rating}) pour ${c.price} M€.`, "phase");
 }
+async function endMercato(game: any) {
+  game.state.mini = null; game.state.loanReqs = [];
+  await addLog(game.id, "Fin du Mercato : place au dernier jour du mercato !", "phase");
+  await enterPhase(game, "deadline");
+}
 async function endMini(game: any) {
   game.state.mini = null; game.state.loanReqs = [];
   game.phase = "match";
@@ -1064,10 +1073,11 @@ async function endMini(game: any) {
   await restReady(game);
   await addLog(game.id, "Fin du Mini-Mercato : place aux matchs retour !", "phase");
 }
+const inMini = (g: any) => g.phase === "mini" || g.phase === "mercato"; // même écran : Mini-Mercato (+1 au prêt) et Mercato d'intersaison (+2)
 const moneyOf = (x: any) => Math.max(0, r2(Number(x) || 0));
 async function miniOffer(game: any, uid: string, b: any) {
   const M = game.state.mini;
-  if (game.phase !== "mini" || !M) fail("Le Mini-Mercato n'est pas ouvert.");
+  if (!inMini(game) || !M) fail("Le Mercato n'est pas ouvert.");
   const gps = await getGps(game.id), pl = await getPlayers(game.id), me = gps.find((g) => g.user_id === uid)!;
   if (me.ready) fail("Tu as déjà terminé ton Mini-Mercato (clique sur « Reprendre » pour continuer).");
   const to: string | null = b.to ? String(b.to) : null;
@@ -1090,7 +1100,7 @@ async function miniOffer(game: any, uid: string, b: any) {
 }
 async function miniAccept(game: any, uid: string, offerId: string) {
   const M = game.state.mini;
-  if (game.phase !== "mini" || !M) fail("Le Mini-Mercato n'est pas ouvert.");
+  if (!inMini(game) || !M) fail("Le Mercato n'est pas ouvert.");
   const o = M.offers.find((x: any) => x.id === offerId) ?? fail("Cette offre n'existe plus.");
   if (o.from === uid) fail("Tu ne peux pas accepter ta propre offre.");
   if (o.to && o.to !== uid) fail("Cette offre ne t'est pas destinée.");
@@ -1120,7 +1130,7 @@ async function miniAccept(game: any, uid: string, offerId: string) {
 }
 async function miniCancel(game: any, uid: string, offerId: string) {
   const M = game.state.mini;
-  if (game.phase !== "mini" || !M) fail("Le Mini-Mercato n'est pas ouvert.");
+  if (!inMini(game) || !M) fail("Le Mercato n'est pas ouvert.");
   const o = M.offers.find((x: any) => x.id === offerId) ?? fail("Cette offre n'existe plus.");
   if (o.from !== uid && o.to !== uid) fail("Cette offre ne te concerne pas.");
   M.offers = M.offers.filter((x: any) => x.id !== offerId);
@@ -1147,14 +1157,14 @@ async function loanRate(game: any, p: any, delta: number, title: string, note: s
   return nr;
 }
 async function loanRequest(game: any, uid: string, b: any) {
-  if (game.phase !== "mini") fail("Les prêts se demandent pendant le Mini-Mercato.");
+  if (!inMini(game)) fail("Les prêts se demandent pendant le Mercato ou le Mini-Mercato.");
   const gps = await getGps(game.id), me = gps.find((g) => g.user_id === uid)!;
   if (me.ready) fail("Tu as déjà validé ta phase : clique sur « Modifier mes choix » pour continuer.");
   const p = (await getPlayers(game.id)).find((x) => x.id === String(b.pid)) ?? fail("Joueur inconnu.");
   const lend = b.dir === "lend"; // le propriétaire propose son joueur (à un manager précis ou à tous, Mini-Mercato)
   if (lend) {
     if (p.owner_id !== uid) fail("Tu ne peux prêter que tes propres joueurs.");
-    if (game.phase !== "mini") fail("Les propositions de prêt se font pendant le Mini-Mercato.");
+    if (!inMini(game)) fail("Les propositions de prêt se font pendant le Mercato ou le Mini-Mercato.");
   } else if (!p.owner_id || p.owner_id === uid) fail("Choisis un joueur d'un autre manager.");
   const to: string | null = lend && b.to ? String(b.to) : null;
   if (to && (to === uid || !gps.find((g) => g.user_id === to))) fail("Manager inconnu.");
@@ -1172,7 +1182,7 @@ async function loanRequest(game: any, uid: string, b: any) {
   await addLog(game.id, `🤝 Prêt : ${clubOf(gps, uid)} demande ${p.name} (${p.position}, ${p.rating}) à ${clubOf(gps, p.owner_id)}${kind === "none" ? " (sans option d'achat)" : kind === "option" ? ` (option d'achat ${price} M€)` : ` (obligation d'achat ${price} M€)`}.`, "phase");
 }
 async function loanAccept(game: any, uid: string, id: string) {
-  if (game.phase !== "mini") fail("Les prêts se concluent pendant le Mini-Mercato.");
+  if (!inMini(game)) fail("Les prêts se concluent pendant le Mercato ou le Mini-Mercato.");
   const R: any[] = (game.state.loanReqs ??= []);
   const r = R.find((x) => x.id === id) ?? fail("Cette demande n'existe plus.");
   const lend = r.from === r.owner; // proposition du propriétaire : c'est l'emprunteur qui accepte
@@ -1186,11 +1196,11 @@ async function loanAccept(game: any, uid: string, id: string) {
   if (keep.length < MIN_SQUAD) fail(`Il doit te rester au moins ${MIN_SQUAD} joueurs.`);
   if (!keep.some((x) => x.position === "GK")) fail("Il doit te rester au moins un gardien.");
   if (pl.filter((x) => x.owner_id === borrower).length >= MAX_SQUAD) fail(lend ? "Ton effectif est complet (22 joueurs)." : "L'effectif du demandeur est complet (22 joueurs).");
-  const gps = await getGps(game.id), bonus = game.phase === "mini" ? 1 : 2, before = p.rating;
+  const gps = await getGps(game.id), bonus = game.phase === "mini" ? 1 : 2, /* Mercato d'intersaison : +2 */ before = p.rating;
   await must(admin.from(T.pl).update({ owner_id: borrower }).eq("id", p.id));
   p.owner_id = borrower;
   await loanRate(game, p, bonus, "🤝 Prêt", `${p.name} est prêté à ${clubOf(gps, borrower)} : note ${before} → ${Math.min(10, before + bonus)} (+${bonus} pendant le prêt).`, [r.owner, borrower]);
-  loansOf(game).push({ id: r.id, pid: p.id, name: p.name, position: p.position, owner: r.owner, borrower, kind: r.kind, price: r.price, bonus, season: game.season, mini: game.phase === "mini" });
+  loansOf(game).push({ id: r.id, pid: p.id, name: p.name, position: p.position, owner: r.owner, borrower, kind: r.kind, price: r.price, bonus, season: game.season, mini: game.phase === "mini", mercato: game.phase === "mercato" });
   loanBump(game, r.owner); loanBump(game, borrower);
   game.state.loanReqs = R.filter((x) => x.pid !== p.id);
   if (game.state.mini?.offers) game.state.mini.offers = game.state.mini.offers.filter((o: any) => ![...o.give.pids, ...o.want.pids].includes(p.id));
@@ -1305,6 +1315,7 @@ async function resolvePhase(game: any) {
   const rows: any[] = await must(admin.from(T.ch).select("*").eq("game_id", game.id).eq("key", key));
   const ch: Record<string, any> = Object.fromEntries(rows.map((r) => [r.user_id, r.payload]));
   if (game.phase === "mini") return await endMini(game);
+  if (game.phase === "mercato") return await endMercato(game);
   if (game.phase === "match") return await startLive(game, ch);
   if (game.phase === "finance") { game.state.recap = null; return await enterPhase(game, "training"); }
 
@@ -1391,7 +1402,7 @@ async function resolvePhase(game: any) {
       await saveGp(g);
     }
     game.state.coachOffers = {};
-    done(); return await enterPhase(game, "deadline");
+    done(); return await enterPhase(game, "mercato");
   }
   fail("Phase non résoluble.");
 }
@@ -1848,9 +1859,9 @@ async function handle(user: any, b: any) {
     case "mini_buy_free": { await miniBuyFree(game, user.id, String(b.id)); return { ok: true }; }
     case "mini_cancel": { await miniCancel(game, user.id, String(b.offerId)); return { ok: true }; }
     case "mini_done": {
-      if (game.phase !== "mini") fail("Le Mini-Mercato n'est pas ouvert.");
+      if (!inMini(game)) fail("Le Mercato n'est pas ouvert.");
       await must(admin.from(T.gp).update({ ready: true }).eq("game_id", gameId).eq("user_id", user.id));
-      if ((await getGps(gameId)).every((g) => g.ready)) await endMini(game);
+      if ((await getGps(gameId)).every((g) => g.ready)) await (game.phase === "mercato" ? endMercato(game) : endMini(game));
       return { ok: true };
     }
     case "live_swap": { await liveSwap(game, user.id, String(b.line), Number(b.index), String(b.line2), Number(b.index2)); return { ok: true }; }
