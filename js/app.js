@@ -226,16 +226,17 @@ async function loadHome() {
 async function loadGame(id) {
   loadClubs().then(() => { if (REAL_CLUBS.__ok && !REAL_CLUBS.__drawn) { REAL_CLUBS.__drawn = true; render(); } });
   const prevPhase = S.G?.game?.id === id ? S.G.game.phase : null;
-  const [g, gps, pl, ma, lg] = await Promise.all([
+  const [g, gps, pl, ma, lg, ld] = await Promise.all([
     sb.from("supermanager_games").select("*").eq("id", id).maybeSingle(),
     sb.from("supermanager_game_players").select("*").eq("game_id", id).order("seat"),
     sb.from("supermanager_players").select("*").eq("game_id", id),
     sb.from("supermanager_matches").select("*").eq("game_id", id).order("id"),
     sb.from("supermanager_log").select("*").eq("game_id", id).order("id", { ascending: false }).limit(80),
+    sb.from("supermanager_ledger").select("*").eq("game_id", id).order("id", { ascending: false }).limit(1000),
   ]);
   if (!g.data) { toast("Partie introuvable.", true); location.hash = "#/"; return; }
   if (g.data?.phase === "deadline" && Date.now() - (S.skewAt || 0) > 60000) { const t0 = Date.now(); try { const r = await api({ action: "time" }); S.skew = r.now - (t0 + Date.now()) / 2; S.skewAt = Date.now(); } catch {} }
-  S.G = { game: g.data, gps: gps.data || [], pl: (pl.data || []).map((p) => (p.banned ? { ...p, injured: Math.max(p.injured || 0, 99) } : p)), ma: ma.data || [], log: lg.data || [] };
+  S.G = { game: g.data, gps: gps.data || [], pl: (pl.data || []).map((p) => (p.banned ? { ...p, injured: Math.max(p.injured || 0, 99) } : p)), ma: ma.data || [], log: lg.data || [], led: ld.data || [] };
   const k = phaseKey(S.G.game);
   if (S.ui.key !== k || S.ui.gameId !== id) { S.view.tab = "play"; await resetUi(k, id); }
   subscribe(id);
@@ -296,7 +297,7 @@ function subscribe(id) {
   unsubscribe();
   S.chId = id;
   const ch = sb.channel("sm-" + id);
-  for (const [t, f] of [["supermanager_games", `id=eq.${id}`], ["supermanager_game_players", `game_id=eq.${id}`], ["supermanager_players", `game_id=eq.${id}`], ["supermanager_matches", `game_id=eq.${id}`], ["supermanager_log", `game_id=eq.${id}`]]) {
+  for (const [t, f] of [["supermanager_games", `id=eq.${id}`], ["supermanager_game_players", `game_id=eq.${id}`], ["supermanager_players", `game_id=eq.${id}`], ["supermanager_matches", `game_id=eq.${id}`], ["supermanager_log", `game_id=eq.${id}`], ["supermanager_ledger", `game_id=eq.${id}`]]) {
     ch.on("postgres_changes", { event: "*", schema: "public", table: t, filter: f }, scheduleRefresh);
   }
   ch.subscribe();
@@ -528,11 +529,11 @@ function popupBox() {
 function gameView() {
   const { game } = S.G, tab = S.view.tab, early = ["lobby", "order", "colors", "draft"].includes(game.phase), lobby = game.phase === "lobby";
   const inMatch = game.phase === "match", tabEff = tab;
-  const tabBody = tabEff === "squad" ? squadPanel() : tabEff === "calendar" ? calendarPanel() : tabEff === "results" ? resultsPanel() : tabEff === "rank" ? standings() : null;
+  const tabBody = tabEff === "squad" ? squadPanel() : tabEff === "calendar" ? calendarPanel() : tabEff === "budget" ? budgetPanel() : tabEff === "results" ? resultsPanel() : tabEff === "rank" ? standings() : null;
   return `<div class="layout3 ${lobby ? "nolobby" : ""}">${lobby ? "" : `<div class="lside">${leftPanel()}</div>`}<div class="mainc">
     <div class="row sp" style="margin-bottom:10px"><div><a href="#/">← Mes parties</a> &nbsp; ${lobby ? "" : topActs()}</div><div>${game.host_id === UID() ? `<button class="danger" data-act="delgame" data-id="${game.id}" data-code="${esc(game.code)}">🗑 Supprimer la partie</button> &nbsp; ` : ""}<span class="muted">Code</span> <b style="font-size:18px;letter-spacing:.15em">${esc(game.code)}</b></div></div>
     ${lobby ? "" : stepper()}
-    ${lobby || early ? "" : `<div class="tabs">${[["play", "🏠 Accueil"], ["squad", "🧑‍🤝‍🧑 Effectif"], ["calendar", "📅 Calendrier"], ["results", "📊 Résultats"], ["rank", "🏆 Classement"]].map(([k, l]) => `<button data-act="tab" data-tab="${k}" class="${tabEff === k ? "on" : ""}">${l}</button>`).join("")}</div>`}
+    ${lobby || early ? "" : `<div class="tabs">${[["play", "🏠 Accueil"], ["squad", "🧑‍🤝‍🧑 Effectif"], ["budget", "💰 Budget"], ["calendar", "📅 Calendrier"], ["results", "📊 Résultats"], ["rank", "🏆 Classement"]].map(([k, l]) => `<button data-act="tab" data-tab="${k}" class="${tabEff === k ? "on" : ""}">${l}</button>`).join("")}</div>`}
     ${early ? todoLine() + phasePanel() : tabBody ?? (inMatch ? matchStatus() : todoLine() + phasePanel())}
   </div><div class="side">${logBox()}</div></div>${popupBox()}`;
 }
@@ -1038,6 +1039,20 @@ function staffBox(g) {
   if (!inv.length) return `<div class="card"><h2>🧢 Cartes Staff</h2><p class="muted small">Tu n'as aucune carte Staff. Améliore le <b>Coaching</b> pendant l'intersaison : on te propose alors des cartes, dont tu peux acheter une.</p></div>`;
   return `<div class="card"><h2>🧢 Mes cartes Staff <span class="muted small">(à jouer pendant tes matchs, avant ton lancer de dés ; conservées tant qu'elles ne sont pas utilisées)</span></h2>
     <div class="staffs">${inv.map((c) => `<div class="staff on"><div class="sn">${esc(c.name)}</div><div class="sr">${esc(c.role)}</div><div class="sx">${esc(c.text)}</div></div>`).join("")}</div></div>`;
+}
+const PH_LAB = { lobby: "Départ", order: "Ordre", draft: "Draft", finance: "Finances", training: "Entraînement", scouting: "Recrutement", invest: "Investissements", mercato: "Mercato", deadline: "Dernier jour", mini: "Mini-Mercato", match: "Saison" };
+function budgetPanel() {
+  const g = me(), rows = (S.G.led || []).filter((x) => x.user_id === UID());
+  const seasons = [...new Set(rows.map((x) => x.season))].sort((a, b) => b - a);
+  const fm = (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${M(Math.abs(v))} M€`;
+  const sum = (a) => a.reduce((t, x) => t + Number(x.amount), 0);
+  const inc = sum(rows.filter((x) => x.amount > 0)), out = sum(rows.filter((x) => x.amount < 0));
+  return `<div class="card"><h2>💰 Budget de ${esc(g?.club_name)}</h2>
+    <div class="bstats"><div><span class="muted small">Budget actuel</span><b>${M(g?.budget)} M€</b></div><div><span class="muted small">Total des recettes</span><b class="pos">${fm(inc)}</b></div><div><span class="muted small">Total des dépenses</span><b class="neg">${fm(out)}</b></div></div>
+    ${rows.length ? seasons.map((n) => { const a = rows.filter((x) => x.season === n), i = sum(a.filter((x) => x.amount > 0)), o = sum(a.filter((x) => x.amount < 0));
+      return `<h3 class="bseas">Saison ${n} <span class="muted small">recettes <b class="pos">${fm(i)}</b> · dépenses <b class="neg">${fm(o)}</b> · solde <b class="${i + o >= 0 ? "pos" : "neg"}">${fm(i + o)}</b></span></h3>
+      <table class="btab">${a.map((x) => `<tr><td class="muted small">${PH_LAB[x.phase] || ""}</td><td>${esc(x.label)}</td><td class="right ${x.amount >= 0 ? "pos" : "neg"}"><b>${fm(Number(x.amount))}</b></td></tr>`).join("")}</table>`; }).join("") : `<p class="muted">Aucun mouvement enregistré pour l'instant.</p>`}
+    <p class="muted small">Seuls les mouvements postérieurs à l'ajout de cet onglet sont retracés.</p></div>`;
 }
 function calendarPanel() {
   const { game } = S.G;
@@ -2078,7 +2093,7 @@ document.addEventListener("mouseover", (e) => {
       z.className = "pz"; z.style.cssText = `left:${r.left + (r.width - w) / 2}px;top:${r.top + (r.height - h) / 2}px;width:${w}px;height:${h}px;font-size:${Math.min(w * 0.075, h / 18.7)}px`;
       mm.classList.add("zblur");
     }
-    const sc = !tk && !fm && !mm && S.G?.game.phase === "scouting" && !c.closest(".pop") && document.querySelector(".lside .clubcard"); // Recrutement : carte agrandie dans la colonne de gauche, à la place des bâtiments
+    const sc = !tk && !fm && !mm && (S.G?.game.phase === "scouting" || S.view.tab === "squad") && !c.closest(".pop") && document.querySelector(".lside .clubcard"); // Recrutement : carte agrandie dans la colonne de gauche, à la place des bâtiments
     if (sc) {
       const cr = sc.getBoundingClientRect(), bc = [...document.querySelectorAll(".lside .bcard")], w = cr.width;
       const top = bc.length ? bc[0].getBoundingClientRect().top : cr.bottom + 10, h = bc.length ? bc[bc.length - 1].getBoundingClientRect().bottom - top : Math.min(w * 1.4, 420);

@@ -861,3 +861,10 @@ body.withsteps{padding-left:104px}
 .lwrap.lent .pcard{opacity:.5;filter:grayscale(.6)}
 .lwrap .loanband{position:absolute;left:-4px;right:-4px;top:38%;background:#4f8cffe6;color:#fff;font-weight:800;text-align:center;letter-spacing:.04em;text-transform:uppercase;font-size:11px;line-height:1.25;padding:3px 2px;overflow:hidden;transform:rotate(-8deg);box-shadow:0 2px 8px #0008;pointer-events:none;z-index:3}
 .lwrap.lent .loanband{background:#e5484de6}
+/* Onglet Budget */
+.bstats{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0 14px}
+.bstats>div{flex:1;min-width:150px;background:rgba(255,255,255,.05);border-radius:10px;padding:10px 14px;display:flex;flex-direction:column}
+.bstats b{font-size:22px}
+.pos{color:#4ade80}.neg{color:#f87171}
+.bseas{margin:18px 0 6px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.btab td{padding:5px 8px}

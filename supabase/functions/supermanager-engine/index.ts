@@ -21,6 +21,7 @@ const T = {
   ma: "supermanager_matches",
   log: "supermanager_log",
   pr: "supermanager_profiles",
+  led: "supermanager_ledger",
 };
 
 // ---------- Constantes de règles ----------
@@ -125,6 +126,11 @@ async function must<X>(p: PromiseLike<{ data: X; error: any }>): Promise<X> {
 async function addLog(gameId: string, text: string, kind = "info") {
   await admin.from(T.log).insert({ game_id: gameId, text, kind });
 }
+// Journal des finances : une ligne par mouvement d'argent (montant signé, + = recette, − = dépense)
+const led = async (game: any, g: any, amount: number, label: string) => {
+  if (!amount) return;
+  await admin.from(T.led).insert({ game_id: game.id, user_id: g.user_id, season: game.season, phase: game.phase, label, amount: r2(amount) });
+};
 const getGps = async (id: string): Promise<any[]> =>
   await must(admin.from(T.gp).select("*").eq("game_id", id).order("seat"));
 const getPlayers = async (id: string): Promise<any[]> =>
@@ -353,7 +359,7 @@ async function startFinance(game: any) {
   game.state.finance = { stage: "sell", per: {}, need: [], sold: {}, listings: [] };
   for (const g of gps) {
     const income = 15 * g.lvl_stadium, before = r2(Number(g.budget) - (prizes[g.user_id]?.prize ?? 0));
-    g.budget = r2(Number(g.budget) + income);
+    g.budget = r2(Number(g.budget) + income); await led(game, g, income, "Recettes du stade");
     game.state.finance.per[g.user_id] = { before, prize: prizes[g.user_id]?.prize ?? 0, captain: prizes[g.user_id]?.captain ?? 0, stadium: income, wages: 0, squadSize: 0, after: 0 };
     await saveGp(g);
   }
@@ -379,7 +385,7 @@ async function payWages(game: any) {
   const gps = await getGps(game.id), pl = await getPlayers(game.id), F = game.state.finance;
   for (const g of gps) {
     const w = wagesOf(pl, g.user_id), paid = Math.min(w, Number(g.budget));
-    g.budget = r2(Number(g.budget) - paid);
+    g.budget = r2(Number(g.budget) - paid); await led(game, g, -paid, "Salaires des joueurs");
     Object.assign(F.per[g.user_id], { wages: w, paid, after: g.budget, squadSize: pl.filter((p) => p.owner_id === g.user_id).length });
     await saveGp(g);
     await addLog(game.id, `Finances ${g.club_name} : salaires −${paid} M€${paid < w ? " (plafonnés par le budget)" : ""} → budget ${g.budget} M€`, "finance");
@@ -427,6 +433,7 @@ async function marketBuy(game: any, uid: string, listingId: string) {
   if (!moved.length) fail("Ce joueur n'est plus disponible.");
   buyer.budget = r2(Number(buyer.budget) - l.price); seller.budget = r2(Number(seller.budget) + l.price);
   await saveGp(buyer); await saveGp(seller);
+  await led(game, buyer, -l.price, `Achat de ${l.name} (${l.rating}) à ${seller.club_name}`); await led(game, seller, l.price, `Vente de ${l.name} (${l.rating}) à ${buyer.club_name}`);
   F.listings = F.listings.filter((x: any) => x.id !== listingId);
   await saveGame(game);
   await addLog(game.id, `Marché : ${buyer.club_name} achète ${l.name} (${l.position}, ${l.rating}) à ${seller.club_name} pour ${l.price} M€.`, "finance");
@@ -437,7 +444,7 @@ async function resolveMarket(game: any) {
     const seller = gps.find((g) => g.user_id === l.seller)!, p50 = r2(value(l.rating) * 0.5);
     const moved = await must(admin.from(T.pl).update({ owner_id: null }).eq("id", l.pid).eq("owner_id", l.seller).select()) as any[];
     if (!moved.length) continue;
-    seller.budget = r2(Number(seller.budget) + p50); await saveGp(seller);
+    seller.budget = r2(Number(seller.budget) + p50); await saveGp(seller); await led(game, seller, p50, `Vente de ${l.name} (${l.rating}) au club fantôme`);
     await addLog(game.id, `Club fantôme : rachète ${l.name} (${l.position}, ${l.rating}) à ${seller.club_name} pour ${p50} M€ (50 %).`, "finance");
   }
   F.listings = [];
@@ -478,7 +485,7 @@ async function endSeason(game: any) {
     game.state.lastRanks[g.user_id] = i + 1;
     const gain = g.season_pts; // la gloire gagnée = les points de championnat de la saison
     const prize = PRIZES[Math.min(i, PRIZES.length - 1)], capb = i < CAPTAIN.length ? CAPTAIN[i] : 0;
-    g.budget = r2(Number(g.budget) + prize);
+    g.budget = r2(Number(g.budget) + prize); await led(game, g, prize, `Prime de classement (${i + 1}${i === 0 ? "er" : "e"})`);
     if (capb) game.state.captains[g.user_id] = capb;
     game.state.lastSeason.ranking.push({ uid: g.user_id, rank: i + 1, pts: g.season_pts, gf: g.season_gf, ga: g.season_ga, gloireGain: gain, prize, captain: capb });
     g.gloire += gain;
@@ -1075,7 +1082,7 @@ async function miniBuyFree(game: any, uid: string, id: string) {
   if (Number(me.budget) < c.price) fail("Ton budget ne permet pas cet achat.");
   if ((await getPlayers(game.id)).filter((p) => p.owner_id === uid).length >= MAX_SQUAD) fail("Ton effectif est complet (22 joueurs).");
   await must(admin.from(T.pl).insert({ game_id: game.id, owner_id: uid, name: c.name, position: c.position, rating: c.rating, injured: 0, is_star: false, country_code: c.country_code ?? null, club: c.club ?? null, ratings: c.ratings ?? null }));
-  me.budget = r2(Number(me.budget) - c.price); await saveGp(me);
+  me.budget = r2(Number(me.budget) - c.price); await saveGp(me); await led(game, me, -c.price, `Coup de pouce : ${c.name} (${c.rating})`);
   M.help.by[uid] = mine.filter((x: any) => x.id !== id);
   await saveGame(game);
   await addLog(game.id, `🆘 ${me.club_name} recrute ${c.name} (${c.position}, ${c.rating}) pour ${c.price} M€.`, "phase");
@@ -1157,6 +1164,9 @@ async function miniAccept(game: any, uid: string, offerId: string) {
   for (const id of o.want.pids) await must(admin.from(T.pl).update({ owner_id: A.user_id, banned: false }).eq("id", id));
   A.budget = r2(Number(A.budget) + netA); B.budget = r2(Number(B.budget) - netA);
   await saveGp(A); await saveGp(B);
+  { const MN = game.phase === "mercato" ? "Mercato" : "Mini-Mercato", gv = o.give.pids.map((id: string) => nameOfPid(pl, id)).filter(Boolean), wt = o.want.pids.map((id: string) => nameOfPid(pl, id)).filter(Boolean);
+    const lab = (mine: string[], other: string[], who: string) => `${MN} avec ${who}${mine.length || other.length ? " : " : ""}${mine.length ? "cède " + mine.join(", ") : ""}${mine.length && other.length ? " / " : ""}${other.length ? "reçoit " + other.join(", ") : ""}`;
+    await led(game, A, netA, lab(gv, wt, B.club_name)); await led(game, B, -netA, lab(wt, gv, A.club_name)); }
   const moved = new Set<string>([...o.give.pids, ...o.want.pids]);
   M.offers = M.offers.filter((x: any) => x.id !== o.id && ![...x.give.pids, ...x.want.pids].some((id: string) => moved.has(id)));
   game.state.loanReqs = (game.state.loanReqs ?? []).filter((x: any) => !moved.has(x.pid));
@@ -1261,6 +1271,7 @@ async function loanEnd(game: any, l: any, buy: boolean, why = "") {
     const B = gps.find((g) => g.user_id === l.borrower)!, O = gps.find((g) => g.user_id === l.owner)!;
     B.budget = r2(Number(B.budget) - l.price); O.budget = r2(Number(O.budget) + l.price);
     await saveGp(B); await saveGp(O);
+    await led(game, B, -l.price, `Option d'achat levée : ${p.name} (${p.rating})`); await led(game, O, l.price, `Vente de ${p.name} (${p.rating}) après prêt`);
     await addLog(game.id, `🤝 Fin de prêt : ${B.club_name} lève l'option et garde ${p.name} (${p.position}, ${p.rating}) pour ${l.price} M€.`, "finance");
     return;
   }
@@ -1380,7 +1391,7 @@ async function resolvePhase(game: any) {
         const before = p.rating; p.rating = nr;
         // Facturé à 100 % si la note évolue, à 50 % sinon
         const worked = nr !== before, paid = worked ? cost : r2(cost / 2);
-        g.budget = r2(Number(g.budget) - paid);
+        g.budget = r2(Number(g.budget) - paid); await led(game, g, -paid, `Entraînement de ${p.name}${worked ? "" : " (sans progrès, 50 %)"}`);
         const upd: any = { rating: nr };
         if (p.ratings) { p.ratings = { ...p.ratings, [p.position]: nr }; upd.ratings = p.ratings; }
         await must(admin.from(T.pl).update(upd).eq("id", p.id));
@@ -1399,7 +1410,7 @@ async function resolvePhase(game: any) {
         const p = pl.find((x) => x.id === id && x.owner_id === g.user_id);
         if (!p || loanedIds(game).has(p.id)) continue;
         const price = r2(value(p.rating) / 2);
-        g.budget = Number(g.budget) + price; p.owner_id = null;
+        g.budget = Number(g.budget) + price; p.owner_id = null; await led(game, g, price, `Vente de ${p.name} (${p.rating})`);
         await must(admin.from(T.pl).update({ owner_id: null }).eq("id", p.id));
         await log(`Vente : ${g.club_name} cède ${p.name} (+${price} M€).`);
       }
@@ -1408,7 +1419,7 @@ async function resolvePhase(game: any) {
         const o = offers.find((x) => x.id === id);
         const size = pl.filter((x) => x.owner_id === g.user_id).length;
         if (!o || size >= MAX_SQUAD || Number(g.budget) < value(o.rating)) continue;
-        g.budget = Number(g.budget) - value(o.rating);
+        g.budget = Number(g.budget) - value(o.rating); await led(game, g, -value(o.rating), `Recrutement de ${o.name} (${o.rating})`);
         const ins = await must(admin.from(T.pl).insert({ game_id: game.id, owner_id: g.user_id, name: o.name, position: o.position, rating: o.rating, injured: 0, is_star: false, country_code: o.country_code ?? null, club: o.club ?? null, ratings: o.ratings ?? null }).select().single()) as any;
         pl.push(ins);
         await log(`Recrutement : ${g.club_name} signe ${o.name} (${o.position}, ${o.rating}) pour ${value(o.rating)} M€.`);
@@ -1426,12 +1437,12 @@ async function resolvePhase(game: any) {
         const cost = 5 + 15 * (lvl + 1);
         if (b === "medical" && !ch[g.user_id]?.coach) { await log(`Coaching : ${g.club_name} n'achète aucune carte Staff, rien n'est facturé et le niveau ne change pas.`); continue; }
         if (Number(g.budget) < cost) continue;
-        g.budget = Number(g.budget) - cost; g[col] = lvl + 1;
+        g.budget = Number(g.budget) - cost; g[col] = lvl + 1; await led(game, g, -cost, `Investissement : ${b === "medical" ? "coaching" : ({ stadium: "stade", training: "terrain d'entraînement", scouting: "recrutement" } as any)[b] ?? b} niveau ${lvl + 1}`);
         await log(`Investissement : ${g.club_name} améliore ${b === "medical" ? "coaching" : b} au niveau ${lvl + 1} (−${cost} M€).`);
         if (b === "medical" && ch[g.user_id]?.coach) {
           const card = (game.state.coachOffers?.[g.user_id] ?? []).find((c: Staff) => c.k === ch[g.user_id].coach);
           if (card && Number(g.budget) >= card.cost) {
-            g.budget = r2(Number(g.budget) - card.cost);
+            g.budget = r2(Number(g.budget) - card.cost); await led(game, g, -card.cost, `Staff : ${card.name} (${card.role})`);
             ((game.state.staffInv ??= {})[g.user_id] ??= []).push(card);
             await log(`Staff : ${g.club_name} recrute ${card.name} (${card.role}) pour ${card.cost} M€. La carte reste disponible jusqu'à son utilisation.`);
           }
@@ -1705,7 +1716,7 @@ async function mercatoClose(game: any, force: boolean) {
     if (!ins.length) return;
     const fresh = (await getGps(game.id)).find((g) => g.user_id === c.leader)!;
     fresh.budget = Number(fresh.budget) - c.bid;
-    await saveGp(fresh);
+    await saveGp(fresh); await led(game, fresh, -c.bid, `Dernier jour du Mercato : ${c.name} (${c.rating})`);
     line = `Mercato : ${w.club_name} remporte ${c.name} (${c.position}, ${c.rating}) pour ${c.bid} M€.`;
   } else {
     line = `Mercato : personne n'enchérit, ${c.name} (${c.position}, ${c.rating}) repart sans club.`;
@@ -1859,7 +1870,7 @@ async function handle(user: any, b: any) {
       if (game.status !== "lobby") fail("La partie a déjà commencé.");
       const gps = await getGps(gameId);
       if (gps.length < 2) fail("Il faut au moins 2 joueurs.");
-      for (const g of gps) { g.budget = game.settings.startBudget; await saveGp(g); }
+      for (const g of gps) { g.budget = game.settings.startBudget; await saveGp(g); await led({ id: game.id, season: 1, phase: "lobby" }, g, Number(game.settings.startBudget), "Budget de départ"); }
       game.status = "active"; game.phase = "order"; game.season = 1; game.round = 0;
       game.state = { order: { groups: [gps.map((g) => g.user_id)], rolls: {}, history: [], final: null }, draft: null, lastRanks: null };
       await saveGame(game);
