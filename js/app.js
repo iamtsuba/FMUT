@@ -471,8 +471,8 @@ function leftPanel() {
     ${formationTile()}`;
 }
 function formationTile() {
-  const sc = schemeOf(UID()), game = S.G.game, live = !!liveMine(), on = !live && !(game.phase === "match" && resting());
-  const sub = live ? "Match en cours" : on ? (game.phase === "match" && me().ready ? "Choix enregistrés ✓" : S.ui.formation || me()?.formation || "") : "Tu es spectateur";
+  const sc = schemeOf(UID()), game = S.G.game, live = !!liveMine(), on = !live;
+  const sub = live ? "Match en cours" : on ? (game.phase === "match" && !resting() && me().ready ? "Choix enregistrés ✓" : S.ui.formation || me()?.formation || "") : "";
   return `<div class="ftile ${on ? "" : "off"}" data-act="openform" style="--c1:${sc.c1};--c2:${sc.c2}"><div class="fpitch">${pitchLines()}</div><div class="flab">FORMATION</div><div class="fsub">${esc(sub)}</div></div>`;
 }
 function topActs() {
@@ -531,7 +531,7 @@ function popupBox() {
   } else if (k === "rank") { title = "🏆 Classement"; body = standings(); }
   else if (k === "formation") {
     title = "🏟️ Ma formation";
-    body = liveMine() ? `<p class="muted">Ton match est en cours : gère ta formation depuis l'écran du match.</p>` : S.G.game.phase === "match" && me().ready ? waitBox() : (S.ui.lineup || initLineupLocal(), matchEditor());
+    body = liveMine() ? `<p class="muted">Ton match est en cours : gère ta formation depuis l'écran du match.</p>` : S.G.game.phase === "match" && !resting() && me().ready ? waitBox() : (S.ui.lineup || initLineupLocal(), matchEditor());
   }
   else if (k === "mini") { const ph = S.G.game.phase; if (ph !== "mini" && ph !== "mercato") { S.view.popup = null; return ""; } title = ph === "mercato" ? "🤝 Mercato" : "🤝 Mini-Mercato"; body = miniBoard(); }
   else if (k === "loans") { title = "🤝 Prêts de joueurs"; body = loanBox(); }
@@ -1123,7 +1123,7 @@ function matchEditor() {
     <div class="fm-r"><div class="card bench"><h3>Remplaçants (${bench.length})</h3>
         <div class="cards" style="margin-top:10px">${bench.map((p) => pcard(p, { size: "tiny", click: p.injured <= 0, act: "card", data: { id: p.id, drag: `card:${p.id}` }, drag: p.injured <= 0, sel: S.ui.selCard === p.id })).join("") || `<span class="muted small">Tous tes joueurs sont sur le terrain.</span>`}</div></div>
       ${staffBox(g)}</div></div>
-    <div class="actbar">${game.phase === "match" ? readyBtn("3 · Valider ma composition", !valid || staffTotal() > Number(g.budget)) : `<span class="muted small">Composition préparée : tu la valideras avant ton prochain match.</span>`} ${valid ? "" : `<span class="bad small"> Il faut 11 joueurs différents sur le terrain.</span>`}</div>`;
+    <div class="actbar">${game.phase === "match" && !resting() ? readyBtn("3 · Valider ma composition", !valid || staffTotal() > Number(g.budget)) : `<span class="muted small">Composition préparée : tu la valideras avant ton prochain match.</span>`} ${valid ? "" : `<span class="bad small"> Il faut 11 joueurs différents sur le terrain.</span>`}</div>`;
 }
 
 function finishedPanel() {
@@ -1322,7 +1322,7 @@ function liveHtml(P) {
   const me = UID(), mineKey = P.ids.a === me ? "a" : P.ids.b === me ? "b" : null, watching = mineKey === null;
   const myId = watching ? P.ids.a : me, oppId = P.ids[mineKey === "a" || watching ? "b" : "a"];
   const pairs = S.G.game.state.live.pairs;
-  const bar = watching ? `<div class="watchbar">👀 <b>Tu es spectateur.</b> ${pairs.length > 1 ? pairs.map((q, k) => `<button class="${q === P ? "ok" : "ghost"}" data-act="watchpair" data-k="${k}">${esc(q.side[q.ids.a].name)} – ${esc(q.side[q.ids.b].name)}</button>`).join(" ") : ""}${P.stage === "done" ? ` <button class="ok" data-act="livequit">Quitter</button>` : P.spec?.[me] ? ` <span class="muted small">✅ Bonus offert pour ce match.</span>` : ` <span class="small">🎁 Clique sur un titulaire pour lui offrir <b>+1</b> (une fois par match ; il aura −1 à son prochain match).</span>`}</div>` : "";
+  const bar = watching ? `<div class="watchbar">👀 <b>Tu es spectateur.</b> ${pairs.length > 1 ? pairs.map((q, k) => `<button class="${q === P ? "ok" : "ghost"}" data-act="watchpair" data-k="${k}">${esc(q.side[q.ids.a].name)} – ${esc(q.side[q.ids.b].name)}</button>`).join(" ") : ""}<button class="${P.stage === "done" ? "ok" : "ghost"}" data-act="livequit">Quitter le match</button>${P.stage === "done" ? "" : P.spec?.[me] ? ` <span class="muted small">✅ Bonus offert pour ce match.</span>` : ` <span class="small">🎁 Clique sur un titulaire pour lui offrir <b>+1</b> (une fois par match ; il aura −1 à son prochain match).</span>`}</div>` : "";
   return `<div class="mv live">${bar}
     <div class="row sp" style="margin-bottom:8px"><b>⚽ Journée ${S.G.game.round} · Saison ${S.G.game.season} — match en direct</b><button class="ghost" data-act="livemid">⚔️ Revoir le duel des milieux</button></div>
     <div class="score"><div class="tm" style="border-color:${esc(lcol(P.ids.a))}"><span class="dot" style="background:${esc(lcol(P.ids.a))};width:18px;height:18px"></span><div><div class="nm">${esc(P.side[P.ids.a].name)}</div><div class="muted small">${esc(P.side[P.ids.a].formation)} · à domicile</div></div></div>
@@ -1879,7 +1879,6 @@ const A = {
   openform: () => {
     const ph = S.G.game.phase;
     if (liveMine()) return toast("Ton match est en cours : gère ta formation depuis l'écran du match.");
-    if (ph === "match" && resting()) return toast("Tu ne joues pas cette journée : tu es spectateur.");
     if (!S.ui.lineup) initLineupLocal();
     S.view.popup = "formation"; render();
   },
