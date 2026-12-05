@@ -536,12 +536,15 @@ function squadBoard(roster, opts = {}) {
     const list = roster.filter((p) => p.position === pos).sort((a, b) => b.rating - a.rating);
     const empties = 0;
     return `<div class="line"><div class="lbl">${POS_LABEL[pos]}<br><span style="color:#fff">${list.length}</span></div>
-      <div class="cards">${list.map((p) => pcard(p, opts.card ? opts.card(p) : {})).join("")}${Array.from({ length: empties }, () => `<div class="empty">à choisir</div>`).join("")}</div></div>`;
+      <div class="cards">${list.map((p) => { const h = pcard(p, opts.card ? opts.card(p) : {}), b = opts.band?.(p); return b ? `<div class="lwrap ${b.lent ? "lent" : "borrowed"}">${h}<span class="loanband">${b.lent ? "Prêt à" : "Prêt de"}<br>${esc(b.club)}</span></div>` : h; }).join("")}${Array.from({ length: empties }, () => `<div class="empty">à choisir</div>`).join("")}</div></div>`;
   }).join("")}</div>`;
 }
 function squadPanel() {
-  const r = myRoster();
-  return `<div class="card"><h2>Mon effectif (${r.length} joueurs)</h2><p class="muted small">Masse salariale : ${M(r.reduce((s, p) => s + (SALARY[Math.max(1, Math.min(10, Math.round(p.rating)))] || 0), 0))} M€ par saison.</p><div class="sqfit" style="zoom:${squadZoom(r)}">${squadBoard(r)}</div></div>`;
+  const r = myRoster(), loans = S.G.game.state?.loans || [];
+  const lentOut = loans.filter((l) => l.owner === UID()).map((l) => S.G.pl.find((p) => p.id === l.pid)).filter(Boolean);
+  const band = (p) => { const l = loans.find((x) => x.pid === p.id); return l ? (l.owner === UID() ? { lent: true, club: clubName(l.borrower) } : { lent: false, club: clubName(l.owner) }) : null; };
+  const view = [...r, ...lentOut];
+  return `<div class="card"><h2>Mon effectif (${r.length} joueurs${lentOut.length ? `, ${lentOut.length} prêté${lentOut.length > 1 ? "s" : ""}` : ""})</h2><p class="muted small">Masse salariale : ${M(r.reduce((s, p) => s + (SALARY[Math.max(1, Math.min(10, Math.round(p.rating)))] || 0), 0))} M€ par saison.</p><div class="sqfit" style="zoom:${squadZoom(view)}">${squadBoard(view, { band })}</div></div>`;
 }
 // Effectif sans scroll : réduit l'échelle des cartes pour que toutes les lignes tiennent dans la fenêtre
 function squadZoom(r) {

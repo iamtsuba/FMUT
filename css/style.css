@@ -856,3 +856,8 @@ body.withsteps{padding-left:104px}
 .mktile .mkx{position:absolute;top:5px;right:5px;width:24px;height:24px;padding:0;border-radius:7px;background:#e5484d;color:#fff;border:1px solid #ff7b80;font-size:13px;font-weight:800;line-height:1;display:flex;align-items:center;justify-content:center;z-index:2;cursor:pointer}
 .mktile .mkx:hover{background:#ff5a60}
 .mktile.loaned.lent .loanband{background:#e5484de6}
+.lwrap{position:relative;display:inline-block}
+.lwrap .pcard{opacity:.9}
+.lwrap.lent .pcard{opacity:.5;filter:grayscale(.6)}
+.lwrap .loanband{position:absolute;left:-4px;right:-4px;top:38%;background:#4f8cffe6;color:#fff;font-weight:800;text-align:center;letter-spacing:.04em;text-transform:uppercase;font-size:11px;line-height:1.25;padding:3px 2px;overflow:hidden;transform:rotate(-8deg);box-shadow:0 2px 8px #0008;pointer-events:none;z-index:3}
+.lwrap.lent .loanband{background:#e5484de6}
