@@ -976,8 +976,26 @@ function miniBoard() {
       <div class="mscroll"><div class="mkgrid">${mine.map((p) => loaned.has(p.id) ? loanTile(p, `Prêt · de ${clubName(loansOf2.find((l) => l.pid === p.id)?.owner)}`) : `<div class="mktile">${pchip(p, "mpick", u.give.has(p.id))}</div>`).join("")}${lentOut.map((p) => loanTile(p, `Prêt · à ${clubName(p.owner_id)}`)).join("")}</div></div></div>
     <div class="card"><h2>⚔️ Équipes adverses</h2><div class="chips">${others.map((x) => `<span class="chip ${view === x.user_id ? "on" : ""}" data-act="mview" data-id="${x.user_id}">${esc(x.club_name)}</span>`).join("")}</div>
       <div class="mscroll"><div class="mkgrid">${theirs.map((p) => `<div class="mktile">${pchip(p, "mpick", u.want.has(p.id))}</div>`).join("")}</div></div></div></div>`;
+  const nano = (id) => { const p = byId(id); return p ? pcard(p, { size: "nano" }) : ""; };
+  const sideH = (x) => { const ids = x.pids || []; return `<span class="oside">${ids.map(nano).join("")}${x.money ? `<span class="omoney">${M(x.money)} M€</span>` : ""}${x.pill ? `<span class="pill mk-${MK[x.pill][0]}">${MK[x.pill][1]}${x.pill === "none" ? "" : " " + x.price + " M€"}</span>` : ""}${!ids.length && !x.money && !x.pill ? `<span class="muted">—</span>` : ""}</span>`; };
+  const tagH = (uid) => `<span class="otag" title="${esc(clubName(uid))}"><span class="dot" style="background:${esc(gpOf(uid)?.color)}"></span>${esc(clubName(uid))}</span>`;
+  const lineH = (who, give, get, btns, arr = "⇄") => `<div class="oline">${tagH(who)}${sideH(give)}<span class="oarr">${arr}</span>${sideH(get)}<span class="obtn">${btns}</span></div>`;
+  const okB = (act, id) => `<button class="ok" data-act="${act}" data-id="${id}" title="Accepter">✓</button>`, noB = (act, id, t) => `<button data-act="${act}" data-id="${id}" title="${t}">✕</button>`;
+  const inL = [
+    ...M0.offers.filter((o) => o.to === UID()).map((o) => ({ ord: o.at, h: lineH(o.from, { pids: o.want.pids, money: o.want.money }, { pids: o.give.pids, money: o.give.money }, okB("miniaccept", o.id) + noB("minicancel", o.id, "Refuser")) })),
+    ...reqs.filter((r) => r.from === r.owner && r.to === UID()).map((r) => ({ ord: r.at, h: lineH(r.from, {}, { pids: [r.pid], pill: r.kind, price: r.price }, okB("loanaccept", r.id) + noB("loancancel", r.id, "Refuser"), "→") })),
+    ...reqs.filter((r) => r.from !== r.owner && r.owner === UID()).map((r) => ({ ord: r.at, h: lineH(r.from, { pids: [r.pid], pill: r.kind, price: r.price }, {}, okB("loanaccept", r.id) + noB("loancancel", r.id, "Refuser"), "→") })),
+  ].sort((x, y) => y.ord - x.ord);
+  const outL = [
+    ...M0.offers.filter((o) => o.from === UID() && o.to).map((o) => ({ ord: o.at, h: lineH(o.to, { pids: o.give.pids, money: o.give.money }, { pids: o.want.pids, money: o.want.money }, noB("minicancel", o.id, "Annuler")) })),
+    ...reqs.filter((r) => r.from === UID() && r.from === r.owner && r.to).map((r) => ({ ord: r.at, h: lineH(r.to, { pids: [r.pid], pill: r.kind, price: r.price }, {}, noB("loancancel", r.id, "Annuler"), "→") })),
+    ...reqs.filter((r) => r.from === UID() && r.from !== r.owner).map((r) => ({ ord: r.at, h: lineH(r.owner, {}, { pids: [r.pid], pill: r.kind, price: r.price }, noB("loancancel", r.id, "Annuler"), "→") })),
+  ].sort((x, y) => y.ord - x.ord);
+  const ot = u.otab === "out" ? "out" : "in", rows = ot === "in" ? inL : outL;
   const right = `<div class="mcol mright"><div class="card"><h2>📝 Mon offre</h2><div class="mform">${form}</div></div>
-    <div class="card"><div class="mscroll"><h4 style="margin:0 0 4px">Offres reçues (${recv.length})</h4>${list(recv, "Aucune offre reçue.")}<h4 style="margin:12px 0 4px">Offres faites (${sent.length})</h4>${list(sent, "Aucune offre en cours.")}${act.length ? loanActive(act) : ""}</div></div></div>`;
+    <div class="card"><div class="tabs mtabs"><button data-act="motab" data-tab="in" class="${ot === "in" ? "on" : ""}">📥 Reçu (${inL.length})</button><button data-act="motab" data-tab="out" class="${ot === "out" ? "on" : ""}">📤 Faits (${outL.length})</button></div>
+      <div class="olegend small muted">Je donne ⇄ je reçois${ot === "out" ? " · les offres ouvertes à tous sont sur le marché" : ""}</div>
+      <div class="mscroll">${rows.map((x) => x.h).join("") || `<p class="muted">${ot === "in" ? "Aucune offre reçue." : "Aucune offre directe en cours."}</p>`}</div></div></div>`;
   return `<div class="minigrid3">${market}${mid}${right}</div>`;
 }
 function miniPanel() {
@@ -1809,6 +1827,7 @@ const A = {
   roll: () => run(async () => { await api({ action: "roll_order", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   watchpair: (el) => { S.view.watch = +el.dataset.k; V.liveCache = ""; renderLive(); },
   minidone: () => run(async () => { await api({ action: "mini_done", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
+  motab: (el) => { miniSync(); mini().otab = el.dataset.tab; render(); },
   mclear: () => { const u = mini(); u.give.clear(); u.want.clear(); render(); },
   msend2: () => run(async () => {
     miniSync(); const u = mini(), gid = S.G.game.id, g = [...u.give], w = [...u.want], price = +u.price || 0, view = u.view || S.G.gps.find((x) => x.user_id !== UID())?.user_id;

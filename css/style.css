@@ -833,3 +833,14 @@ body.withsteps{padding-left:104px}
 .mktile.loaned{position:relative;cursor:not-allowed}
 .mktile.loaned .pcard{opacity:.55;filter:grayscale(.6);pointer-events:none}
 .mktile.loaned .loanband{position:absolute;left:0;right:0;top:38%;background:#4f8cffe6;color:#fff;font-weight:800;text-align:center;letter-spacing:.12em;text-transform:uppercase;font-size:13px;padding:3px 0;transform:rotate(-8deg);box-shadow:0 2px 8px #0008;pointer-events:none}
+.oline{display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.oline .otag{display:inline-flex;align-items:center;gap:5px;font-weight:700;font-size:12px;max-width:92px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oline .otag .dot{flex:none}
+.oside{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
+.omoney{font-weight:800;font-size:12px;background:#17306b;border-radius:8px;padding:3px 7px;white-space:nowrap}
+.oarr{color:var(--mut);font-size:16px}
+.oline .obtn{margin-left:auto;display:inline-flex;gap:6px}
+.oline .obtn button{padding:6px 11px;font-size:15px;font-weight:800}
+.oline .pill{font-size:11px;white-space:nowrap}
+.olegend{margin:2px 0 4px}
+.pop.minipop .mright .card:last-child .mtabs{margin-bottom:6px}
