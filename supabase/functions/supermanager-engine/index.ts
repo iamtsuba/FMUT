@@ -1140,6 +1140,34 @@ async function miniOffer(game: any, uid: string, b: any) {
   const nm = (u: string | null) => (u ? clubOf(gps, u) : "tous les managers");
   await addLog(game.id, `🤝 Mini-Mercato : ${clubOf(gps, uid)} fait une offre à ${nm(to)}.`, "phase");
 }
+// Vente directe au club fantôme : 50 % de la valeur de la carte
+async function miniSell(game: any, uid: string, pids: string[]) {
+  const M = game.state.mini;
+  if (!inMini(game) || !M) fail("Le Mercato n'est pas ouvert.");
+  const ids = [...new Set<string>(Array.isArray(pids) ? pids : [])];
+  if (!ids.length) fail("Choisis au moins un joueur.");
+  const gps = await getGps(game.id), pl = await getPlayers(game.id), me = gps.find((g) => g.user_id === uid)!;
+  if (me.ready) fail("Tu as déjà terminé ton Mini-Mercato (clique sur « Modifier mes choix » pour continuer).");
+  const sold = ids.map((id) => pl.find((p) => p.id === id && p.owner_id === uid) ?? fail("Un des joueurs n'est pas à toi."));
+  if (ids.some((id) => loanedIds(game).has(id))) fail("Un joueur prêté ne peut pas être vendu.");
+  if (ids.some((id) => exileIds(game).has(id))) fail("Ce joueur a demandé à partir : il est déjà en vente.");
+  const left = pl.filter((p) => p.owner_id === uid && !ids.includes(p.id));
+  if (left.length < MIN_SQUAD) fail(`Tu dois garder au moins ${MIN_SQUAD} joueurs.`);
+  if (!left.some((p) => p.position === "GK")) fail("Tu dois garder au moins un gardien.");
+  let total = 0;
+  for (const p of sold) {
+    const price = r2(value(p.rating) / 2), moved = await must(admin.from(T.pl).update({ owner_id: null }).eq("id", p.id).eq("owner_id", uid).select()) as any[];
+    if (!moved.length) continue;
+    total = r2(total + price); me.budget = r2(Number(me.budget) + price);
+    await led(game, me, price, `Vente de ${p.name} (${p.rating}) au club fantôme`);
+    await addLog(game.id, `💸 ${MN_OF(game)} : ${me.club_name} vend ${p.name} (${p.position}, ${p.rating}) au club fantôme pour ${price} M€.`, "finance");
+  }
+  await saveGp(me);
+  M.offers = M.offers.filter((o: any) => ![...o.give.pids, ...o.want.pids].some((id: string) => ids.includes(id)));
+  game.state.loanReqs = (game.state.loanReqs ?? []).filter((x: any) => !ids.includes(x.pid));
+  await saveGame(game);
+}
+const MN_OF = (game: any) => (game.phase === "mercato" ? "Mercato" : "Mini-Mercato");
 async function miniAccept(game: any, uid: string, offerId: string) {
   const M = game.state.mini;
   if (!inMini(game) || !M) fail("Le Mercato n'est pas ouvert.");
@@ -1906,6 +1934,7 @@ async function handle(user: any, b: any) {
       return { ok: true };
     }
     case "mini_buy_free": { await miniBuyFree(game, user.id, String(b.id)); return { ok: true }; }
+    case "mini_sell": { await miniSell(game, user.id, b.pids); return { ok: true }; }
     case "mini_cancel": { await miniCancel(game, user.id, String(b.offerId)); return { ok: true }; }
     case "mini_done": {
       if (!inMini(game)) fail("Le Mercato n'est pas ouvert.");

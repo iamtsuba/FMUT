@@ -868,3 +868,6 @@ body.withsteps{padding-left:104px}
 .pos{color:#4ade80}.neg{color:#f87171}
 .bseas{margin:18px 0 6px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}
 .btab td{padding:5px 8px}
+/* Mini-Mercato / Mercato : carte sélectionnée = fond rouge */
+.minipop .pcard.sel{background:#e53935 !important;border-color:#ff8a80 !important}
+.minipop .pcard.sel *{color:#fff !important}

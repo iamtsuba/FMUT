@@ -982,7 +982,8 @@ function miniBoard() {
         ${nG ? `<div class="row"><span class="muted small">À :</span><select id="mto" data-act="noop"><option value="">Tout le monde (marché)</option>${others.map((x) => `<option value="${x.user_id}" ${u.to === x.user_id ? "selected" : ""}>${esc(x.club_name)}</option>`).join("")}</select></div>` : `<div class="small muted">À ${esc(vn)}</div>`}
         ${u.type !== "none" ? `<label class="small">${u.type === "buy" ? (nG ? "Prix demandé" : "Je propose") : u.type === "option" ? "Prix de l'option d'achat" : "Prix de l'obligation d'achat"} <input id="mlp" type="number" min="1" step="1" value="${esc(u.price)}" style="width:80px"> M€</label>` : ""}
         ${bad ? `<p class="small" style="color:var(--gold,#f5c542)">Un prêt concerne un seul joueur.</p>` : ""}`}
-      <div class="row"><button class="ok" data-act="msend2" ${g.ready || bad ? "disabled" : ""}>📨 Envoyer l'offre</button><button data-act="mclear">Vider</button></div>`;
+      <div class="row"><button class="ok" data-act="msend2" ${g.ready || bad ? "disabled" : ""}>📨 Envoyer l'offre</button><button data-act="mclear">Vider</button></div>
+      ${nG && !nW ? `<div class="row"><button class="danger" data-act="minisell" ${g.ready ? "disabled" : ""} title="Vente immédiate au club fantôme, à 50 % de la valeur de la carte">💸 Vendre tout de suite (${M([...u.give].reduce((t, id) => t + value(byId(id)?.rating ?? 0) / 2, 0))} M€)</button></div>` : ""}`;
   }
   const act = (game.state.loans || []).filter((l) => l.owner === UID() || l.borrower === UID());
   const help = M0.help?.v === 2 ? (M0.help.by?.[UID()] ?? []) : [];
@@ -1880,6 +1881,7 @@ const A = {
   minidone: () => run(async () => { await api({ action: "mini_done", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   motab: (el) => { miniSync(); mini().otab = el.dataset.tab; render(); },
   minibuyfree: (el) => run(async () => { await api({ action: "mini_buy_free", gameId: S.G.game.id, id: el.dataset.id }); toast("Joueur recruté ✓"); await loadGame(S.G.game.id); }),
+  minisell: () => run(async () => { const u = mini(), ids = [...u.give], gid = S.G.game.id; if (!ids.length) return; const tot = ids.reduce((t, id) => t + value(S.G.pl.find((p) => p.id === id)?.rating ?? 0) / 2, 0); if (!confirm(`Vendre ${ids.length} joueur(s) au club fantôme pour ${M(tot)} M€ ? C'est définitif.`)) return; await api({ action: "mini_sell", gameId: gid, pids: ids }); u.give.clear(); toast("Vente effectuée ✓"); await loadGame(gid); }),
   mclear: () => { const u = mini(); u.give.clear(); u.want.clear(); render(); },
   msend2: () => run(async () => {
     miniSync(); const u = mini(), gid = S.G.game.id, g = [...u.give], w = [...u.want], price = +u.price || 0, view = u.view || S.G.gps.find((x) => x.user_id !== UID())?.user_id;
