@@ -1694,6 +1694,7 @@ function validate(game: any, g: any, pl: any[], payload: any) {
       const spend = sign.reduce((s: number, i: string) => s + value(offers.find((o) => o.id === i)!.rating), 0);
       const gain = sell.reduce((s: number, i: string) => s + value(mine.find((p) => p.id === i)!.rating) / 2, 0);
       if (spend > Number(g.budget) + gain) fail("Fonds insuffisants pour ces recrutements.");
+      if (mine.length - new Set(sell).size + new Set(sign).size > MAX_SQUAD) fail(`Effectif limité à ${MAX_SQUAD} joueurs : vends un joueur pour en recruter un autre.`);
       return { sign, sell };
     }
     case "invest": {
