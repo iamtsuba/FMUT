@@ -1142,12 +1142,12 @@ async function miniOffer(game: any, uid: string, b: any) {
 }
 // Vente directe au club fantôme : 50 % de la valeur de la carte
 async function miniSell(game: any, uid: string, pids: string[]) {
-  const M = game.state.mini;
-  if (!inMini(game) || !M) fail("Le Mercato n'est pas ouvert.");
+  const M = game.state.mini, dl = game.phase === "deadline";
+  if (!dl && (!inMini(game) || !M)) fail("Le Mercato n'est pas ouvert.");
   const ids = [...new Set<string>(Array.isArray(pids) ? pids : [])];
   if (!ids.length) fail("Choisis au moins un joueur.");
   const gps = await getGps(game.id), pl = await getPlayers(game.id), me = gps.find((g) => g.user_id === uid)!;
-  if (me.ready) fail("Tu as déjà terminé ton Mini-Mercato (clique sur « Modifier mes choix » pour continuer).");
+  if (!dl && me.ready) fail("Tu as déjà terminé ton Mini-Mercato (clique sur « Modifier mes choix » pour continuer).");
   const sold = ids.map((id) => pl.find((p) => p.id === id && p.owner_id === uid) ?? fail("Un des joueurs n'est pas à toi."));
   if (ids.some((id) => loanedIds(game).has(id))) fail("Un joueur prêté ne peut pas être vendu.");
   if (ids.some((id) => exileIds(game).has(id))) fail("Ce joueur a demandé à partir : il est déjà en vente.");
@@ -1163,11 +1163,11 @@ async function miniSell(game: any, uid: string, pids: string[]) {
     await addLog(game.id, `💸 ${MN_OF(game)} : ${me.club_name} vend ${p.name} (${p.position}, ${p.rating}) au club fantôme pour ${price} M€.`, "finance");
   }
   await saveGp(me);
-  M.offers = M.offers.filter((o: any) => ![...o.give.pids, ...o.want.pids].some((id: string) => ids.includes(id)));
+  if (M?.offers) M.offers = M.offers.filter((o: any) => ![...o.give.pids, ...o.want.pids].some((id: string) => ids.includes(id)));
   game.state.loanReqs = (game.state.loanReqs ?? []).filter((x: any) => !ids.includes(x.pid));
   await saveGame(game);
 }
-const MN_OF = (game: any) => (game.phase === "mercato" ? "Mercato" : "Mini-Mercato");
+const MN_OF = (game: any) => (game.phase === "deadline" ? "Dernier jour du Mercato" : game.phase === "mercato" ? "Mercato" : "Mini-Mercato");
 async function miniAccept(game: any, uid: string, offerId: string) {
   const M = game.state.mini;
   if (!inMini(game) || !M) fail("Le Mercato n'est pas ouvert.");

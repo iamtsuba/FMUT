@@ -832,9 +832,9 @@ function mercatoTeam(cur) {
     const rank = cur && cur.position === pos ? list.filter((p) => p.rating >= cur.rating).length + 1 : null;
     const note = rank ? `<span class="pill ok">Ce joueur serait ton n°${rank} (${cur.rating} ${cur.rating > avgOf(list) ? "> ta moyenne" : "≤ ta moyenne"})</span>` : "";
     return `<div class="line"><div class="lbl">${POS_LABEL[pos]}<br><b style="color:#fff">${list.length}</b><br><span class="small">moy. ${list.length ? avgOf(list).toFixed(1) : "—"}</span>${need ? `<br><span class="pill wait">il en manque ${need}</span>` : ""}</div>
-      <div class="cards">${list.map((p) => pcard(p, { size: "tiny", sub: "" })).join("") || `<span class="muted small">Aucun joueur à ce poste</span>`} ${note}</div></div>`;
+      <div class="cards">${list.map((p) => loanedSet().has(p.id) ? pcard(p, { size: "tiny", sub: "" }) : pcard(p, { size: "tiny", sub: "", click: true, act: "dlsell", data: { id: p.id } })).join("") || `<span class="muted small">Aucun joueur à ce poste</span>`} ${note}</div></div>`;
   }).join("");
-  return `<div class="card"><div class="row sp"><h3>👥 Mon équipe — pour choisir le bon poste</h3><span class="muted small">${mine.length}/22 joueurs · budget ${M(me().budget)} M€</span></div><div class="squadboard">${rows}</div></div>`;
+  return `<div class="card"><div class="row sp"><h3>👥 Mon équipe — clique sur un joueur pour le vendre (50 %)</h3><span class="muted small">${mine.length}/22 joueurs · budget ${M(me().budget)} M€</span></div><div class="squadboard">${rows}</div></div>`;
 }
 const mNow = () => Date.now() + (S.skew || 0);
 function deadlinePanel() {
@@ -846,7 +846,7 @@ function deadlinePanel() {
   if (m.status === "choose") {
     main = myTurn
       ? `<h2>👉 C'est à toi : choisis un poste</h2><p class="muted">Un joueur de ce poste (note de 1 à 10, au hasard) sera mis aux enchères pendant 30 secondes.</p>
-        <div class="tiles">${["GK", "DEF", "MID", "ATT"].map((pos) => `<div class="tile" data-act="mpick" data-pos="${pos}"><div class="ti">${{ GK: "🧤", DEF: "🛡️", MID: "⚙️", ATT: "🎯" }[pos]}</div><b>${POS_LABEL[pos].slice(0, -1)}</b></div>`).join("")}</div>`
+        <div class="tiles">${["GK", "DEF", "MID", "ATT"].map((pos) => `<div class="tile" data-act="dlpick" data-pos="${pos}"><div class="ti">${{ GK: "🧤", DEF: "🛡️", MID: "⚙️", ATT: "🎯" }[pos]}</div><b>${POS_LABEL[pos].slice(0, -1)}</b></div>`).join("")}</div>`
       : `<h2>⏳ ${esc(gpOf(turnUid)?.club_name)} choisit un poste…</h2><p class="muted">Tour ${m.turn + 1} sur ${m.order.length}.</p>`;
   } else if (m.status === "auction") {
     const lead = cur.leader ? gpOf(cur.leader) : null, min = cur.leader ? cur.bid + 1 : Math.ceil(value(cur.rating)), canBid = cur.leader !== UID() && Number(g.budget) >= min;
@@ -1851,7 +1851,7 @@ const A = {
     location.hash = "#/";
     await route();
   }),
-  mpick: (el) => run(async () => { await api({ action: "mercato_pick", gameId: S.G.game.id, position: el.dataset.pos }); await loadGame(S.G.game.id); }),
+  dlpick: (el) => run(async () => { await api({ action: "mercato_pick", gameId: S.G.game.id, position: el.dataset.pos }); await loadGame(S.G.game.id); }),
   mpass: () => run(async () => {
     const c = S.G.game.state.mercato?.cur, ps = new Set(c?.pass || []); ps.add(UID());
     // Dernier à passer : l'enchère se termine aussitôt, plus aucune offre possible pour ce joueur
@@ -1882,6 +1882,7 @@ const A = {
   motab: (el) => { miniSync(); mini().otab = el.dataset.tab; render(); },
   minibuyfree: (el) => run(async () => { await api({ action: "mini_buy_free", gameId: S.G.game.id, id: el.dataset.id }); toast("Joueur recruté ✓"); await loadGame(S.G.game.id); }),
   minisell: () => run(async () => { const u = mini(), ids = [...u.give], gid = S.G.game.id; if (!ids.length) return; const tot = ids.reduce((t, id) => t + value(S.G.pl.find((p) => p.id === id)?.rating ?? 0) / 2, 0); if (!confirm(`Vendre ${ids.length} joueur(s) au club fantôme pour ${M(tot)} M€ ? C'est définitif.`)) return; await api({ action: "mini_sell", gameId: gid, pids: ids }); u.give.clear(); toast("Vente effectuée ✓"); await loadGame(gid); }),
+  dlsell: (el) => run(async () => { const gid = S.G.game.id, p = S.G.pl.find((x) => x.id === el.dataset.id); if (!p) return; const price = M(value(p.rating) / 2); if (!confirm(`Vendre ${p.name} (${p.position}, ${p.rating}) au club fantôme pour ${price} M€ ? C'est définitif.`)) return; await api({ action: "mini_sell", gameId: gid, pids: [p.id] }); toast(`${p.name} vendu : +${price} M€ ✓`); await loadGame(gid); }),
   mclear: () => { const u = mini(); u.give.clear(); u.want.clear(); render(); },
   msend2: () => run(async () => {
     miniSync(); const u = mini(), gid = S.G.game.id, g = [...u.give], w = [...u.want], price = +u.price || 0, view = u.view || S.G.gps.find((x) => x.user_id !== UID())?.user_id;
