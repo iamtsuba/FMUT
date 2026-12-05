@@ -1489,13 +1489,17 @@ function openSummary(m) {
 // ======================================================================
 //  Replay d'un match, étape par étape
 // ======================================================================
-function maybeOpenReplay() {
-  if (V.open || !S.G) return;
-  const key = `sm_seen_${S.G.game.id}`;
-  const seen = +(localStorage.getItem(key) || 0);
+function freshMatches() {
+  if (!S.G) return [];
+  const seen = +(localStorage.getItem(`sm_seen_${S.G.game.id}`) || 0);
   const mine = S.G.ma.filter((m) => m.home_id === UID() || m.away_id === UID());
   const gm = S.G.game, liveNow = gm.phase === "match" && gm.state?.live;
-  const fresh = mine.filter((m) => m.id > seen && !(liveNow && m.season === gm.season && m.round === gm.round));
+  return mine.filter((m) => m.id > seen && !(liveNow && m.season === gm.season && m.round === gm.round));
+}
+function maybeOpenReplay() {
+  if (V.open || !S.G) return;
+  const seen = +(localStorage.getItem(`sm_seen_${S.G.game.id}`) || 0);
+  const fresh = freshMatches();
   if (!fresh.length) return;
   if (seen === 0 && fresh.length > 1) { /* première ouverture sur ce navigateur : on ne rejoue que le dernier match */ }
   GS.last = null; // le résumé s'ouvre : les animations du match ne doivent plus jamais être rejouées
@@ -1673,7 +1677,13 @@ async function playDiceEvents() {
   const G = S.G; if (!G) return;
   const id = G.game.id, L = G.game.state?.diceLog || [], max = L.length ? L[L.length - 1].n : 0;
   if (DQ.seen[id] === undefined) { DQ.seen[id] = max; await playGoals(); return; }
-  const todo = L.filter((e) => e.n > DQ.seen[id] && (!e.to || e.to.includes(UID())));
+  const all = L.filter((e) => e.n > DQ.seen[id] && (!e.to || e.to.includes(UID())));
+  // Retours de prêt (fin de saison) : on attend que le résumé du dernier match soit fermé
+  const isLoan = (e) => e.card && /prêt/i.test(e.title || "");
+  const hold = !!V.open || freshMatches().length > 0;
+  DQ.held ??= [];
+  let todo;
+  if (hold) { DQ.held.push(...all.filter(isLoan)); todo = all.filter((e) => !isLoan(e)); } else todo = [...DQ.held.splice(0), ...all];
   DQ.seen[id] = Math.max(DQ.seen[id], max);
   DQ.queue.push(...todo);
   if (DQ.busy) return DQ.p;
