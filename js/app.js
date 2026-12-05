@@ -249,6 +249,14 @@ async function loadGame(id) {
     if (S.G.game.phase === "mini" && m && m.help?.v !== 2 && !S.miniSyncing) { S.miniSyncing = true; api({ action: "mini_sync", gameId: id }).then(() => loadGame(id)).catch(() => {}).finally(() => { S.miniSyncing = false; }); } }
   maybeOpenReplay(); // l'écran de score final attend la fin de l'animation des dés (et du but)
 }
+// Brouillon de composition (hors match) : gardé dans le navigateur, repris au prochain match
+const draftKey = () => `sm_form_${S.G.game.id}`;
+function initLineupLocal() {
+  let d = null; try { d = JSON.parse(localStorage.getItem(draftKey()) || "null"); } catch {}
+  if (d?.lineup && FORMS[d.formation]) { S.ui.formation = d.formation; S.ui.tactic = d.tactic || "balance"; S.ui.captain = d.captain || null; S.ui.lineup = keepLineup(d.lineup, myRoster(), d.formation); }
+  else S.ui.lineup = autoLineup(myRoster(), S.ui.formation);
+}
+function saveDraft() { if (S.G.game.phase !== "match" && S.ui.lineup) { try { localStorage.setItem(draftKey(), JSON.stringify({ formation: S.ui.formation, tactic: S.ui.tactic, captain: S.ui.captain || null, lineup: S.ui.lineup })); } catch {} } }
 async function resetUi(key, gameId) {
   S.ui = { key, gameId, sel: new Set(), sign: new Set(), sell: new Set(), build: new Set(), bid: 0, staff: new Set(), lineup: null, formation: me()?.formation || "4-3-3", tactic: "balance", selSlot: null, selCard: null };
   S.view.draftSel = null; S.view.draftOpen = true;
@@ -263,7 +271,7 @@ async function resetUi(key, gameId) {
   if (ph === "match" && !S.ui.lineup) {
     // Pas encore de choix pour cette journée : on reprend la dernière composition validée (formation, tactique, capitaine)
     const { data: prev } = await sb.from("supermanager_choices").select("payload").eq("game_id", gameId).like("key", "match:%").neq("key", key).order("updated_at", { ascending: false }).limit(1).maybeSingle();
-    const q = prev?.payload;
+    let q = prev?.payload; try { const d = JSON.parse(localStorage.getItem(`sm_form_${gameId}`) || "null"); if (d?.lineup && FORMS[d.formation]) q = d; } catch {}
     if (q?.lineup && FORMS[q.formation]) {
       S.ui.formation = q.formation; S.ui.tactic = q.tactic || "balance"; S.ui.captain = q.captain || null;
       S.ui.lineup = keepLineup(q.lineup, myRoster(), q.formation);
@@ -462,8 +470,8 @@ function leftPanel() {
     ${formationTile()}`;
 }
 function formationTile() {
-  const sc = schemeOf(UID()), game = S.G.game, live = !!liveMine(), on = game.phase === "match" && !live && !resting();
-  const sub = live ? "Match en cours" : on ? (me().ready ? "Choix enregistrés ✓" : S.ui.formation || "") : "Avant chaque match";
+  const sc = schemeOf(UID()), game = S.G.game, live = !!liveMine(), on = !live && !(game.phase === "match" && resting());
+  const sub = live ? "Match en cours" : on ? (game.phase === "match" && me().ready ? "Choix enregistrés ✓" : S.ui.formation || me()?.formation || "") : "Tu es spectateur";
   return `<div class="ftile ${on ? "" : "off"}" data-act="openform" style="--c1:${sc.c1};--c2:${sc.c2}"><div class="fpitch">${pitchLines()}</div><div class="flab">FORMATION</div><div class="fsub">${esc(sub)}</div></div>`;
 }
 function topActs() {
@@ -509,7 +517,7 @@ function popupBox() {
   } else if (k === "rank") { title = "🏆 Classement"; body = standings(); }
   else if (k === "formation") {
     title = "🏟️ Ma formation";
-    body = liveMine() ? `<p class="muted">Ton match est en cours : gère ta formation depuis l'écran du match.</p>` : S.G.game.phase !== "match" ? `<p class="muted">Ta formation se prépare avant chaque match.</p>` : me().ready ? waitBox() : matchEditor();
+    body = liveMine() ? `<p class="muted">Ton match est en cours : gère ta formation depuis l'écran du match.</p>` : S.G.game.phase === "match" && me().ready ? waitBox() : (S.ui.lineup || initLineupLocal(), matchEditor());
   }
   else if (k === "mini") { const ph = S.G.game.phase; if (ph !== "mini" && ph !== "mercato") { S.view.popup = null; return ""; } title = ph === "mercato" ? "🤝 Mercato" : "🤝 Mini-Mercato"; body = miniBoard(); }
   else if (k === "loans") { title = "🤝 Prêts de joueurs"; body = loanBox(); }
@@ -1046,6 +1054,7 @@ function matchStatus() {
 }
 function matchEditor() {
   const { game } = S.G, g = me();
+  saveDraft();
   const header = "";
   const roster = myRoster(), L = S.ui.lineup, F = FORMS[S.ui.formation], get = (id) => S.G.pl.find((p) => p.id === id);
   const filled = [L.gk, ...L.def, ...L.mid, ...L.att].filter(Boolean);
@@ -1085,7 +1094,7 @@ function matchEditor() {
     <div class="fm-r"><div class="card bench"><h3>Remplaçants (${bench.length})</h3>
         <div class="cards" style="margin-top:10px">${bench.map((p) => pcard(p, { size: "tiny", click: p.injured <= 0, act: "card", data: { id: p.id, drag: `card:${p.id}` }, drag: p.injured <= 0, sel: S.ui.selCard === p.id })).join("") || `<span class="muted small">Tous tes joueurs sont sur le terrain.</span>`}</div></div>
       ${staffBox(g)}</div></div>
-    <div class="actbar">${readyBtn("3 · Valider ma composition", !valid || staffTotal() > Number(g.budget))} ${valid ? "" : `<span class="bad small"> Il faut 11 joueurs différents sur le terrain.</span>`}</div>`;
+    <div class="actbar">${game.phase === "match" ? readyBtn("3 · Valider ma composition", !valid || staffTotal() > Number(g.budget)) : `<span class="muted small">Composition préparée : tu la valideras avant ton prochain match.</span>`} ${valid ? "" : `<span class="bad small"> Il faut 11 joueurs différents sur le terrain.</span>`}</div>`;
 }
 
 function finishedPanel() {
@@ -1840,9 +1849,9 @@ const A = {
   leave: () => run(async () => { await api({ action: "leave_lobby", gameId: S.G.game.id }); location.hash = "#/"; }),
   openform: () => {
     const ph = S.G.game.phase;
-    if (resting()) return toast("Tu ne joues pas cette journée : tu es spectateur.");
     if (liveMine()) return toast("Ton match est en cours : gère ta formation depuis l'écran du match.");
-    if (ph !== "match") return toast("Ta formation se prépare juste avant chaque match.");
+    if (ph === "match" && resting()) return toast("Tu ne joues pas cette journée : tu es spectateur.");
+    if (!S.ui.lineup) initLineupLocal();
     S.view.popup = "formation"; render();
   },
   popup: (el) => { S.view.popup = el.dataset.p; render(); },
