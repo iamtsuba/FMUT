@@ -517,6 +517,8 @@ const isGhost = (id: string | null | undefined) => !id || id === GHOST;
 const idsOfLineup = (L: any) => ({ gk: L.gk.id, def: L.def.map((p: any) => p.id), mid: L.mid.map((p: any) => p.id), att: L.att.map((p: any) => p.id) });
 const spOf = (p: any, line: string, cap?: any, adj?: any) => ({ id: p.id, name: p.name, position: p.position, rating: p.rating, country_code: p.country_code ?? undefined, club: p.club ?? undefined, cc: countryOfP(p), ck: clubOfP(p), ratings: p.ratings ?? undefined, eff: effC(p, line, cap, adj), cap: cap && cap.id === p.id ? cap.bonus : undefined, adj: adj?.[p.id] || undefined });
 const snapOf = (L: any, cap?: any, adj?: any) => ({ gk: spOf(L.gk, "GK", cap, adj), def: L.def.map((p: any) => spOf(p, "DEF", cap, adj)), mid: L.mid.map((p: any) => spOf(p, "MID", cap, adj)), att: L.att.map((p: any) => spOf(p, "ATT", cap, adj)) });
+const NOT_TURN = "Ce n'est pas votre tour.";
+const needTurn = (P: any, uid: string) => { if (P.turn !== uid) fail(NOT_TURN); };
 const livePair = (game: any, uid: string) => (game.state.live?.pairs ?? []).find((p: any) => p.ids.a === uid || p.ids.b === uid);
 const keyOf = (P: any, id: string): "a" | "b" => (P.ids.a === id ? "a" : "b");
 const otherId = (P: any, id: string) => (P.ids.a === id ? P.ids.b : P.ids.a);
@@ -798,6 +800,7 @@ async function liveSub(game: any, uid: string, line: string, index: number, play
   await liveGuard(game);
   const P = livePair(game, uid) ?? fail("Tu ne joues pas ce match.");
   if (P.stage === "done") fail("Ton match est terminé.");
+  needTurn(P, uid);
   const S = P.side[uid], pl = await getPlayers(game.id), L = S.lineup;
   if (!["gk", "def", "mid", "att"].includes(line) || (line === "gk" ? index !== 0 : !(index >= 0 && index < L[line].length))) fail("Poste inconnu.");
   const np = pl.find((p) => p.id === playerId && p.owner_id === uid) ?? fail("Joueur inconnu.");
@@ -817,6 +820,7 @@ async function liveSwap(game: any, uid: string, la: string, ia: number, lb: stri
   await liveGuard(game);
   const P = livePair(game, uid) ?? fail("Tu ne joues pas ce match.");
   if (P.stage === "done") fail("Ton match est terminé.");
+  needTurn(P, uid);
   const L = P.side[uid].lineup;
   const chk = (l: string, i: number) => { if (!["gk", "def", "mid", "att"].includes(l) || (l === "gk" ? i !== 0 : !(i >= 0 && i < L[l].length))) fail("Poste inconnu."); };
   chk(la, ia); chk(lb, ib);
@@ -829,6 +833,7 @@ async function liveForm(game: any, uid: string, formation: string, lineup: any) 
   await liveGuard(game);
   const P = livePair(game, uid) ?? fail("Tu ne joues pas ce match."), S = P.side[uid];
   if (P.stage === "done") fail("Ton match est terminé.");
+  needTurn(P, uid);
   if (S.formChanged) fail("Tu as déjà changé de système pendant ce match.");
   const F = FORMS[formation] ?? fail("Formation inconnue.");
   if (formation === S.formation) fail("C'est déjà ton système.");
@@ -969,6 +974,7 @@ async function liveStaff(game: any, uid: string, key: string | null) {
   await liveGuard(game);
   const P = livePair(game, uid) ?? fail("Tu ne joues pas ce match."), S = P.side[uid];
   if (P.stage === "done") fail("Ton match est terminé.");
+  needTurn(P, uid);
   if (key) { S.playing = S.staff.find((c: Staff) => c.k === key) ?? fail("Tu ne possèdes pas cette carte Staff."); } else S.playing = null;
   await saveGame(game);
 }
@@ -977,6 +983,7 @@ async function liveBoost(game: any, uid: string, pid: string) {
   await liveGuard(game);
   const P = livePair(game, uid) ?? fail("Tu ne joues pas ce match."), S = P.side[uid];
   if (P.stage === "done") fail("Ton match est terminé.");
+  needTurn(P, uid);
   if (!S.boost) fail("Tu n'as pas de carte Boost : elle revient au vainqueur du duel des milieux.");
   if (S.boost.used) fail("Ta carte Boost est déjà utilisée.");
   const L = S.lineup;
