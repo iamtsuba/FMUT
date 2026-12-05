@@ -472,7 +472,7 @@ function leftPanel() {
 }
 function formationTile() {
   const sc = schemeOf(UID()), game = S.G.game, live = !!liveMine(), on = !live;
-  const sub = live ? "Match en cours" : on ? (game.phase === "match" && !resting() && me().ready ? "Choix enregistrés ✓" : S.ui.formation || me()?.formation || "") : "";
+  const sub = live ? "Match en cours" : on ? (game.phase === "match" && !resting() && me().ready ? "Choix enregistrés 🔒" : S.ui.formation || me()?.formation || "") : "";
   return `<div class="ftile ${on ? "" : "off"}" data-act="openform" style="--c1:${sc.c1};--c2:${sc.c2}"><div class="fpitch">${pitchLines()}</div><div class="flab">FORMATION</div><div class="fsub">${esc(sub)}</div></div>`;
 }
 function topActs() {
@@ -531,7 +531,7 @@ function popupBox() {
   } else if (k === "rank") { title = "🏆 Classement"; body = standings(); }
   else if (k === "formation") {
     title = "🏟️ Ma formation";
-    body = liveMine() ? `<p class="muted">Ton match est en cours : gère ta formation depuis l'écran du match.</p>` : S.G.game.phase === "match" && !resting() && me().ready ? waitBox() : (S.ui.lineup || initLineupLocal(), matchEditor());
+    body = liveMine() ? `<p class="muted">Ton match est en cours : gère ta formation depuis l'écran du match.</p>` : (S.ui.lineup || initLineupLocal(), S.G.game.phase === "match" && me().ready && !resting() ? `<div class="lockform">${matchEditor(true)}</div>` : matchEditor());
   }
   else if (k === "mini") { const ph = S.G.game.phase; if (ph !== "mini" && ph !== "mercato") { S.view.popup = null; return ""; } title = ph === "mercato" ? "🤝 Mercato" : "🤝 Mini-Mercato"; body = miniBoard(); }
   else if (k === "loans") { title = "🤝 Prêts de joueurs"; body = loanBox(); }
@@ -1075,13 +1075,13 @@ function calendarPanel() {
 const resting = () => { const { game } = S.G; return game.phase === "match" && !(game.state.schedule?.[game.round - 1] || []).some(([a, b]) => a === UID() || b === UID()); };
 function matchStatus() {
   const { game } = S.G, g = me();
-  if (resting()) return `<div class="card center"><h2>👀 Tu ne joues pas cette journée</h2><p class="muted">Tu assistes au match en spectateur.</p>${game.state.live ? `<button class="ok" data-act="livereturn">👀 Regarder le match</button>` : `<p class="muted small">En attente du coup d'envoi…</p>`}</div>`;
+  if (resting()) return `<div class="card center"><h2>👀 Tu ne joues pas cette journée</h2><p class="muted">Tu assistes au match en spectateur.</p>${!g.ready && !game.state.live ? `<button class="ok" data-act="specsubmit">✅ Valider mes choix (spectateur)</button>` : ""}${game.state.live ? `<button class="ok" data-act="livereturn">👀 Regarder le match</button>` : `<p class="muted small">En attente du coup d'envoi…</p>`}</div>`;
   if (liveMine()) return `<div class="card center"><h2>⚽ Match en cours</h2><p class="muted">${liveMine().stage === "done" ? "Ton match est terminé. En attente des autres matchs de la journée…" : "Ton match se joue en direct."}</p><button class="ok" data-act="livereturn">Revenir au match</button></div>`;
   if (g.ready) return waitBox();
   return `<div class="card"><h2>⚽ Journée ${game.round} : prépare ton match</h2><p class="muted">Formation, composition, remplaçants et tactique se règlent dans la fenêtre « Formation » (panneau à gauche). Tout reste secret jusqu'au coup d'envoi.</p></div>
     <div class="actbar"><button class="ok" data-act="openform">🏟️ Ouvrir ma formation</button></div>`;
 }
-function matchEditor() {
+function matchEditor(locked = false) {
   const { game } = S.G, g = me();
   saveDraft();
   const header = "";
@@ -1123,7 +1123,7 @@ function matchEditor() {
     <div class="fm-r"><div class="card bench"><h3>Remplaçants (${bench.length})</h3>
         <div class="cards" style="margin-top:10px">${bench.map((p) => pcard(p, { size: "tiny", click: p.injured <= 0, act: "card", data: { id: p.id, drag: `card:${p.id}` }, drag: p.injured <= 0, sel: S.ui.selCard === p.id })).join("") || `<span class="muted small">Tous tes joueurs sont sur le terrain.</span>`}</div></div>
       ${staffBox(g)}</div></div>
-    <div class="actbar">${game.phase === "match" && !resting() ? readyBtn("3 · Valider ma composition", !valid || staffTotal() > Number(g.budget)) : `<span class="muted small">Composition préparée : tu la valideras avant ton prochain match.</span>`} ${valid ? "" : `<span class="bad small"> Il faut 11 joueurs différents sur le terrain.</span>`}</div>`;
+    <div class="actbar">${locked ? `<span class="muted small">🔒 Choix validés : clique sur « Modifier mes choix » (en haut) pour les changer.</span>` : game.phase === "match" ? readyBtn("3 · Valider ma composition", !valid || staffTotal() > Number(g.budget)) : `<span class="muted small">Composition préparée : tu la valideras avant ton prochain match.</span>`} ${valid ? "" : `<span class="bad small"> Il faut 11 joueurs différents sur le terrain.</span>`}</div>`;
 }
 
 function finishedPanel() {
@@ -2005,6 +2005,7 @@ const A = {
     if (S.ui.selSlot) return void (place(id, S.ui.selSlot.line, S.ui.selSlot.i), render());
     S.ui.selCard = S.ui.selCard === id ? null : id; render();
   },
+  specsubmit: () => { if (!S.ui.lineup) initLineupLocal(); return A.submit(); },
   unready: () => run(async () => { await api({ action: "unready", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   force: () => run(async () => { await api({ action: "force_advance", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   submit: () => run(async () => {

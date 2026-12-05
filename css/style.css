@@ -885,3 +885,6 @@ body.withsteps{padding-left:104px}
 .cfmcards{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:10px 0}
 .cfmgain{font-size:34px;font-weight:800;color:#4ade80;margin:4px 0 8px}
 .cfmbtns{justify-content:center;gap:12px;margin-top:14px}
+/* Formation validée : affichée en lecture seule */
+.lockform{pointer-events:none;opacity:.55;filter:grayscale(.7);user-select:none}
+.lockform .actbar{opacity:1}
