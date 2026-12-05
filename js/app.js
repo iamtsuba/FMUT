@@ -981,7 +981,7 @@ function miniBoard() {
   const nano = (id) => { const p = byId(id); return p ? pcard(p, { size: "nano" }) : ""; };
   const sideH = (x) => { const ids = x.pids || []; return `<span class="oside">${ids.map(nano).join("")}${x.money ? `<span class="omoney">${M(x.money)} M€</span>` : ""}${x.pill ? `<span class="pill mk-${MK[x.pill][0]}">${MK[x.pill][1]}${x.pill === "none" ? "" : " " + x.price + " M€"}</span>` : ""}${!ids.length && !x.money && !x.pill ? `<span class="muted">—</span>` : ""}</span>`; };
   const tagH = (uid) => `<span class="otag" title="${esc(clubName(uid))}"><span class="dot" style="background:${esc(gpOf(uid)?.color)}"></span>${esc(clubName(uid))}</span>`;
-  const lineH = (who, give, get, btns, arr = "⇄") => `<div class="oline">${tagH(who)}${sideH(give)}<span class="oarr">${arr}</span>${sideH(get)}<span class="obtn">${btns}</span></div>`;
+  const lineH = (who, give, get, btns, arr = "⇄") => `<div class="oline"><div class="ohead">${tagH(who)}<span class="obtn">${btns}</span></div><div class="obody">${sideH(give)}<span class="oarr">${arr}</span>${sideH(get)}</div></div>`;
   const okB = (act, id) => `<button class="ok" data-act="${act}" data-id="${id}" title="Accepter">✓</button>`, noB = (act, id, t) => `<button data-act="${act}" data-id="${id}" title="${t}">✕</button>`;
   const inL = [
     ...M0.offers.filter((o) => o.to === UID()).map((o) => ({ ord: o.at, h: lineH(o.from, { pids: o.want.pids, money: o.want.money }, { pids: o.give.pids, money: o.give.money }, okB("miniaccept", o.id) + noB("minicancel", o.id, "Refuser")) })),
@@ -2016,7 +2016,7 @@ const CZ = { cur: null, t: null };
 function czHide() { clearTimeout(CZ.t); CZ.cur = null; document.getElementById("cardzoom")?.remove(); }
 document.addEventListener("mouseover", (e) => {
   const c = e.target.closest?.(".pcard");
-  if (!c || c.closest("#cardzoom") || c.closest("#dicefx") || c.closest(".cards.pool") || c.closest(".nozoom") || c.closest(".minipop") || c.classList.contains("ghost")) { if (CZ.cur) czHide(); return; }
+  if (!c || c.closest("#cardzoom") || c.closest("#dicefx") || c.closest(".cards.pool") || c.closest(".nozoom") || c.classList.contains("ghost")) { if (CZ.cur) czHide(); return; }
   if (CZ.cur === c) return;
   czHide(); CZ.cur = c;
   CZ.t = setTimeout(() => {
@@ -2034,11 +2034,10 @@ document.addEventListener("mouseover", (e) => {
       const r = fm.getBoundingClientRect(), last = fm.lastElementChild?.getBoundingClientRect(), w = r.width, top = Math.max(r.top, (last?.bottom ?? r.top) + 12), h = Math.max(Math.min(w * 1.4, window.innerHeight - top - 8), Math.min(w * 1.4, window.innerHeight * 0.55));
       z.className = "pz"; z.style.cssText = `left:${r.left}px;top:${Math.min(top, window.innerHeight - h - 8)}px;width:${w}px;height:${h}px;font-size:${Math.min(w * 0.075, h / 18.7)}px`;
     }
-    const mm = !tk && !fm && false && document.querySelector(".lside .clubcard"); // Mini-Mercato : carte agrandie dans la colonne de gauche, à la place des bâtiments
-    if (mm) {
-      const cr = mm.getBoundingClientRect(), bc = [...document.querySelectorAll(".lside .bcard")], w = cr.width;
-      const top = bc.length ? bc[0].getBoundingClientRect().top : cr.bottom + 10, h = bc.length ? bc[bc.length - 1].getBoundingClientRect().bottom - top : Math.min(w * 1.4, 420);
-      z.className = "pz"; z.style.cssText = `left:${cr.left}px;top:${top}px;width:${w}px;height:${h}px;font-size:${Math.min(w * 0.075, h / 18.7)}px`;
+    const mm = !tk && !fm && c.closest(".minipop") && document.querySelector(".minipop .minigrid3 .mcol"); // Mini-Mercato : carte agrandie dans la colonne de gauche, à la place des bâtiments
+    if (mm) { // Mini-Mercato : carte agrandie dans la colonne de gauche (marché), en bas
+      const r = mm.getBoundingClientRect(), w = Math.min(r.width - 16, 340), h = Math.min(w * 1.4, r.height - 16);
+      z.className = "pz"; z.style.cssText = `left:${r.left + (r.width - w) / 2}px;top:${r.bottom - h - 8}px;width:${w}px;height:${h}px;font-size:${Math.min(w * 0.075, h / 18.7)}px`;
     }
     const k = z.firstElementChild; k.className = k.className.replace(/\b(tiny|mini|nano|click|sel|dim)\b/g, "") + " big"; ["data-act", "draggable"].forEach((a) => k.removeAttribute(a));
     if (k.querySelector(".rate2") && k.dataset.main) k.querySelector(".rate").textContent = k.dataset.main;
