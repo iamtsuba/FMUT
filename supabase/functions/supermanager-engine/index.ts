@@ -1812,6 +1812,10 @@ async function handle(user: any, b: any) {
     case "loan_decide": { await loanDecide(game, user.id, String(b.id), !!b.buy); return { ok: true }; }
     case "mini_offer": { await miniOffer(game, user.id, b); return { ok: true }; }
     case "mini_accept": { await miniAccept(game, user.id, String(b.offerId)); return { ok: true }; }
+    case "mini_sync": {
+      if (game.phase === "mini" && game.state.mini && !("help" in game.state.mini)) { game.state.mini.help = await miniHelp(game); await saveGame(game); }
+      return { ok: true };
+    }
     case "mini_buy_free": { await miniBuyFree(game, user.id, String(b.id)); return { ok: true }; }
     case "mini_cancel": { await miniCancel(game, user.id, String(b.offerId)); return { ok: true }; }
     case "mini_done": {

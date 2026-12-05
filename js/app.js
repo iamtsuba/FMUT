@@ -244,6 +244,8 @@ async function loadGame(id) {
   S.holdN = (S.holdN || 0) + 1; S.hold = true;
   try { await playDiceEvents(); } finally { S.holdN -= 1; if (S.holdN <= 0) { S.holdN = 0; S.hold = false; } }
   render();
+  { const m = S.G.game.state?.mini; // partie ouverte au Mini-Mercato avant le « coup de pouce » : on le génère une fois
+    if (S.G.game.phase === "mini" && m && !("help" in m) && !S.miniSyncing) { S.miniSyncing = true; api({ action: "mini_sync", gameId: id }).then(() => loadGame(id)).catch(() => {}).finally(() => { S.miniSyncing = false; }); } }
   maybeOpenReplay(); // l'écran de score final attend la fin de l'animation des dés (et du but)
 }
 async function resetUi(key, gameId) {
