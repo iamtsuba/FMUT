@@ -1137,8 +1137,10 @@ function finishedPanel() {
 // ======================================================================
 const LIVE = { sel: [], key: "", boost: false, sub: null, sync: {}, intro: false };
 const liveOk = (P) => !!P && P.v === 2;
-const myT = () => { const P = liveMine(); return !!P && P.turn === UID(); };
+const waitPick = () => { const P = liveMine(), q = P?.pend?.[0]; return !!q && q.by !== UID(); };
+const myT = () => { const P = liveMine(); return !!P && P.turn === UID() && !waitPick(); };
 const NOT_TURN = "Ce n'est pas votre tour.";
+const notTurn = () => (waitPick() ? "En attente du choix de l'adversaire (blessure ou carton rouge)." : NOT_TURN);
 function liveMine() {
   const g = S.G?.game;
   if (!g || g.phase !== "match" || !g.state?.live) return null;
@@ -1197,7 +1199,7 @@ function liveTok(P, S2, p, line, i, n, mirror, mine) {
   const xy = slotXY(line, i, n, VIEW_X, S2.formation), x = mirror ? 100 - xy.x : xy.x;
   const cls = ["tok", "lt", used ? "used" : "", sel ? "sel" : "", can || tgt || spec ? "elig" : "", tgt ? "tgt" : "", p.adj > 0 ? "boosted" : ""].join(" ");
   const pen = p.eff < p.rating ? `<span class="pen">−${p.rating - p.eff}</span>` : p.eff > p.rating ? `<span class="pen up">+${p.eff - p.rating}</span>` : "";
-  return `<div class="${cls}" ${pickable ? `data-act="livepick"` : mine ? `data-act="livecard"` : spec ? `data-act="livespec"` : ""} ${mine && P.stage !== "done" ? `draggable="true"` : ""} data-pid="${p.id}" data-line="${line}" data-i="${i}" data-side="${mirror ? "b" : "a"}" style="left:${x}%;top:${xy.y}%">${pen}${pcard({ ...p, owner_id: null, injured: 0 }, { size: "nano", slot: { gk: "GK", def: "DEF", mid: "MID", att: "ATT" }[line], eff: p.eff, jersey: lcol(S2.uid || "ghost") })}${p.adj > 0 ? `<span class="bolt" title="Boost +${p.adj}">⚡</span>` : ""}${out ? `<span class="usedtag out">${{ light: "🩹 blessé", serious: "🚑 blessé", red: "🟥 expulsé" }[out]}</span>` : used ? `<span class="usedtag">joué</span>` : ""}${sel ? `<span class="seltag">✓</span>` : ""}</div>`;
+  return `<div class="${cls}" ${pickable ? `data-act="livepick"` : mine ? `data-act="livecard"` : spec ? `data-act="livespec"` : ""} ${mine && P.stage !== "done" && out !== "red" ? `draggable="true"` : ""} data-pid="${p.id}" data-line="${line}" data-i="${i}" data-side="${mirror ? "b" : "a"}" style="left:${x}%;top:${xy.y}%">${pen}${pcard({ ...p, owner_id: null, injured: 0 }, { size: "nano", slot: { gk: "GK", def: "DEF", mid: "MID", att: "ATT" }[line], eff: p.eff, jersey: lcol(S2.uid || "ghost") })}${p.adj > 0 ? `<span class="bolt" title="Boost +${p.adj}">⚡</span>` : ""}${out ? `<span class="usedtag out">${{ light: "🩹 blessé", serious: "🚑 blessé", red: "🟥 expulsé" }[out]}</span>` : used ? `<span class="usedtag">joué</span>` : ""}${sel ? `<span class="seltag">✓</span>` : ""}</div>`;
 }
 // Liens d'une équipe : tous les liens de la formation, ceux des joueurs engagés sont mis en valeur
 function liveLinks(S2, mirror, hi) {
@@ -1946,7 +1948,7 @@ const A = {
     V.liveCache = ""; renderLive();
   },
   liveform: (el) => {
-    const P = liveMine(); if (!liveOk(P) || P.stage === "done") return; if (!myT()) return toast(NOT_TURN, true); const S2 = P.side[UID()], f = el.dataset.f;
+    const P = liveMine(); if (!liveOk(P) || P.stage === "done") return; if (!myT()) return toast(notTurn(), true); const S2 = P.side[UID()], f = el.dataset.f;
     askConfirm(`Passer en ${f} ? Un seul changement de système par match.`, "Changer").then((ok) => { if (!ok) return; run(async () => { await api({ action: "live_form", gameId: S.G.game.id, formation: f, lineup: liveReform(S2, f) }); await loadGame(S.G.game.id); }); });
   },
   livespec: (el) => {
@@ -1954,15 +1956,15 @@ const A = {
     const S2 = P.side[el.dataset.side === "b" ? P.ids.b : P.ids.a], p = liveSnapById(S2, el.dataset.pid); if (!p) return;
     askConfirm(`Offrir +1 à ${p.name} (${S2.name}) pour la fin du match ? Il aura −1 à son prochain match. Tu ne peux le faire qu'une fois par match.`, "Offrir +1").then((ok) => { if (!ok) return; run(async () => { await api({ action: "live_spec", gameId: S.G.game.id, k: S.G.game.state.live.pairs.indexOf(P), playerId: el.dataset.pid }); await loadGame(S.G.game.id); }); });
   },
-  livebench: (el) => { if (!myT()) { LIVE.sub = null; return toast(NOT_TURN, true); } LIVE.sub = LIVE.sub === el.dataset.pid ? null : el.dataset.pid; LIVE.boost = false; V.liveCache = ""; renderLive(); },
-  liveboostmode: () => { if (!myT()) return toast(NOT_TURN, true); LIVE.boost = !LIVE.boost; LIVE.sub = null; V.liveCache = ""; renderLive(); },
+  livebench: (el) => { if (!myT()) { LIVE.sub = null; return toast(notTurn(), true); } LIVE.sub = LIVE.sub === el.dataset.pid ? null : el.dataset.pid; LIVE.boost = false; V.liveCache = ""; renderLive(); },
+  liveboostmode: () => { if (!myT()) return toast(notTurn(), true); LIVE.boost = !LIVE.boost; LIVE.sub = null; V.liveCache = ""; renderLive(); },
   liveattack: () => run(async () => { await api({ action: "live_attack", gameId: S.G.game.id, ids: [...LIVE.sel] }); LIVE.sel = []; await loadGame(S.G.game.id); }),
   livedefend: () => run(async () => { await api({ action: "live_defend", gameId: S.G.game.id, ids: [...LIVE.sel] }); LIVE.sel = []; await loadGame(S.G.game.id); }),
   livepass: () => run(async () => { await api({ action: "live_pass", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   liveroll: (el) => run(async () => { await api({ action: "live_die", gameId: S.G.game.id, which: +el.dataset.w }); await loadGame(S.G.game.id); }),
   livepick: (el) => run(async () => { await api({ action: "live_pick", gameId: S.G.game.id, playerId: el.dataset.pid }); await loadGame(S.G.game.id); }),
   livevar: () => run(async () => { await api({ action: "live_var", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
-  livestaff: (el) => !myT() ? toast(NOT_TURN, true) : run(async () => { const P = liveMine(), cur = P?.side[UID()]?.playing; await api({ action: "live_staff", gameId: S.G.game.id, key: cur?.k === el.dataset.k ? null : el.dataset.k }); await loadGame(S.G.game.id); }),
+  livestaff: (el) => !myT() ? toast(notTurn(), true) : run(async () => { const P = liveMine(), cur = P?.side[UID()]?.playing; await api({ action: "live_staff", gameId: S.G.game.id, key: cur?.k === el.dataset.k ? null : el.dataset.k }); await loadGame(S.G.game.id); }),
   rolldice: () => run(async () => { await api({ action: "roll_dice", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   forcedsell: () => run(async () => { await api({ action: "forced_sell", gameId: S.G.game.id, ids: [...S.ui.sell] }); toast("Joueurs mis sur le marché ✓"); await loadGame(S.G.game.id); }),
   marketbuy: (el) => run(async () => { await api({ action: "market_buy", gameId: S.G.game.id, listingId: el.dataset.id }); toast("Achat effectué ✓"); await loadGame(S.G.game.id); }),
@@ -2153,7 +2155,7 @@ $viewer.addEventListener("drop", (e) => {
   if (t && BDRAG) {
     e.preventDefault(); const sp = BDRAG; BDRAG = null; document.body.classList.remove("benchdrag");
     const P = liveMine(); if (!liveOk(P) || P.stage === "done") return;
-    if (!myT()) return toast(NOT_TURN, true);
+    if (!myT()) return toast(notTurn(), true);
     const S2 = P.side[UID()], p = liveSnapById(S2, t.dataset.pid), nb = S.G.pl.find((x) => x.id === sp), line = t.dataset.line, idx = +t.dataset.i;
     if (S2.out?.[t.dataset.pid] === "red") return toast("Un joueur expulsé ne peut pas être remplacé.", true);
     if (S2.subs >= 3) return toast("Tu as déjà utilisé tes 3 remplacements.", true);
@@ -2163,7 +2165,8 @@ $viewer.addEventListener("drop", (e) => {
   if (!t || !LDRAG) return; e.preventDefault();
   const a = LDRAG, b = { line: t.dataset.line, i: +t.dataset.i }; LDRAG = null;
   if (a.line === b.line && a.i === b.i) return;
-  if (!myT()) return toast(NOT_TURN, true);
+  { const P0 = liveMine(), S0 = P0?.side[UID()], L0 = S0?.lineup, at = (l, i) => (l === "gk" ? L0?.gk : L0?.[l]?.[i]); if (S0?.out && (S0.out[at(a.line, a.i)] === "red" || S0.out[at(b.line, b.i)] === "red")) return toast("Un joueur expulsé ne peut pas être déplacé.", true); }
+  if (!myT()) return toast(notTurn(), true);
   run(async () => { await api({ action: "live_swap", gameId: S.G.game.id, line: a.line, index: a.i, line2: b.line, index2: b.i }); await loadGame(S.G.game.id); });
 });
 $viewer.addEventListener("dragend", () => { LDRAG = null; BDRAG = null; document.body.classList.remove("benchdrag"); });

@@ -548,7 +548,7 @@ const idsOfLineup = (L: any) => ({ gk: L.gk.id, def: L.def.map((p: any) => p.id)
 const spOf = (p: any, line: string, cap?: any, adj?: any) => ({ id: p.id, name: p.name, position: p.position, rating: p.rating, country_code: p.country_code ?? undefined, club: p.club ?? undefined, cc: countryOfP(p), ck: clubOfP(p), ratings: p.ratings ?? undefined, eff: effC(p, line, cap, adj), cap: cap && cap.id === p.id ? cap.bonus : undefined, adj: adj?.[p.id] || undefined });
 const snapOf = (L: any, cap?: any, adj?: any) => ({ gk: spOf(L.gk, "GK", cap, adj), def: L.def.map((p: any) => spOf(p, "DEF", cap, adj)), mid: L.mid.map((p: any) => spOf(p, "MID", cap, adj)), att: L.att.map((p: any) => spOf(p, "ATT", cap, adj)) });
 const NOT_TURN = "Ce n'est pas votre tour.";
-const needTurn = (P: any, uid: string) => { if (P.turn !== uid) fail(NOT_TURN); };
+const needTurn = (P: any, uid: string) => { if (P.pend?.length && P.pend[0].by !== uid) fail("En attente du choix de l'adversaire (blessure ou carton rouge)."); if (P.turn !== uid) fail(NOT_TURN); };
 const livePair = (game: any, uid: string) => (game.state.live?.pairs ?? []).find((p: any) => p.ids.a === uid || p.ids.b === uid);
 const keyOf = (P: any, id: string): "a" | "b" => (P.ids.a === id ? "a" : "b");
 const otherId = (P: any, id: string) => (P.ids.a === id ? P.ids.b : P.ids.a);
@@ -855,7 +855,9 @@ async function liveSwap(game: any, uid: string, la: string, ia: number, lb: stri
   const chk = (l: string, i: number) => { if (!["gk", "def", "mid", "att"].includes(l) || (l === "gk" ? i !== 0 : !(i >= 0 && i < L[l].length))) fail("Poste inconnu."); };
   chk(la, ia); chk(lb, ib);
   const get = (l: string, i: number) => (l === "gk" ? L.gk : L[l][i]), set = (l: string, i: number, v: string) => { if (l === "gk") L.gk = v; else L[l][i] = v; };
-  const a = get(la, ia), b = get(lb, ib); set(la, ia, b); set(lb, ib, a);
+  const a = get(la, ia), b = get(lb, ib);
+  if (P.side[uid].out?.[a] === "red" || P.side[uid].out?.[b] === "red") fail("Un joueur expulsé ne peut pas être déplacé.");
+  set(la, ia, b); set(lb, ib, a);
   await liveAfter(game);
 }
 // Changement de système : une seule fois par match, avec les 11 joueurs déjà sur le terrain
