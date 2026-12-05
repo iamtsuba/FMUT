@@ -245,7 +245,7 @@ async function loadGame(id) {
   try { await playDiceEvents(); } finally { S.holdN -= 1; if (S.holdN <= 0) { S.holdN = 0; S.hold = false; } }
   render();
   { const m = S.G.game.state?.mini; // partie ouverte au Mini-Mercato avant le « coup de pouce » : on le génère une fois
-    if (S.G.game.phase === "mini" && m && !("help" in m) && !S.miniSyncing) { S.miniSyncing = true; api({ action: "mini_sync", gameId: id }).then(() => loadGame(id)).catch(() => {}).finally(() => { S.miniSyncing = false; }); } }
+    if (S.G.game.phase === "mini" && m && m.help?.v !== 2 && !S.miniSyncing) { S.miniSyncing = true; api({ action: "mini_sync", gameId: id }).then(() => loadGame(id)).catch(() => {}).finally(() => { S.miniSyncing = false; }); } }
   maybeOpenReplay(); // l'écran de score final attend la fin de l'animation des dés (et du but)
 }
 async function resetUi(key, gameId) {
@@ -972,7 +972,7 @@ function miniBoard() {
       <div class="row"><button class="ok" data-act="msend2" ${g.ready || bad ? "disabled" : ""}>📨 Envoyer l'offre</button><button data-act="mclear">Vider</button></div>`;
   }
   const act = (game.state.loans || []).filter((l) => l.owner === UID() || l.borrower === UID());
-  const help = M0.help && M0.help.uid === UID() ? M0.help.cards : [];
+  const help = M0.help?.v === 2 ? (M0.help.by?.[UID()] ?? []) : [];
   const freeTile = (c) => { const short = Number(g.budget) < c.price, sq = myRoster().length >= 22; return `<div class="mktile"><div class="mkc">${pcard({ ...c, owner_id: null, injured: 0 }, { full: true, size: "tiny" })}</div><div class="mkfrom small muted">🆘 Joueur libre</div><button class="mkbtn sale" data-act="minibuyfree" data-id="${c.id}" ${short || sq || g.ready ? "disabled" : ""} title="${esc(short ? "Budget insuffisant" : sq ? "Effectif complet (22 joueurs)" : "Coup de pouce : acheter au prix de la carte")}">${M(c.price)} M€</button></div>`; };
   const market = `<div class="mcol"><div class="card"><h2>🏪 Marché des transferts</h2>
     <div class="mklegend small"><span class="mkbtn sale">Vente</span><span class="mkbtn oblig">Prêt + oblig.</span><span class="mkbtn option">Prêt + option</span><span class="mkbtn simple">Prêt simple</span></div>

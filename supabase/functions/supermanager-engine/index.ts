@@ -996,35 +996,40 @@ async function enterMini(game: any) {
   await saveGame(game);
   await addLog(game.id, "🤝 Mini-Mercato ! Les matchs aller sont terminés : proposez des joueurs à prix fixe ou des échanges (joueurs + argent) aux autres managers. Les matchs retour commencent quand tout le monde a terminé.", "phase");
 }
-// Coup de pouce : le dernier du classement trouve 1 à 3 joueurs (note 2 à 7) sur son marché, au prix de leur carte.
+// Coup de pouce : le dernier du classement de la saison (tous les ex æquo en dernière position) trouve 1 à 3 joueurs (note 2 à 7) sur son marché, au prix de leur carte.
 async function miniHelp(game: any) {
   const gps = await getGps(game.id);
-  if (gps.length < 2) return null;
-  const ranked = shuffle(gps).sort((a, b) => b.season_pts - a.season_pts || (b.season_gf - b.season_ga) - (a.season_gf - a.season_ga) || b.season_gf - a.season_gf);
-  const last = ranked[ranked.length - 1], used = new Set<string>((await getPlayers(game.id)).map((p) => p.name)), cards: any[] = [];
-  const n = 1 + rnd(3);
-  for (let i = 0; i < n; i++) {
-    const pos = pickOne(Object.keys(POOL_SPEC)), want = 2 + rnd(6);
-    let c: any = null;
-    for (let t = 0; t < 12 && !c; t++) { const x = await genCard(game, pos, used, want); if (x.rating >= 2 && x.rating <= 7) c = x; else used.delete(x.name); }
-    if (!c) c = genPlayer(game.id, pos, used, want);
-    cards.push({ id: crypto.randomUUID(), name: c.name, position: c.position, rating: c.rating, country_code: c.country_code ?? null, club: c.club ?? null, ratings: c.ratings ?? null, price: value(c.rating) });
+  if (gps.length < 2) return { v: 2, uids: [], by: {} };
+  const key = (g: any) => `${g.season_pts}|${g.season_gf - g.season_ga}|${g.season_gf}`;
+  const ranked = [...gps].sort((a, b) => b.season_pts - a.season_pts || (b.season_gf - b.season_ga) - (a.season_gf - a.season_ga) || b.season_gf - a.season_gf);
+  const lastKey = key(ranked[ranked.length - 1]), lasts = ranked.filter((g) => key(g) === lastKey);
+  const used = new Set<string>((await getPlayers(game.id)).map((p) => p.name)), by: Record<string, any[]> = {};
+  for (const m of lasts) {
+    const cards: any[] = [], n = 1 + rnd(3);
+    for (let i = 0; i < n; i++) {
+      const pos = pickOne(Object.keys(POOL_SPEC)), want = 2 + rnd(6);
+      let c: any = null;
+      for (let t = 0; t < 12 && !c; t++) { const x = await genCard(game, pos, used, want); if (x.rating >= 2 && x.rating <= 7) c = x; else used.delete(x.name); }
+      if (!c) c = genPlayer(game.id, pos, used, want);
+      cards.push({ id: crypto.randomUUID(), name: c.name, position: c.position, rating: c.rating, country_code: c.country_code ?? null, club: c.club ?? null, ratings: c.ratings ?? null, price: value(c.rating) });
+    }
+    by[m.user_id] = cards;
+    await addLog(game.id, `🆘 Coup de pouce : ${m.club_name}, dernier du classement${lasts.length > 1 ? " (ex æquo)" : ""}, trouve ${n} joueur(s) libre(s) sur son marché, au prix de leur carte.`, "phase");
   }
-  await addLog(game.id, `🆘 Coup de pouce : ${last.club_name}, dernier du classement, trouve ${n} joueur(s) libre(s) sur son marché, au prix de leur carte.`, "phase");
-  return { uid: last.user_id, cards };
+  return { v: 2, uids: lasts.map((g) => g.user_id), by };
 }
 async function miniBuyFree(game: any, uid: string, id: string) {
   const M = game.state.mini;
   if (game.phase !== "mini" || !M?.help) fail("Le Mini-Mercato n'est pas ouvert.");
-  if (M.help.uid !== uid) fail("Ces joueurs ne te sont pas destinés.");
-  const c = M.help.cards.find((x: any) => x.id === id) ?? fail("Ce joueur n'est plus disponible.");
+  const mine: any[] = M.help.by?.[uid] ?? fail("Ces joueurs ne te sont pas destinés.");
+  const c = mine.find((x: any) => x.id === id) ?? fail("Ce joueur n'est plus disponible.");
   const gps = await getGps(game.id), me = gps.find((g) => g.user_id === uid)!;
   if (me.ready) fail("Tu as déjà terminé ton Mini-Mercato (clique sur « Modifier mes choix » pour continuer).");
   if (Number(me.budget) < c.price) fail("Ton budget ne permet pas cet achat.");
   if ((await getPlayers(game.id)).filter((p) => p.owner_id === uid).length >= MAX_SQUAD) fail("Ton effectif est complet (22 joueurs).");
   await must(admin.from(T.pl).insert({ game_id: game.id, owner_id: uid, name: c.name, position: c.position, rating: c.rating, injured: 0, is_star: false, country_code: c.country_code ?? null, club: c.club ?? null, ratings: c.ratings ?? null }));
   me.budget = r2(Number(me.budget) - c.price); await saveGp(me);
-  M.help.cards = M.help.cards.filter((x: any) => x.id !== id);
+  M.help.by[uid] = mine.filter((x: any) => x.id !== id);
   await saveGame(game);
   await addLog(game.id, `🆘 ${me.club_name} recrute ${c.name} (${c.position}, ${c.rating}) pour ${c.price} M€.`, "phase");
 }
@@ -1813,7 +1818,7 @@ async function handle(user: any, b: any) {
     case "mini_offer": { await miniOffer(game, user.id, b); return { ok: true }; }
     case "mini_accept": { await miniAccept(game, user.id, String(b.offerId)); return { ok: true }; }
     case "mini_sync": {
-      if (game.phase === "mini" && game.state.mini && !("help" in game.state.mini)) { game.state.mini.help = await miniHelp(game); await saveGame(game); }
+      if (game.phase === "mini" && game.state.mini && game.state.mini.help?.v !== 2) { game.state.mini.help = await miniHelp(game); await saveGame(game); }
       return { ok: true };
     }
     case "mini_buy_free": { await miniBuyFree(game, user.id, String(b.id)); return { ok: true }; }
