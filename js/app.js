@@ -404,15 +404,19 @@ function recapAvail() {
 
 function standings() {
   const { game, gps } = S.G;
-  const inSeason = game.phase === "match";
-  const sorted = [...gps].sort((a, b) => inSeason ? b.season_pts - a.season_pts || (b.season_gf - b.season_ga) - (a.season_gf - a.season_ga) || b.season_gf - a.season_gf : b.gloire - a.gloire || b.titles - a.titles);
+  const inSeason = ["match", "mini"].includes(game.phase);
   const waiting = ["finance", "training", "scouting", "invest", "mini", "match"].includes(game.phase);
-  return `<div class="card"><h3>${inSeason ? `Classement saison ${game.season}` : "Classement général"}</h3>
-    <table><tr><th>Club</th>${inSeason ? "<th>Pts</th><th>Diff</th>" : ""}<th>Gloire</th><th>Titres</th><th>Budget</th>${waiting ? "<th></th>" : ""}</tr>
-    ${sorted.map((g) => `<tr class="${g.user_id === UID() ? "me" : ""}"><td><span class="dot" style="background:${esc(g.color)}"></span><b>${esc(g.club_name)}</b> <span class="pill">${jLabel(g.user_id)}</span><br><span class="muted small">${esc(g.display_name)}</span></td>
-      ${inSeason ? `<td><b>${g.season_pts}</b></td><td>${sign(g.season_gf - g.season_ga)}</td>` : ""}<td>${g.gloire}</td><td>${g.titles}</td><td>${M(g.budget)} M€</td>
-      ${waiting ? `<td>${g.ready ? `<span class="pill ok">prêt</span>` : `<span class="pill wait">…</span>`}</td>` : ""}</tr>`).join("")}</table>
-    <p class="muted small">Victoire : ${game.settings.targetGloire} points de gloire ou 3 titres.</p></div>`;
+  const club = (g) => `<td><span class="dot" style="background:${esc(g.color)}"></span><b>${esc(g.club_name)}</b> <span class="pill">${jLabel(g.user_id)}</span><br><span class="muted small">${esc(g.display_name)}</span></td>`;
+  const rdy = (g) => (waiting ? `<td>${g.ready ? `<span class="pill ok">prêt</span>` : `<span class="pill wait">…</span>`}</td>` : "");
+  const bySeason = [...gps].sort((a, b) => b.season_pts - a.season_pts || (b.season_gf - b.season_ga) - (a.season_gf - a.season_ga) || b.season_gf - a.season_gf);
+  const byAll = [...gps].sort((a, b) => b.gloire - a.gloire || b.titles - a.titles || Number(b.budget) - Number(a.budget));
+  const seasonT = inSeason ? `<div class="card"><h3>Classement de la saison ${game.season}</h3>
+    <table><tr><th>#</th><th>Club</th><th>Pts</th><th>BP</th><th>BC</th><th>Diff</th>${waiting ? "<th></th>" : ""}</tr>
+    ${bySeason.map((g, i) => `<tr class="${g.user_id === UID() ? "me" : ""}"><td>${i + 1}</td>${club(g)}<td><b>${g.season_pts}</b></td><td>${g.season_gf}</td><td>${g.season_ga}</td><td>${sign(g.season_gf - g.season_ga)}</td>${rdy(g)}</tr>`).join("")}</table></div>` : "";
+  return `${seasonT}<div class="card"><h3>Classement général <span class="muted small">(toutes saisons)</span></h3>
+    <table><tr><th>#</th><th>Club</th><th>Gloire</th><th>Titres</th><th>Budget</th>${inSeason ? "" : waiting ? "<th></th>" : ""}</tr>
+    ${byAll.map((g, i) => `<tr class="${g.user_id === UID() ? "me" : ""}"><td>${i + 1}</td>${club(g)}<td><b>${g.gloire}</b></td><td>${g.titles}</td><td>${M(g.budget)} M€</td>${inSeason ? "" : rdy(g)}</tr>`).join("")}</table>
+    <p class="muted small">Victoire : ${game.settings.targetGloire} points de gloire ou 3 titres. La gloire s'additionne saison après saison.</p></div>`;
 }
 // Une ligne du journal : si une seule équipe est citée, on l'affiche en pastille à ses couleurs, suivie de l'action
 function logLine(l) {
