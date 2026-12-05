@@ -930,9 +930,9 @@ function miniBoard() {
   const tile = (it) => {
     const cost = it.k === "sale" ? Number(it.price) : 0, short = it.k === "sale" && Number(g.budget) < cost, sq = myRoster().length + it.n > 22;
     const own = it.from === UID(), dis = short || sq || own;
-    return `<div class="mktile ${it.n > 1 ? "multi" : ""}"><div class="mkc">${it.pids.map((id) => { const p = byId(id); return p ? pcard(p, { full: true, size: "tiny" }) : ""; }).join("")}</div>
+    return `<div class="mktile ${it.n > 1 ? "multi" : ""} ${own ? "own" : ""}">${own ? `<button class="mkx" data-act="${it.k === "sale" ? "minicancel" : "loancancel"}" data-id="${it.id}" title="Annuler mon offre">✕</button>` : ""}<div class="mkc">${it.pids.map((id) => { const p = byId(id); return p ? pcard(p, { full: true, size: "tiny" }) : ""; }).join("")}</div>
       <div class="mkfrom small muted">${own ? "Mon offre" : esc(clubName(it.from))}</div>
-      <button class="mkbtn ${MK[it.k][0]}" data-act="${it.act}" data-id="${it.id}" ${dis ? "disabled" : ""} title="${esc(own ? "Ton offre : annule-la dans « Offres faites »" : short ? "Budget insuffisant" : sq ? "Effectif complet (22 joueurs)" : mkHelp(it.k, it.price))}">${mkLabel(it.k, it.price)}</button></div>`;
+      <button class="mkbtn ${MK[it.k][0]}" data-act="${it.act}" data-id="${it.id}" ${dis ? "disabled" : ""} title="${esc(own ? "Ton offre : annule-la avec la croix rouge" : short ? "Budget insuffisant" : sq ? "Effectif complet (22 joueurs)" : mkHelp(it.k, it.price))}">${mkLabel(it.k, it.price)}</button></div>`;
   };
   // ----- Offres reçues / faites -----
   const pn = (id) => { const p = byId(id); return p ? `${pcard(p, { size: "tiny" })}` : "?"; };

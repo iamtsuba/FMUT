@@ -852,3 +852,6 @@ body.withsteps{padding-left:104px}
 .pop.minipop .mright .card:last-child .mtabs{margin-bottom:6px}
 
 .mcol.zblur .card{filter:blur(4px);transition:filter .12s}
+.mktile{position:relative}
+.mktile .mkx{position:absolute;top:5px;right:5px;width:24px;height:24px;padding:0;border-radius:7px;background:#e5484d;color:#fff;border:1px solid #ff7b80;font-size:13px;font-weight:800;line-height:1;display:flex;align-items:center;justify-content:center;z-index:2;cursor:pointer}
+.mktile .mkx:hover{background:#ff5a60}
