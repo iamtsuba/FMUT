@@ -979,9 +979,9 @@ function miniBoard() {
     <div class="mscroll"><div class="mkgrid">${help.map(freeTile).join("")}${items.map(tile).join("") || (help.length ? "" : `<p class="muted">Aucune proposition ouverte à tous pour le moment.</p>`)}</div></div></div></div>`;
   const theirs = view ? pl.filter((p) => p.owner_id === view && !loaned.has(p.id)).sort(sortP) : [];
   const loansOf2 = game.state.loans || [], lentOut = loansOf2.filter((l) => l.owner === UID()).map((l) => byId(l.pid)).filter(Boolean);
-  const loanTile = (p, lab) => `<div class="mktile loaned">${pcard(p, { size: "tiny" })}<span class="loanband">Prêt</span><span class="small muted">${esc(lab.replace("Prêt · ", ""))}</span></div>`;
+  const loanTile = (p, lent, club) => `<div class="mktile loaned ${lent ? "lent" : "borrowed"}">${pcard(p, { size: "tiny" })}<span class="loanband">${lent ? "Prêt à" : "Prêt de"}<br>${esc(club)}</span></div>`;
   const mid = `<div class="mcol mmid"><div class="card"><div class="row sp"><h2>🧑‍🤝‍🧑 Mon équipe</h2><span class="muted small"><b>${M(g.budget)} M€</b> · ${myRoster().length}/22</span></div>
-      <div class="mscroll"><div class="mkgrid">${mine.map((p) => loaned.has(p.id) ? loanTile(p, `Prêt · de ${clubName(loansOf2.find((l) => l.pid === p.id)?.owner)}`) : `<div class="mktile">${pchip(p, "mpick", u.give.has(p.id))}</div>`).join("")}${lentOut.map((p) => loanTile(p, `Prêt · à ${clubName(p.owner_id)}`)).join("")}</div></div></div>
+      <div class="mscroll"><div class="mkgrid">${mine.map((p) => loaned.has(p.id) ? loanTile(p, false, clubName(loansOf2.find((l) => l.pid === p.id)?.owner)) : `<div class="mktile">${pchip(p, "mpick", u.give.has(p.id))}</div>`).join("")}${lentOut.map((p) => loanTile(p, true, clubName(p.owner_id))).join("")}</div></div></div>
     <div class="card"><h2>⚔️ Équipes adverses</h2><div class="chips">${others.map((x) => `<span class="chip ${view === x.user_id ? "on" : ""}" data-act="mview" data-id="${x.user_id}">${esc(x.club_name)}</span>`).join("")}</div>
       <div class="mscroll"><div class="mkgrid">${theirs.map((p) => `<div class="mktile">${pchip(p, "mpick", u.want.has(p.id))}</div>`).join("")}</div></div></div></div>`;
   const nano = (id) => { const p = byId(id); return p ? pcard(p, { size: "nano" }) : ""; };
