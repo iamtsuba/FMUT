@@ -1103,6 +1103,10 @@ async function miniCancel(game: any, uid: string, offerId: string) {
 // Si le propriétaire accepte : le joueur rejoint l'emprunteur pour la saison et gagne +2 (+1 pendant le Mini-Mercato).
 // En fin de saison : sans option → retour ; obligation → achat automatique ; option → l'emprunteur choisit. Un retour rend le joueur à son club avec le même bonus.
 const loansOf = (game: any): any[] => (game.state.loans ??= []);
+// Maximum 3 prêts par saison et par manager (prêteur ou emprunteur)
+const MAX_LOANS = 3;
+const loanCount = (game: any, uid: string): number => { const L = game.state.loanStats; return L && L.season === game.season ? (L.n[uid] ?? 0) : 0; };
+const loanBump = (game: any, uid: string) => { let L = game.state.loanStats; if (!L || L.season !== game.season) L = game.state.loanStats = { season: game.season, n: {} }; L.n[uid] = (L.n[uid] ?? 0) + 1; };
 const loanedIds = (game: any) => new Set<string>(loansOf(game).map((l: any) => l.pid));
 async function loanRate(game: any, p: any, delta: number, title: string, note: string, to: string[]) {
   const before = p.rating, nr = Math.min(10, Math.max(1, before + delta));
@@ -1127,6 +1131,7 @@ async function loanRequest(game: any, uid: string, b: any) {
   const to: string | null = lend && b.to ? String(b.to) : null;
   if (to && (to === uid || !gps.find((g) => g.user_id === to))) fail("Manager inconnu.");
   if (loanedIds(game).has(p.id)) fail("Ce joueur est déjà prêté.");
+  if (loanCount(game, uid) >= MAX_LOANS) fail(`Tu as déjà utilisé tes ${MAX_LOANS} prêts de la saison.`);
   const kind = ["none", "option", "oblig"].includes(b.kind) ? String(b.kind) : fail("Type de prêt inconnu.");
   const price = kind === "none" ? 0 : Math.floor(Number(b.price));
   if (kind !== "none" && !(price >= 1 && price <= 500)) fail("Indique un prix d'achat en M€ (de 1 à 500).");
@@ -1148,6 +1153,7 @@ async function loanAccept(game: any, uid: string, id: string) {
   const borrower: string = lend ? uid : r.from;
   const pl = await getPlayers(game.id), p = pl.find((x) => x.id === r.pid && x.owner_id === r.owner) ?? fail("Ce joueur a changé de club : la proposition n'est plus valable.");
   if (loanedIds(game).has(p.id)) fail("Ce joueur est déjà prêté.");
+  for (const u of [r.owner, borrower]) if (loanCount(game, u) >= MAX_LOANS) fail(u === uid ? `Tu as déjà utilisé tes ${MAX_LOANS} prêts de la saison.` : `L'autre manager a déjà utilisé ses ${MAX_LOANS} prêts de la saison.`);
   const keep = pl.filter((x) => x.owner_id === r.owner && x.id !== p.id);
   if (keep.length < MIN_SQUAD) fail(`Il doit te rester au moins ${MIN_SQUAD} joueurs.`);
   if (!keep.some((x) => x.position === "GK")) fail("Il doit te rester au moins un gardien.");
@@ -1157,6 +1163,7 @@ async function loanAccept(game: any, uid: string, id: string) {
   p.owner_id = borrower;
   await loanRate(game, p, bonus, "🤝 Prêt", `${p.name} est prêté à ${clubOf(gps, borrower)} : note ${before} → ${Math.min(10, before + bonus)} (+${bonus} pendant le prêt).`, [r.owner, borrower]);
   loansOf(game).push({ id: r.id, pid: p.id, name: p.name, position: p.position, owner: r.owner, borrower, kind: r.kind, price: r.price, bonus, season: game.season, mini: game.phase === "mini" });
+  loanBump(game, r.owner); loanBump(game, borrower);
   game.state.loanReqs = R.filter((x) => x.pid !== p.id);
   if (game.state.mini?.offers) game.state.mini.offers = game.state.mini.offers.filter((o: any) => ![...o.give.pids, ...o.want.pids].includes(p.id));
   await saveGame(game);

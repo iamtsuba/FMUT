@@ -994,7 +994,7 @@ function miniBoard() {
     ...reqs.filter((r) => r.from === UID() && r.from !== r.owner).map((r) => ({ ord: r.at, h: lineH(r.owner, {}, { pids: [r.pid], pill: r.kind, price: r.price }, noB("loancancel", r.id, "Annuler"), "→") })),
   ].sort((x, y) => y.ord - x.ord);
   const ot = u.otab === "out" ? "out" : "in", rows = ot === "in" ? inL : outL;
-  const right = `<div class="mcol mright"><div class="card"><h2>📝 Mon offre</h2><div class="mform">${form}</div></div>
+  const right = `<div class="mcol mright"><div class="card"><h2>📝 Mon offre <span class="pill" title="Maximum 3 prêts par saison et par manager">Prêts ${(() => { const L = S.G.game.state?.loanStats; return L && L.season === S.G.game.season ? (L.n[UID()] ?? 0) : 0; })()}/3</span></h2><div class="mform">${form}</div></div>
     <div class="card"><div class="tabs mtabs"><button data-act="motab" data-tab="in" class="${ot === "in" ? "on" : ""}">📥 Reçu (${inL.length})</button><button data-act="motab" data-tab="out" class="${ot === "out" ? "on" : ""}">📤 Faits (${outL.length})</button></div>
       <div class="olegend small muted">Je donne ⇄ je reçois${ot === "out" ? " · les offres ouvertes à tous sont sur le marché" : ""}</div>
       <div class="mscroll">${rows.map((x) => x.h).join("") || `<p class="muted">${ot === "in" ? "Aucune offre reçue." : "Aucune offre directe en cours."}</p>`}</div></div></div>`;
