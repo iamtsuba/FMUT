@@ -589,7 +589,7 @@ function waitBar() {
   else if (ph === "finance" && !["paid", "market"].includes(F?.stage)) return "";
   else { items = gps.map((x) => ({ u: x.user_id, ok: x.ready })); label = g.ready ? "✅ Tes choix sont enregistrés — en attente des autres" : "⏳ Validation des managers"; }
   const canBack = g.ready && !(ph === "finance" && F?.stage !== "paid");
-  return `<div class="waitbar"><span class="wlab">${label}</span>${items.map(({ u, ok }) => { const x = gpOf(u); return `<span class="pill ${ok ? "ok" : "wait"}"><span class="dot" style="background:${esc(x?.color)}"></span>${esc(x?.club_name)} ${ok ? "✓" : "…"}</span>`; }).join("")}<span class="grow"></span>${ph === "scouting" ? loanBtn() : ""}${canBack ? `<button data-act="unready">✏️ Modifier mes choix</button>` : ""}${hostForce()}</div>`;
+  return `<div class="waitbar"><span class="wlab">${label}</span>${items.map(({ u, ok }) => { const x = gpOf(u); return `<span class="pill ${ok ? "ok" : "wait"}"><span class="dot" style="background:${esc(x?.color)}"></span>${esc(x?.club_name)} ${ok ? "✓" : "…"}</span>`; }).join("")}<span class="grow"></span>${canBack ? `<button data-act="unready">✏️ Modifier mes choix</button>` : ""}${hostForce()}</div>`;
 }
 const readyBtn = (label = "Valider et être prêt", dis = false) => `<button class="ok" data-act="submit" ${dis ? "disabled" : ""}>${label}</button>`;
 function posFilter() {

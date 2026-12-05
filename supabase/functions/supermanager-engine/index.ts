@@ -1140,7 +1140,7 @@ async function loanRate(game: any, p: any, delta: number, title: string, note: s
   return nr;
 }
 async function loanRequest(game: any, uid: string, b: any) {
-  if (!["scouting", "mini"].includes(game.phase)) fail("Les prêts se demandent pendant le Recrutement ou le Mini-Mercato.");
+  if (game.phase !== "mini") fail("Les prêts se demandent pendant le Mini-Mercato.");
   const gps = await getGps(game.id), me = gps.find((g) => g.user_id === uid)!;
   if (me.ready) fail("Tu as déjà validé ta phase : clique sur « Modifier mes choix » pour continuer.");
   const p = (await getPlayers(game.id)).find((x) => x.id === String(b.pid)) ?? fail("Joueur inconnu.");
@@ -1165,7 +1165,7 @@ async function loanRequest(game: any, uid: string, b: any) {
   await addLog(game.id, `🤝 Prêt : ${clubOf(gps, uid)} demande ${p.name} (${p.position}, ${p.rating}) à ${clubOf(gps, p.owner_id)}${kind === "none" ? " (sans option d'achat)" : kind === "option" ? ` (option d'achat ${price} M€)` : ` (obligation d'achat ${price} M€)`}.`, "phase");
 }
 async function loanAccept(game: any, uid: string, id: string) {
-  if (!["scouting", "mini"].includes(game.phase)) fail("Les prêts se concluent pendant le Recrutement ou le Mini-Mercato.");
+  if (game.phase !== "mini") fail("Les prêts se concluent pendant le Mini-Mercato.");
   const R: any[] = (game.state.loanReqs ??= []);
   const r = R.find((x) => x.id === id) ?? fail("Cette demande n'existe plus.");
   const lend = r.from === r.owner; // proposition du propriétaire : c'est l'emprunteur qui accepte
