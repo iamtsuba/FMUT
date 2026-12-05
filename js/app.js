@@ -830,7 +830,7 @@ function mercatoTeam(cur) {
     const list = mine.filter((p) => p.position === pos).sort((a, b) => b.rating - a.rating);
     const min = MINS[pos], need = Math.max(0, min - list.length);
     const rank = cur && cur.position === pos ? list.filter((p) => p.rating >= cur.rating).length + 1 : null;
-    const note = rank ? `<span class="pill ok">Ce joueur serait ton n°${rank} (${cur.rating} ${cur.rating > avgOf(list) ? "> ta moyenne" : "≤ ta moyenne"})</span>` : "";
+    const up = rank && cur.rating > avgOf(list), note = rank ? `<div class="slotnote ${up ? "up" : "low"}" title="Ce joueur serait ton n°${rank} à ce poste"><span class="sn-top">Nouveau</span><b class="sn-rank">n°${rank}</b><span class="sn-note">note ${cur.rating}</span><span class="sn-avg">${up ? "▲ au-dessus" : "▼ sous"} ta moyenne (${avgOf(list).toFixed(1)})</span></div>` : "";
     return `<div class="line"><div class="lbl">${POS_LABEL[pos]}<br><b style="color:#fff">${list.length}</b><br><span class="small">moy. ${list.length ? avgOf(list).toFixed(1) : "—"}</span>${need ? `<br><span class="pill wait">il en manque ${need}</span>` : ""}</div>
       <div class="cards">${list.map((p) => loanedSet().has(p.id) ? pcard(p, { size: "tiny", sub: "" }) : pcard(p, { size: "tiny", sub: "", click: true, act: "dlsell", data: { id: p.id } })).join("") || `<span class="muted small">Aucun joueur à ce poste</span>`} ${note}</div></div>`;
   }).join("");
