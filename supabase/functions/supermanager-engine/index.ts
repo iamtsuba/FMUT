@@ -860,9 +860,25 @@ async function pendDo(game: any, P: any, pl: any[], by: string, of: string, kind
     return;
   }
   applyOut(P, of, id, kind);
+  const atk = P.cur?.atk;
+  if (P.stage === "defense" && atk && P.attacker === of && atk.ids.includes(id)) await cancelAttack(game, P, of, id, nm, kind, atk);
   const t = kind === "light" ? "🩹 blessure légère" : kind === "serious" ? "🚑 blessure grave (absent toute la saison)" : "🟥 carton rouge (absent ce match et le suivant)";
   await addLog(game.id, `${t} : ${nm} (${S.name}) quitte la partie.`, "match");
   const ev = P.ev ??= []; ev.push({ at: Date.now(), text: `${t} : ${nm} (${S.name})` }); if (ev.length > 8) ev.shift();
+}
+// Un attaquant engagé est blessé ou expulsé avant la défense : l'attaque est annulée (les autres attaquants redeviennent disponibles).
+// L'attaquant rejoue ; s'il n'a plus personne, liveAdvance donne la main à l'adversaire.
+async function cancelAttack(game: any, P: any, of: string, id: string, nm: string, kind: string, atk: any) {
+  const S = P.side[of];
+  S.spent = S.spent.filter((x: string) => !atk.ids.includes(x) || x === id || S.out?.[x]);
+  if (atk.card) S.cardDone.att = false;
+  const last = S.used[S.used.length - 1];
+  if (last && last.turn === P.n + 1) { S.used.pop(); delete last.turn; S.staff.push(last); }
+  P.cur = null; P.stage = "attack"; P.turn = of; P.attacker = of;
+  const text = `🚫 Attaque annulée ! ${nm} (${S.name}) ${kind === "red" ? "est expulsé" : "se blesse"} en pleine action. ${S.name} peut relancer une attaque.`;
+  pushEvent(game, of, "🚫 Attaque annulée", []);
+  game.state.diceLog[game.state.diceLog.length - 1].notice = { text };
+  await addLog(game.id, text, "match");
 }
 // Choix automatiques : le fantôme choisit au hasard ; l'hôte qui force la suite les fait tous
 async function pendAuto(game: any, P: any, pl: any[], all: boolean) {
