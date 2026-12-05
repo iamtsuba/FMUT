@@ -199,6 +199,7 @@ export const RULES_SECTIONS = [
     <li><b>orange</b> : prêt avec <b>obligation</b> d'achat ;</li>
     <li><b>jaune</b> : prêt avec <b>option</b> d'achat ;</li>
     <li><b>bleu clair</b> : prêt simple, sans option.</li></ul>
+    <p><b>Coup de pouce</b> : au début du Mini-Mercato, le <b>dernier du classement</b> trouve <b>1 à 3 joueurs libres au hasard</b> (note de 2 à 7) sur son marché. Il peut les acheter au <b>prix de leur carte</b> ; les autres managers ne les voient pas.</p>
     <p>Sur l'accueil, deux boutons fixés en bas : <b>« Entrer dans le Mini Mercato »</b> ouvre une grande fenêtre, <b>« Terminer le Mini Mercato »</b> te déclare prêt (les matchs retour commencent quand tous ont terminé).</p>
     <p>La fenêtre est en trois zones :</p>
     <ul><li><b>À gauche (1/4)</b> : le <b>marché des transferts</b>, les propositions ouvertes à tous. Le bouton de prix de chaque carte achète ou emprunte le joueur (vert = vente, orange = prêt avec obligation d'achat, jaune = prêt avec option d'achat, bleu clair = prêt simple) ;</li>

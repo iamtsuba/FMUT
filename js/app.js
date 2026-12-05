@@ -966,9 +966,11 @@ function miniBoard() {
       <div class="row"><button class="ok" data-act="msend2" ${g.ready || bad ? "disabled" : ""}>📨 Envoyer l'offre</button><button data-act="mclear">Vider</button></div>`;
   }
   const act = (game.state.loans || []).filter((l) => l.owner === UID() || l.borrower === UID());
+  const help = M0.help && M0.help.uid === UID() ? M0.help.cards : [];
+  const freeTile = (c) => { const short = Number(g.budget) < c.price, sq = myRoster().length >= 22; return `<div class="mktile"><div class="mkc">${pcard({ ...c, owner_id: null, injured: 0 }, { full: true, size: "tiny" })}</div><div class="mkfrom small muted">🆘 Joueur libre</div><button class="mkbtn sale" data-act="minibuyfree" data-id="${c.id}" ${short || sq || g.ready ? "disabled" : ""} title="${esc(short ? "Budget insuffisant" : sq ? "Effectif complet (22 joueurs)" : "Coup de pouce : acheter au prix de la carte")}">${M(c.price)} M€</button></div>`; };
   const market = `<div class="mcol"><div class="card"><h2>🏪 Marché des transferts</h2>
     <div class="mklegend small"><span class="mkbtn sale">Vente</span><span class="mkbtn oblig">Prêt + oblig.</span><span class="mkbtn option">Prêt + option</span><span class="mkbtn simple">Prêt simple</span></div>
-    <div class="mscroll"><div class="mkgrid">${items.map(tile).join("") || `<p class="muted">Aucune proposition ouverte à tous pour le moment.</p>`}</div></div></div></div>`;
+    <div class="mscroll"><div class="mkgrid">${help.map(freeTile).join("")}${items.map(tile).join("") || (help.length ? "" : `<p class="muted">Aucune proposition ouverte à tous pour le moment.</p>`)}</div></div></div></div>`;
   const theirs = view ? pl.filter((p) => p.owner_id === view && !loaned.has(p.id)).sort(sortP) : [];
   const loansOf2 = game.state.loans || [], lentOut = loansOf2.filter((l) => l.owner === UID()).map((l) => byId(l.pid)).filter(Boolean);
   const loanTile = (p, lab) => `<div class="mktile loaned">${pcard(p, { size: "tiny" })}<span class="loanband">Prêt</span><span class="small muted">${esc(lab.replace("Prêt · ", ""))}</span></div>`;
@@ -1828,6 +1830,7 @@ const A = {
   watchpair: (el) => { S.view.watch = +el.dataset.k; V.liveCache = ""; renderLive(); },
   minidone: () => run(async () => { await api({ action: "mini_done", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   motab: (el) => { miniSync(); mini().otab = el.dataset.tab; render(); },
+  minibuyfree: (el) => run(async () => { await api({ action: "mini_buy_free", gameId: S.G.game.id, id: el.dataset.id }); toast("Joueur recruté ✓"); await loadGame(S.G.game.id); }),
   mclear: () => { const u = mini(); u.give.clear(); u.want.clear(); render(); },
   msend2: () => run(async () => {
     miniSync(); const u = mini(), gid = S.G.game.id, g = [...u.give], w = [...u.want], price = +u.price || 0, view = u.view || S.G.gps.find((x) => x.user_id !== UID())?.user_id;
