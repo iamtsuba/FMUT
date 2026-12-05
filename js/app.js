@@ -2095,7 +2095,7 @@ document.addEventListener("mouseover", (e) => {
       z.className = "pz"; z.style.cssText = `left:${r.left + (r.width - w) / 2}px;top:${r.top + (r.height - h) / 2}px;width:${w}px;height:${h}px;font-size:${Math.min(w * 0.075, h / 18.7)}px`;
       mm.classList.add("zblur");
     }
-    const sc = !tk && !fm && !mm && (S.G?.game.phase === "scouting" || S.view.tab === "squad") && !c.closest(".pop") && document.querySelector(".lside .clubcard"); // Recrutement : carte agrandie dans la colonne de gauche, à la place des bâtiments
+    const sc = !tk && !fm && !mm && (S.G?.game.phase === "scouting" || S.G?.game.phase === "deadline" || S.view.tab === "squad") && !c.closest(".pop") && document.querySelector(".lside .clubcard"); // Recrutement : carte agrandie dans la colonne de gauche, à la place des bâtiments
     if (sc) {
       const cr = sc.getBoundingClientRect(), bc = [...document.querySelectorAll(".lside .bcard")], w = cr.width;
       const top = bc.length ? bc[0].getBoundingClientRect().top : cr.bottom + 10, h = bc.length ? bc[bc.length - 1].getBoundingClientRect().bottom - top : Math.min(w * 1.4, 420);
