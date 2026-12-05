@@ -1707,6 +1707,7 @@ async function mercatoBid(game: any, uid: string, amount: number) {
   if (amt <= m.cur.bid) fail(`Il faut dépasser l'offre actuelle (${m.cur.bid} M€).`);
   if (amt > Number(gp.budget)) fail("Ton budget ne permet pas cette offre.");
   if (m.cur.leader === uid) fail("Tu mènes déjà cette enchère.");
+  if ((m.cur.pass ?? []).includes(uid)) fail("Tu as indiqué ne pas être intéressé par ce joueur.");
   const size = (await getPlayers(game.id)).filter((p) => p.owner_id === uid).length;
   if (size >= MAX_SQUAD) fail("Ton effectif est complet (22 joueurs).");
   m.cur.bid = amt; m.cur.leader = uid;

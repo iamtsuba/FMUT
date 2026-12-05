@@ -849,7 +849,7 @@ function deadlinePanel() {
         <div class="tiles">${["GK", "DEF", "MID", "ATT"].map((pos) => `<div class="tile" data-act="dlpick" data-pos="${pos}"><div class="ti">${{ GK: "🧤", DEF: "🛡️", MID: "⚙️", ATT: "🎯" }[pos]}</div><b>${POS_LABEL[pos].slice(0, -1)}</b></div>`).join("")}</div>`
       : `<h2>⏳ ${esc(gpOf(turnUid)?.club_name)} choisit un poste…</h2><p class="muted">Tour ${m.turn + 1} sur ${m.order.length}.</p>`;
   } else if (m.status === "auction") {
-    const lead = cur.leader ? gpOf(cur.leader) : null, min = cur.leader ? cur.bid + 1 : Math.ceil(value(cur.rating)), canBid = cur.leader !== UID() && Number(g.budget) >= min;
+    const lead = cur.leader ? gpOf(cur.leader) : null, min = cur.leader ? cur.bid + 1 : Math.ceil(value(cur.rating)), passed = (cur.pass || []).includes(UID()), canBid = !passed && cur.leader !== UID() && Number(g.budget) >= min;
     const secs = Math.max(0, (cur.endsAt - mNow()) / 1000);
     if (S.ui.bidKey !== m.turn || !(S.ui.bid >= min)) { S.ui.bid = min; S.ui.bidKey = m.turn; }
     if (S.ui.bidBase !== cur.bid) { if (S.ui.bidBase !== undefined) S.ui.bid = min; S.ui.bidBase = cur.bid; }
