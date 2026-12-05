@@ -83,7 +83,7 @@ export const RULES_SECTIONS = [
     <p>Les clubs et les joueurs sont <b>fictifs</b> (ou, si l'hôte l'a choisi, de vrais joueurs d'un championnat). Rien n'est caché derrière un hasard obscur : les seuls moments de chance sont les <b>dés</b> (entraînement, ordre de passage, dés du match), les cartes tirées et les enchères.</p>
     <p>Dans cette page : utilise la barre de recherche pour retrouver une règle (par exemple « lien », « blessure », « VAR », « salaire »).</p>` },
   { id: "but", ico: "🏆", title: "But du jeu et fin de partie", html: `
-    <p>Après chaque saison, les clubs gagnent des <b>points de gloire</b> selon leur classement : <b>1er 10 · 2e 6 · 3e 4 · 4e 2 · 5e 1 · 6e 0</b>. Le 1er gagne aussi un <b>titre</b>.</p>
+    <p>Après chaque saison, chaque club gagne autant de <b>points de gloire</b> que de <b>points marqués au classement de la saison</b> (3 par victoire, 1 par nul). La gloire s'additionne d'une saison à l'autre : 7 points en saison 1 puis 3 en saison 2, c'est 10 de gloire. Le 1er de la saison gagne aussi un <b>titre</b>.</p>
     <p>La partie s'arrête à la fin d'une saison dès qu'un manager :</p>
     <ul><li>atteint la <b>gloire cible</b> (40 par défaut, réglée par l'hôte entre 20 et 100), ou</li><li>a remporté <b>3 titres</b> de champion.</li></ul>
     <p>Si personne n'y arrive, la partie s'arrête après <b>8 saisons</b>. Le vainqueur est celui qui a le plus de gloire, puis le plus de titres, puis le plus gros budget.</p>` },
@@ -215,7 +215,7 @@ export const RULES_SECTIONS = [
   { id: "finsaison", ico: "🏁", title: "Fin de saison : primes, capitaine, gloire", html: `
     <p>À la fin de la saison :</p>
     <ul><li><b>Primes</b> : 1er +100 M€, 2e +90, 3e +80, 4e +70, 5e +60, 6e à 8e +50.</li>
-    <li><b>Points de gloire</b> : 10 / 6 / 4 / 2 / 1 / 0 selon le rang, et un <b>titre</b> pour le 1er.</li>
+    <li><b>Points de gloire</b> : les points de championnat de la saison (ajoutés à ta gloire), et un <b>titre</b> pour le 1er.</li>
     <li><b>Carte Capitaine</b> pour les 3 premiers (+3, +2, +1) : bonus à un joueur de ton choix pour toute la saison suivante, modifiable avant chaque match (par défaut ton meilleur titulaire).</li>
     <li>Tous les joueurs <b>absents</b> (blessure grave) sont de nouveau disponibles.</li>
     <li>L'ordre des joueurs tourne d'un cran, puis on repart sur l'intersaison.</li></ul>` },

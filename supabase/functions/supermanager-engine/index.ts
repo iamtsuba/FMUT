@@ -472,7 +472,7 @@ async function endSeason(game: any) {
   for (let i = 0; i < ranked.length; i++) {
     const g = ranked[i];
     game.state.lastRanks[g.user_id] = i + 1;
-    const gain = PLACE_POINTS[Math.min(i, PLACE_POINTS.length - 1)];
+    const gain = g.season_pts; // la gloire gagnée = les points de championnat de la saison
     const prize = PRIZES[Math.min(i, PRIZES.length - 1)], capb = i < CAPTAIN.length ? CAPTAIN[i] : 0;
     g.budget = r2(Number(g.budget) + prize);
     if (capb) game.state.captains[g.user_id] = capb;

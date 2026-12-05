@@ -5,7 +5,7 @@ Il s'inspire du genre « football manager de table » (alternance intersaison / 
 
 ## But du jeu
 
-Faire de ton club le plus glorieux. Après chaque saison, les clubs gagnent des **points de gloire** selon leur classement (10 / 6 / 4 / 2 / 1 / 0). La partie s'arrête quand un manager :
+Faire de ton club le plus glorieux. Après chaque saison, chaque club gagne autant de **points de gloire** que de points marqués au classement de la saison (3 par victoire, 1 par nul), et la gloire s'additionne d'une saison à l'autre. La partie s'arrête quand un manager :
 
 - atteint la **gloire cible** (40 par défaut, réglable de 20 à 100), ou
 - remporte **3 titres** de champion.

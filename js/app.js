@@ -236,7 +236,7 @@ async function loadGame(id) {
   if (g.data?.phase === "deadline" && Date.now() - (S.skewAt || 0) > 60000) { const t0 = Date.now(); try { const r = await api({ action: "time" }); S.skew = r.now - (t0 + Date.now()) / 2; S.skewAt = Date.now(); } catch {} }
   S.G = { game: g.data, gps: gps.data || [], pl: pl.data || [], ma: ma.data || [], log: lg.data || [] };
   const k = phaseKey(S.G.game);
-  if (S.ui.key !== k || S.ui.gameId !== id) await resetUi(k, id);
+  if (S.ui.key !== k || S.ui.gameId !== id) { S.view.tab = "play"; await resetUi(k, id); }
   subscribe(id);
   // Changement de phase : on laisse finir les animations de dés avant d'afficher l'écran suivant
   // L'écran reste figé sur l'état précédent pendant les animations (dés, attaque, défense, but) :
