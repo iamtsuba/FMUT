@@ -128,7 +128,7 @@ async function addLog(gameId: string, text: string, kind = "info") {
 const getGps = async (id: string): Promise<any[]> =>
   await must(admin.from(T.gp).select("*").eq("game_id", id).order("seat"));
 const getPlayers = async (id: string): Promise<any[]> =>
-  await must(admin.from(T.pl).select("*").eq("game_id", id));
+  ((await must(admin.from(T.pl).select("*").eq("game_id", id))) as any[]).map((p) => (p.banned ? { ...p, injured: Math.max(p.injured ?? 0, 99) } : p)); // joueur « demande à partir » : indisponible toute la saison
 const saveGame = async (g: any) => {
   await must(admin.from(T.games).update({
     status: g.status, phase: g.phase, season: g.season, round: g.round, state: g.state,
@@ -330,7 +330,7 @@ async function enterPhase(game: any, phase: string) {
   game.phase = phase;
   if (["finance", "training", "scouting", "invest", "mercato", "deadline"].includes(phase)) game.round = 0;
   if (phase === "mercato") {
-    game.state.mini = { offers: [], help: { v: 2, uids: [], by: {} } }; game.state.loanReqs = [];
+    game.state.mini = { offers: await exileOffers(game, (game.state.exile?.pids ?? []) as string[]), help: { v: 2, uids: [], by: {} } }; game.state.loanReqs = [];
     await addLog(game.id, "🤝 Mercato ! Avant le dernier jour, proposez des joueurs à prix fixe, des échanges (joueurs + argent) ou des prêts (+2 à la note pendant le prêt) aux autres managers. Le dernier jour du mercato commence quand tout le monde a terminé.", "phase");
   }
   if (phase === "scouting") game.state.offers = {};
@@ -491,13 +491,32 @@ async function endSeason(game: any) {
   await addLog(game.id, `💰 Primes de fin de saison : ${ranked.map((g, i) => `${g.club_name} +${PRIZES[Math.min(i, PRIZES.length - 1)]} M€${i < CAPTAIN.length ? ` et carte Capitaine +${CAPTAIN[i]}` : ""}`).join(" · ")}`, "season");
 
   const target = game.settings.targetGloire ?? 40;
-  const done = ranked.filter((g) => g.titles >= 3 || g.gloire >= target);
+  const done = ranked.filter((g) => g.gloire >= target);
   if (done.length || game.season >= MAX_SEASONS) {
     const w = [...gps].sort((a, b) => b.gloire - a.gloire || b.titles - a.titles || Number(b.budget) - Number(a.budget))[0];
     game.status = "finished"; game.phase = "finished"; game.state.winner = w.user_id;
     await saveGame(game);
     await addLog(game.id, `🎉 ${w.club_name} (${w.display_name}) gagne la partie avec ${w.gloire} points de gloire et ${w.titles} titre(s) !`, "end");
     return;
+  }
+  // Les joueurs « qui demandaient à partir » et invendus perdent 2 points, puis peuvent rejouer
+  const bn = await must(admin.from(T.pl).select("*").eq("game_id", game.id).eq("banned", true)) as any[];
+  for (const p of bn) {
+    const nr = Math.max(1, p.rating - 2), upd: any = { rating: nr, banned: false };
+    if (p.ratings) upd.ratings = { ...p.ratings, [p.position]: nr };
+    await must(admin.from(T.pl).update(upd).eq("id", p.id));
+    await addLog(game.id, `📉 ${p.name} (${p.position}) n'a pas été vendu : sa note passe de ${p.rating} à ${nr}, il pourra rejouer.`, "season");
+  }
+  // 3 titres de champion : 3 joueurs (note 6 à 10) demandent à partir et seront mis en vente au Mercato à 2× le prix de leur carte
+  game.state.exile = null;
+  const champ = ranked[0];
+  if (champ.titles > 0 && champ.titles % 3 === 0) {
+    const mine = (await getPlayers(game.id)).filter((p) => p.owner_id === champ.user_id && p.rating >= 6 && p.rating <= 10 && !loanedIds(game).has(p.id));
+    const pick = shuffle(mine).slice(0, 3);
+    if (pick.length) {
+      game.state.exile = { uid: champ.user_id, pids: pick.map((p: any) => p.id) };
+      await addLog(game.id, `🏆 ${champ.club_name} compte ${champ.titles} titres ! ${pick.map((p: any) => `${p.name} (${p.position}, ${p.rating})`).join(", ")} demande${pick.length > 1 ? "nt" : ""} à partir : mis en vente au Mercato à 2× le prix de la carte.`, "season");
+    }
   }
   const so = seasonOrderOf(game, gps);
   game.state.seasonOrder = [...so.slice(1), so[0]];
@@ -1018,7 +1037,8 @@ async function liveForce(game: any) {
 // ---------- Mini-Mercato (entre les matchs aller et retour) ----------
 async function enterMini(game: any) {
   game.phase = "mini";
-  game.state.mini = { offers: [], help: await miniHelp(game) };
+  const banned = (await getPlayers(game.id)).filter((p) => p.banned);
+  game.state.mini = { offers: await exileOffers(game, banned.map((p) => p.id)), help: await miniHelp(game) };
   await resetReady(game.id);
   await saveGame(game);
   await addLog(game.id, "🤝 Mini-Mercato ! Les matchs aller sont terminés : proposez des joueurs à prix fixe ou des échanges (joueurs + argent) aux autres managers. Les matchs retour commencent quand tout le monde a terminé.", "phase");
@@ -1060,7 +1080,19 @@ async function miniBuyFree(game: any, uid: string, id: string) {
   await saveGame(game);
   await addLog(game.id, `🆘 ${me.club_name} recrute ${c.name} (${c.position}, ${c.rating}) pour ${c.price} M€.`, "phase");
 }
+// Offres « demande à partir » : vente à tous au double du prix de la carte, non annulables, non prêtables
+async function exileOffers(game: any, pids: string[]) {
+  if (!pids.length) return [];
+  const pl = await getPlayers(game.id);
+  return pids.map((id) => pl.find((p) => p.id === id)).filter(Boolean).map((p: any) => ({ id: crypto.randomUUID(), from: p.owner_id, to: null, give: { pids: [p.id], money: 0 }, want: { pids: [], money: value(p.rating) * 2 }, at: Date.now(), exile: true }));
+}
 async function endMercato(game: any) {
+  // Invendus : ils restent dans leur équipe mais ne pourront pas jouer pendant la saison qui vient
+  for (const o of (game.state.mini?.offers ?? []).filter((x: any) => x.exile)) {
+    await must(admin.from(T.pl).update({ banned: true }).eq("id", o.give.pids[0]));
+    await addLog(game.id, `🚫 ${nameOfPid(await getPlayers(game.id), o.give.pids[0])} n'a pas trouvé preneur : il reste dans son équipe mais ne jouera pas cette saison.`, "phase");
+  }
+  game.state.exile = null;
   game.state.mini = null; game.state.loanReqs = [];
   await addLog(game.id, "Fin du Mercato : place au dernier jour du mercato !", "phase");
   await enterPhase(game, "deadline");
@@ -1073,7 +1105,9 @@ async function endMini(game: any) {
   await restReady(game);
   await addLog(game.id, "Fin du Mini-Mercato : place aux matchs retour !", "phase");
 }
+const nameOfPid = (pl: any[], id: string) => pl.find((p) => p.id === id)?.name ?? "Le joueur";
 const inMini = (g: any) => g.phase === "mini" || g.phase === "mercato"; // même écran : Mini-Mercato (+1 au prêt) et Mercato d'intersaison (+2)
+const exileIds = (game: any) => new Set<string>((game.state.mini?.offers ?? []).filter((o: any) => o.exile).flatMap((o: any) => o.give.pids));
 const moneyOf = (x: any) => Math.max(0, r2(Number(x) || 0));
 async function miniOffer(game: any, uid: string, b: any) {
   const M = game.state.mini;
@@ -1086,6 +1120,7 @@ async function miniOffer(game: any, uid: string, b: any) {
   const gm = moneyOf(b.give?.money), wm = moneyOf(b.want?.money);
   if (gp.some((id) => !pl.find((p) => p.id === id && p.owner_id === uid))) fail("Un des joueurs proposés n'est pas à toi.");
   if ([...gp, ...wp].some((id) => loanedIds(game).has(id))) fail("Un joueur prêté ne peut pas être échangé ni vendu.");
+  if ([...gp, ...wp].some((id) => exileIds(game).has(id))) fail("Ce joueur a demandé à partir : il est déjà en vente et ne peut pas être échangé ni prêté.");
   if (wp.length && !to) fail("Pour demander des joueurs en échange, choisis un manager.");
   if (wp.some((id) => !pl.find((p) => p.id === id && p.owner_id === to))) fail("Un des joueurs demandés n'appartient pas à ce manager.");
   if (!to && (!gp.length || gm > 0 || wm <= 0)) fail("Une vente ouverte à tous propose au moins un joueur contre un prix fixe.");
@@ -1116,9 +1151,10 @@ async function miniAccept(game: any, uid: string, offerId: string) {
     if (mine.length < MIN_SQUAD || mine.length > MAX_SQUAD) fail(`${who} doit garder entre ${MIN_SQUAD} et ${MAX_SQUAD} joueurs.`);
     if (!mine.some((p) => p.position === "GK")) fail(`${who} doit garder au moins un gardien.`);
   };
-  check(A.user_id, o.give.pids, o.want.pids, A.club_name); check(B.user_id, o.want.pids, o.give.pids, B.club_name);
-  for (const id of o.give.pids) await must(admin.from(T.pl).update({ owner_id: B.user_id }).eq("id", id));
-  for (const id of o.want.pids) await must(admin.from(T.pl).update({ owner_id: A.user_id }).eq("id", id));
+  if (!o.exile) check(A.user_id, o.give.pids, o.want.pids, A.club_name);
+  check(B.user_id, o.want.pids, o.give.pids, B.club_name);
+  for (const id of o.give.pids) await must(admin.from(T.pl).update({ owner_id: B.user_id, banned: false }).eq("id", id));
+  for (const id of o.want.pids) await must(admin.from(T.pl).update({ owner_id: A.user_id, banned: false }).eq("id", id));
   A.budget = r2(Number(A.budget) + netA); B.budget = r2(Number(B.budget) - netA);
   await saveGp(A); await saveGp(B);
   const moved = new Set<string>([...o.give.pids, ...o.want.pids]);
@@ -1132,6 +1168,7 @@ async function miniCancel(game: any, uid: string, offerId: string) {
   const M = game.state.mini;
   if (!inMini(game) || !M) fail("Le Mercato n'est pas ouvert.");
   const o = M.offers.find((x: any) => x.id === offerId) ?? fail("Cette offre n'existe plus.");
+  if (o.exile) fail("Ce joueur a demandé à partir : l'offre ne peut pas être retirée.");
   if (o.from !== uid && o.to !== uid) fail("Cette offre ne te concerne pas.");
   M.offers = M.offers.filter((x: any) => x.id !== offerId);
   await saveGame(game);
@@ -1169,6 +1206,7 @@ async function loanRequest(game: any, uid: string, b: any) {
   const to: string | null = lend && b.to ? String(b.to) : null;
   if (to && (to === uid || !gps.find((g) => g.user_id === to))) fail("Manager inconnu.");
   if (loanedIds(game).has(p.id)) fail("Ce joueur est déjà prêté.");
+  if (exileIds(game).has(p.id) || p.banned) fail("Ce joueur a demandé à partir : il ne peut pas être prêté.");
   if (loanCount(game, uid) >= MAX_LOANS) fail(`Tu as déjà utilisé tes ${MAX_LOANS} prêts de la saison.`);
   const kind = ["none", "option", "oblig"].includes(b.kind) ? String(b.kind) : fail("Type de prêt inconnu.");
   const price = kind === "none" ? 0 : Math.floor(Number(b.price));
@@ -1301,7 +1339,7 @@ async function finishLive(game: any) {
     await addLog(game.id, `Journée ${game.round} : ${A.name} ${ga}-${gb} ${B.name}`, "match");
   }
   game.state.live = null;
-  for (const p of pl) if (p.injured > 0 && !injuredNow.includes(p.id)) await must(admin.from(T.pl).update({ injured: p.injured - 1 }).eq("id", p.id));
+  for (const p of pl) if (p.injured > 0 && !p.banned && !injuredNow.includes(p.id)) await must(admin.from(T.pl).update({ injured: p.injured - 1 }).eq("id", p.id));
   for (const g of gps) { g.ready = false; await saveGp(g); }
   game.round += 1;
   if (game.round > (game.state.schedule?.length ?? ROUNDS_PER_SEASON)) { await endSeason(game); return; }

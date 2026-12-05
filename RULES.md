@@ -7,8 +7,9 @@ Il s'inspire du genre « football manager de table » (alternance intersaison / 
 
 Faire de ton club le plus glorieux. Après chaque saison, chaque club gagne autant de **points de gloire** que de points marqués au classement de la saison (3 par victoire, 1 par nul), et la gloire s'additionne d'une saison à l'autre. La partie s'arrête quand un manager :
 
-- atteint la **gloire cible** (40 par défaut, réglable de 20 à 100), ou
-- remporte **3 titres** de champion.
+- atteint la **gloire cible** au total (40 par défaut, réglable de 20 à 100).
+
+**3 titres** : au 3e (puis 6e…) titre d'un manager, 3 de ses joueurs au hasard (note 6 à 10) demandent à partir : mis en vente au Mercato à 2× le prix de la carte, ni prêtables ni échangeables. Invendus : indisponibles la saison suivante, de nouveau en vente au Mini-Mercato, puis −2 à la note en fin de saison.
 
 Si personne n'y arrive, la partie s'arrête après 8 saisons. Le plus de gloire gagne (puis les titres, puis le budget).
 

@@ -53,7 +53,7 @@ const GUIDE = {
   deadline: { ico: "⚡", title: "Intersaison · étape 6/6 — Dernier jour du mercato", what: "Chaque manager choisit à son tour un poste : un joueur (note de 1 à 10) est alors mis aux enchères en direct pendant 30 secondes. Celui qui propose le plus l'emporte et le paie.", todo: "Quand c'est ton tour, choisis un poste. Sur chaque enchère, tu peux surenchérir tant que le chrono tourne. Le bouton « Pas intéressé » te retire de l'enchère : si tous les managers (sauf celui qui mène) passent, elle se termine aussitôt.", more: ["Chaque manager joue un tour, dans l'ordre Joueur 1, 2, 3… puis le Joueur 1 rejoue : lui seul a 2 tours.", "Dans les 10 dernières secondes, chaque nouvelle enchère remet le chrono à 10 secondes, jusqu'à ce qu'il y ait un gagnant.", "Tu ne peux pas enchérir au-delà de ton budget, ni mener deux fois de suite contre toi-même.", "À chaque nouvelle saison, l'ordre tourne : le Joueur 1 devient le dernier, le Joueur 2 devient Joueur 1, etc.", "Si personne n'enchérit, le joueur repart sans club."] },
   match: { ico: "⚽", title: "La saison : prépare ton match", what: "Choisis ta formation, place tes 11 joueurs sur le terrain et choisis ta tactique. Tout est secret jusqu'au coup de sifflet, puis le match se joue en direct, tour par tour, en trois confrontations.", todo: "1) Choisis une formation. 2) Clique un joueur puis un emplacement (ou glisse-dépose). 3) Choisis une tactique. 4) Valide.", more: ["Trois confrontations : milieu contre milieu, ton attaque contre leur défense, leur attaque contre ta défense. L'équipe à domicile lance ses dés en premier.","Avant de lancer tes dés : 1 changement de système (modifiable ou annulable tant que tu n'as pas lancé tes dés) et 2 remplacements max par match (glisser-déposer ; réorganiser les titulaires est gratuit), et une carte Staff (si tu en as achetée).","Le vainqueur du milieu choisit qui lance en premier au duel suivant.", "Dans chacune : puissance de la ligne + bonus de tactique + bonus de carte + 2 dés. Le plus haut total marque un but.", "Un joueur hors de son poste perd 2 points de note (3 dans les buts).", "Victoire = 3 points, nul = 1, défaite = 0. Une saison = des matchs aller (chacun affronte chaque autre manager), un Mini-Mercato, puis les matchs retour.", "Le manager qui ne joue pas une journée (nombre impair de joueurs) assiste au match en spectateur : une fois par match, il peut cliquer sur un titulaire pour lui donner +1. Ce joueur aura −1 à son prochain match.", "Les blessures et expulsions n'existent que par les dés du match (dé 1 et dé 2) : aucune blessure au hasard après un match."] },
   mini: { ico: "🤝", title: "Mini-Mercato : acheter, vendre, échanger, prêter", what: "Les matchs aller sont terminés. Avant les matchs retour, les managers se vendent des joueurs, s'échangent des joueurs et de l'argent, ou se prêtent des joueurs pour la saison (+1 à la note pendant le prêt et +1 au retour).", todo: "Clique sur « Entrer dans le Mini Mercato », fais tes offres et réponds à celles qu'on te fait, puis clique sur « Terminer le Mini Mercato ».", more: ["Dans la fenêtre du Mini-Mercato : à gauche le marché des transferts (propositions ouvertes à tous : vert = vente, orange = prêt avec obligation d'achat, jaune = prêt avec option d'achat, bleu clair = prêt simple ; un clic sur le bouton de prix achète ou emprunte).", "Au centre : en haut tes joueurs, en bas les équipes adverses (choisis un manager pour voir son effectif). Clique sur tes joueurs et/ou ceux d'un adversaire : l'offre à droite s'adapte (vente, achat, prêt avec option, prêt avec obligation, prêt simple, ou échange si tu choisis des joueurs des deux côtés).", "À droite : ton offre (type, destinataire, montants), puis les offres reçues (accepter, refuser) et faites (annuler).", "Après un accord, il doit rester à chaque club entre 11 et 22 joueurs dont au moins un gardien, et personne ne peut être dans le rouge.", "Un joueur prêté ne peut être ni vendu ni échangé. Les matchs retour commencent quand tous les managers ont terminé."] },
-  finished: { ico: "🏆", title: "Partie terminée", what: "Un manager a atteint la gloire cible ou gagné 3 titres.", todo: "Tu peux revoir tous les matchs dans l'onglet Résultats.", more: [] },
+  finished: { ico: "🏆", title: "Partie terminée", what: "Un manager a atteint la gloire cible.", todo: "Tu peux revoir tous les matchs dans l'onglet Résultats.", more: [] },
 };
 
 // ======================================================================
@@ -235,7 +235,7 @@ async function loadGame(id) {
   ]);
   if (!g.data) { toast("Partie introuvable.", true); location.hash = "#/"; return; }
   if (g.data?.phase === "deadline" && Date.now() - (S.skewAt || 0) > 60000) { const t0 = Date.now(); try { const r = await api({ action: "time" }); S.skew = r.now - (t0 + Date.now()) / 2; S.skewAt = Date.now(); } catch {} }
-  S.G = { game: g.data, gps: gps.data || [], pl: pl.data || [], ma: ma.data || [], log: lg.data || [] };
+  S.G = { game: g.data, gps: gps.data || [], pl: (pl.data || []).map((p) => (p.banned ? { ...p, injured: Math.max(p.injured || 0, 99) } : p)), ma: ma.data || [], log: lg.data || [] };
   const k = phaseKey(S.G.game);
   if (S.ui.key !== k || S.ui.gameId !== id) { S.view.tab = "play"; await resetUi(k, id); }
   subscribe(id);
@@ -419,7 +419,7 @@ function standings() {
   return `${seasonT}<div class="card"><h3>Classement général <span class="muted small">(toutes saisons)</span></h3>
     <table><tr><th>#</th><th>Club</th><th>Gloire</th><th>Titres</th><th>Budget</th>${inSeason ? "" : waiting ? "<th></th>" : ""}</tr>
     ${byAll.map((g, i) => `<tr class="${g.user_id === UID() ? "me" : ""}"><td>${i + 1}</td>${club(g)}<td><b>${g.gloire}</b></td><td>${g.titles}</td><td>${M(g.budget)} M€</td>${inSeason ? "" : rdy(g)}</tr>`).join("")}</table>
-    <p class="muted small">Victoire : ${game.settings.targetGloire} points de gloire ou 3 titres. La gloire s'additionne saison après saison.</p></div>`;
+    <p class="muted small">Victoire : atteindre ${game.settings.targetGloire} points de gloire au total. La gloire s'additionne saison après saison.</p></div>`;
 }
 // Une ligne du journal : si une seule équipe est citée, on l'affiche en pastille à ses couleurs, suivie de l'action
 function logLine(l) {
@@ -603,7 +603,7 @@ function lobbyPanel() {
     <p class="muted">Lien direct : <b>${esc(location.origin + location.pathname)}#/join/${esc(game.code)}</b></p></div>
     <div class="card"><h2>Managers (${gps.length}/${game.settings.maxPlayers})</h2>
       <table>${gps.map((g) => `<tr><td><span class="dot" style="background:${esc(g.color)}"></span><b>${esc(g.club_name)}</b></td><td>${esc(g.display_name)}</td><td>${g.user_id === game.host_id ? "👑 hôte" : ""}</td></tr>`).join("")}</table>
-      <p class="muted small">Budget de départ : ${game.settings.startBudget} M€ · gloire à atteindre : ${game.settings.targetGloire} · ou 3 titres de champion · joueurs ${game.settings.realPlayers ? "réels" + (game.settings.championshipLabel ? " (" + esc(game.settings.championshipLabel) + ")" : "") : "fictifs"}.</p>
+      <p class="muted small">Budget de départ : ${game.settings.startBudget} M€ · gloire à atteindre : ${game.settings.targetGloire} · joueurs ${game.settings.realPlayers ? "réels" + (game.settings.championshipLabel ? " (" + esc(game.settings.championshipLabel) + ")" : "") : "fictifs"}.</p>
       ${host ? "" : `<div class="row"><span class="muted">En attente du lancement par l'hôte…</span><button data-act="leave">Quitter</button></div>`}</div>
     ${host ? `<div class="actbar"><button class="ok" data-act="start" ${gps.length < 2 ? "disabled" : ""}>Lancer la partie</button></div>` : ""}`;
 }
@@ -935,13 +935,13 @@ function miniBoard() {
   const full = myRoster().length >= 22;
   // ----- Marché : propositions ouvertes à tous (ventes et prêts proposés par les autres managers) -----
   const items = [];
-  for (const o of M0.offers) if (!o.to) items.push({ k: "sale", act: "miniaccept", id: o.id, from: o.from, pids: o.give.pids, price: o.want.money, n: o.give.pids.length });
+  for (const o of M0.offers) if (!o.to) items.push({ k: "sale", act: "miniaccept", id: o.id, from: o.from, pids: o.give.pids, price: o.want.money, n: o.give.pids.length, exile: !!o.exile });
   for (const r of reqs) if (r.from === r.owner && !r.to) items.push({ k: r.kind, act: "loanaccept", id: r.id, from: r.from, pids: [r.pid], price: r.price, n: 1 });
   const tile = (it) => {
     const cost = it.k === "sale" ? Number(it.price) : 0, short = it.k === "sale" && Number(g.budget) < cost, sq = myRoster().length + it.n > 22;
     const own = it.from === UID(), dis = short || sq || own;
-    return `<div class="mktile ${it.n > 1 ? "multi" : ""} ${own ? "own" : ""}">${own ? `<button class="mkx" data-act="${it.k === "sale" ? "minicancel" : "loancancel"}" data-id="${it.id}" title="Annuler mon offre">✕</button>` : ""}<div class="mkc">${it.pids.map((id) => { const p = byId(id); return p ? pcard(p, { full: true, size: "tiny" }) : ""; }).join("")}</div>
-      <div class="mkfrom small muted">${own ? "Mon offre" : esc(clubName(it.from))}</div>
+    return `<div class="mktile ${it.n > 1 ? "multi" : ""} ${own ? "own" : ""}">${own && !it.exile ? `<button class="mkx" data-act="${it.k === "sale" ? "minicancel" : "loancancel"}" data-id="${it.id}" title="Annuler mon offre">✕</button>` : ""}<div class="mkc">${it.pids.map((id) => { const p = byId(id); return p ? pcard(p, { full: true, size: "tiny" }) : ""; }).join("")}</div>
+      <div class="mkfrom small muted">${it.exile ? `<b class="bad">Demande à partir</b> · ` : ""}${own ? "Mon offre" : esc(clubName(it.from))}</div>
       <button class="mkbtn ${MK[it.k][0]}" data-act="${it.act}" data-id="${it.id}" ${dis ? "disabled" : ""} title="${esc(own ? "Ton offre : annule-la avec la croix rouge" : short ? "Budget insuffisant" : sq ? "Effectif complet (22 joueurs)" : mkHelp(it.k, it.price))}">${mkLabel(it.k, it.price)}</button></div>`;
   };
   // ----- Offres reçues / faites -----
@@ -983,11 +983,13 @@ function miniBoard() {
     <div class="mscroll"><div class="mkgrid">${help.map(freeTile).join("")}${items.map(tile).join("") || (help.length ? "" : `<p class="muted">Aucune proposition ouverte à tous pour le moment.</p>`)}</div></div></div></div>`;
   const theirs = view ? pl.filter((p) => p.owner_id === view && !loaned.has(p.id)).sort(sortP) : [];
   const loansOf2 = game.state.loans || [], lentOut = loansOf2.filter((l) => l.owner === UID()).map((l) => byId(l.pid)).filter(Boolean);
+  const exSet = new Set((M0.offers || []).filter((o) => o.exile).flatMap((o) => o.give.pids));
+  const exTile = (p) => `<div class="mktile loaned lent">${pcard(p, { size: "tiny" })}<span class="loanband">Veut<br>partir</span></div>`;
   const loanTile = (p, lent, club) => `<div class="mktile loaned ${lent ? "lent" : "borrowed"}">${pcard(p, { size: "tiny" })}<span class="loanband">${lent ? "Prêt à" : "Prêt de"}<br>${esc(club)}</span></div>`;
   const mid = `<div class="mcol mmid"><div class="card"><div class="row sp"><h2>🧑‍🤝‍🧑 Mon équipe</h2><span class="muted small"><b>${M(g.budget)} M€</b> · ${myRoster().length}/22</span></div>
-      <div class="mscroll"><div class="mkgrid">${mine.map((p) => loaned.has(p.id) ? loanTile(p, false, clubName(loansOf2.find((l) => l.pid === p.id)?.owner)) : `<div class="mktile">${pchip(p, "mpick", u.give.has(p.id))}</div>`).join("")}${lentOut.map((p) => loanTile(p, true, clubName(p.owner_id))).join("")}</div></div></div>
+      <div class="mscroll"><div class="mkgrid">${mine.map((p) => exSet.has(p.id) ? exTile(p) : loaned.has(p.id) ? loanTile(p, false, clubName(loansOf2.find((l) => l.pid === p.id)?.owner)) : `<div class="mktile">${pchip(p, "mpick", u.give.has(p.id))}</div>`).join("")}${lentOut.map((p) => loanTile(p, true, clubName(p.owner_id))).join("")}</div></div></div>
     <div class="card"><h2>⚔️ Équipes adverses</h2><div class="chips">${others.map((x) => `<span class="chip ${view === x.user_id ? "on" : ""}" data-act="mview" data-id="${x.user_id}">${esc(x.club_name)}</span>`).join("")}</div>
-      <div class="mscroll"><div class="mkgrid">${theirs.map((p) => `<div class="mktile">${pchip(p, "mpick", u.want.has(p.id))}</div>`).join("")}</div></div></div></div>`;
+      <div class="mscroll"><div class="mkgrid">${theirs.map((p) => exSet.has(p.id) ? exTile(p) : `<div class="mktile">${pchip(p, "mpick", u.want.has(p.id))}</div>`).join("")}</div></div></div></div>`;
   const nano = (id) => { const p = byId(id); return p ? pcard(p, { size: "nano" }) : ""; };
   const sideH = (x) => { const ids = x.pids || []; return `<span class="oside">${ids.map(nano).join("")}${x.money ? `<span class="omoney">${M(x.money)} M€</span>` : ""}${x.pill ? `<span class="pill mk-${MK[x.pill][0]}">${MK[x.pill][1]}${x.pill === "none" ? "" : " " + x.price + " M€"}</span>` : ""}${!ids.length && !x.money && !x.pill ? `<span class="muted">—</span>` : ""}</span>`; };
   const tagH = (uid) => `<span class="otag" title="${esc(clubName(uid))}"><span class="dot" style="background:${esc(gpOf(uid)?.color)}"></span>${esc(clubName(uid))}</span>`;

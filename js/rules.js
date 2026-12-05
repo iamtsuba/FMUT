@@ -85,7 +85,8 @@ export const RULES_SECTIONS = [
   { id: "but", ico: "🏆", title: "But du jeu et fin de partie", html: `
     <p>Après chaque saison, chaque club gagne autant de <b>points de gloire</b> que de <b>points marqués au classement de la saison</b> (3 par victoire, 1 par nul). La gloire s'additionne d'une saison à l'autre : 7 points en saison 1 puis 3 en saison 2, c'est 10 de gloire. Le 1er de la saison gagne aussi un <b>titre</b>.</p>
     <p>La partie s'arrête à la fin d'une saison dès qu'un manager :</p>
-    <ul><li>atteint la <b>gloire cible</b> (40 par défaut, réglée par l'hôte entre 20 et 100), ou</li><li>a remporté <b>3 titres</b> de champion.</li></ul>
+    <ul><li>atteint la <b>gloire cible</b> au total (40 par défaut, réglée par l'hôte entre 20 et 100).</li></ul>
+    <p><b>3 titres de champion</b> ne font plus gagner la partie, mais le club doit payer son succès : à chaque fois qu'un manager remporte son 3e (puis 6e…) titre, <b>3 de ses joueurs au hasard (note de 6 à 10) demandent à partir</b>. Ils sont obligatoirement mis en vente au <b>Mercato</b>, au marché des transferts, à <b>2× le prix de leur carte</b>, et ne peuvent être ni prêtés ni échangés. S'ils ne trouvent pas preneur, ils restent dans l'équipe mais <b>ne peuvent pas jouer la saison suivante</b> ; ils sont de nouveau en vente au <b>Mini-Mercato</b>. Si à la fin de la saison ils sont toujours là, leur note baisse de <b>2</b> et ils peuvent rejouer.</p>
     <p>Si personne n'y arrive, la partie s'arrête après <b>8 saisons</b>. Le vainqueur est celui qui a le plus de gloire, puis le plus de titres, puis le plus gros budget.</p>` },
   { id: "cartes", ico: "🃏", title: "Les cartes joueurs", html: `${imgCard()}
     <ul><li><b>Note</b> : de 1 (faible) à 10 (immense). C'est la force du joueur dans le jeu. Elle peut évoluer à l'entraînement.</li>
