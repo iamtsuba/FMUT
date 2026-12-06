@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { SUPABASE_URL, SUPABASE_KEY } from "./config.js";
 import { RULES_SECTIONS } from "./rules.js";
+import { landingView, setLandingLang } from "./landing.js";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $app = document.getElementById("app");
@@ -329,7 +330,9 @@ function render() {
   const tm = document.getElementById("topmid"), inG = /^#\/game\//.test(location.hash) && S.G && S.G.game.phase !== "lobby";
   if (tm) tm.innerHTML = user && inG ? waitBar() : "";
   document.body.classList.toggle("withsteps", !!(user && inG));
-  if (!user) return void ($app.innerHTML = authView());
+  const landing = !user && !/^#\/(login|join\/)/.test(location.hash);
+  document.body.classList.toggle("landing", landing);
+  if (!user) return void ($app.innerHTML = landing ? landingView() : authView());
   const ms0 = [...document.querySelectorAll(".mscroll")].map((e) => e.scrollTop), pb0 = document.querySelector(".popbody"), pst = pb0 ? pb0.scrollTop : 0, pq0 = document.activeElement?.id === "rulesq";
   const m = location.hash.match(/^#\/game\/(.+)$/);
   if (m && S.G && S.G.game.id === m[1]) $app.innerHTML = gameView();
@@ -351,6 +354,7 @@ window.addEventListener("resize", centerActbar);
 
 function authView() {
   return `<div class="card" style="max-width:480px;margin:60px auto">
+    <p class="small" style="margin:0 0 8px"><a href="#/">← Accueil</a></p>
     <h2>⚽ SuperManager</h2>
     <p class="muted">Gère ton club de football et affronte 1 à 5 autres managers, tour par tour.</p>
     <label>Email</label><input id="email" type="email" autocomplete="email">
@@ -2068,11 +2072,14 @@ const A = {
   vnext: () => { if (V.rolling) return; if (V.stage >= 8) return closeViewer(); gotoStage(V.stage + 1); },
   vskip: () => gotoStage(8),
   vclose: () => closeViewer(),
+  lplang: (el) => { setLandingLang(el.dataset.l); render(); },
+  lpgo: (el) => { document.getElementById(el.dataset.id)?.scrollIntoView({ behavior: "smooth", block: "start" }); },
   rgo: (el) => { document.getElementById("r-" + el.dataset.id)?.scrollIntoView({ behavior: "smooth", block: "start" }); },
 };
 function onClick(e) {
   const el = e.target.closest("[data-act]");
   if (!el || el.tagName === "INPUT") return;
+  if (el.tagName === "A") e.preventDefault();
   A[el.dataset.act]?.(el);
 }
 $app.addEventListener("click", onClick);
