@@ -226,17 +226,18 @@ async function loadHome() {
 async function loadGame(id) {
   loadClubs().then(() => { if (REAL_CLUBS.__ok && !REAL_CLUBS.__drawn) { REAL_CLUBS.__drawn = true; render(); } });
   const prevPhase = S.G?.game?.id === id ? S.G.game.phase : null;
-  const [g, gps, pl, ma, lg, ld] = await Promise.all([
+  const [g, gps, pl, ma, lg, ld, pre] = await Promise.all([
     sb.from("supermanager_games").select("*").eq("id", id).maybeSingle(),
     sb.from("supermanager_game_players").select("*").eq("game_id", id).order("seat"),
     sb.from("supermanager_players").select("*").eq("game_id", id),
     sb.from("supermanager_matches").select("*").eq("game_id", id).order("id"),
     sb.from("supermanager_log").select("*").eq("game_id", id).order("id", { ascending: false }).limit(80),
     sb.from("supermanager_ledger").select("*").eq("game_id", id).order("id", { ascending: false }).limit(1000),
+    sb.from("supermanager_presets").select("*").eq("game_id", id).order("created_at"),
   ]);
   if (!g.data) { toast("Partie introuvable.", true); location.hash = "#/"; return; }
   if (g.data?.phase === "deadline" && Date.now() - (S.skewAt || 0) > 60000) { const t0 = Date.now(); try { const r = await api({ action: "time" }); S.skew = r.now - (t0 + Date.now()) / 2; S.skewAt = Date.now(); } catch {} }
-  S.G = { game: g.data, gps: gps.data || [], pl: (pl.data || []).map((p) => (p.banned ? { ...p, injured: Math.max(p.injured || 0, 99) } : p)), ma: ma.data || [], log: lg.data || [], led: ld.data || [] };
+  S.G = { game: g.data, gps: gps.data || [], pl: (pl.data || []).map((p) => (p.banned ? { ...p, injured: Math.max(p.injured || 0, 99) } : p)), ma: ma.data || [], log: lg.data || [], led: ld.data || [], pre: pre.data || [] };
   const k = phaseKey(S.G.game);
   if (S.ui.key !== k || S.ui.gameId !== id) { S.view.tab = "play"; await resetUi(k, id); }
   subscribe(id);
@@ -1087,6 +1088,13 @@ function matchStatus() {
   return `<div class="card"><h2>⚽ Journée ${game.round} : prépare ton match</h2><p class="muted">Formation, composition, remplaçants et tactique se règlent dans la fenêtre « Formation » (panneau à gauche). Tout reste secret jusqu'au coup d'envoi.</p></div>
     <div class="actbar"><button class="ok" data-act="openform">🏟️ Ouvrir ma formation</button></div>`;
 }
+function presetBox() {
+  const list = (S.G.pre || []).filter((p) => p.user_id === UID());
+  return `<div class="card presets"><h2>💾 Mes compositions</h2>
+    <div class="row presetnew"><input id="presetName" maxlength="24" placeholder="Nom (ex. ASSE)" value="${esc(S.ui.presetName || "")}"><button class="ok" data-act="presetsave">Enregistrer</button></div>
+    <p class="muted small">Enregistre la formation, les 11 joueurs, la tactique et le capitaine actuels sous ce nom. Un nom déjà utilisé est remplacé.</p>
+    ${list.length ? list.map((p) => `<div class="presetrow"><div class="grow"><b>${esc(p.name)}</b> <span class="pill">${esc(p.formation)}</span></div><button data-act="presetload" data-id="${p.id}">Charger</button><button class="danger" data-act="presetdel" data-id="${p.id}" title="Supprimer">✕</button></div>`).join("") : `<p class="muted small">Aucune composition enregistrée.</p>`}</div>`;
+}
 function matchEditor(locked = false) {
   const { game } = S.G, g = me();
   saveDraft();
@@ -1120,7 +1128,7 @@ function matchEditor(locked = false) {
   const capP = capB ? get(S.ui.captain) : null;
   const capCard = capB ? `<div class="card capslot" data-drop="cap:0"><div class="caph">🎖️ Capitaine <span class="pill ok">+${capB}</span></div>${capP ? `<div class="capp"><b>${esc(surname(capP.name))}</b><span>${capP.position} · ${capP.rating} → <b class="gold">${capP.rating + capB}</b></span></div>` : `<div class="capp muted">—</div>`}<div class="muted small">Glisse ici un joueur du terrain pour le nommer capitaine.</div></div>` : "";
   return header + `<div class="fm3">
-    <div class="fm-l">${tactic}${capCard}</div>
+    <div class="fm-l">${tactic}${capCard}${presetBox()}</div>
     <div class="fm-m"><div class="card"><div class="row sp"><h2>Formation et composition</h2><div class="row"><div class="chips">${Object.keys(FORMS).map((f) => `<span class="chip ${f === S.ui.formation ? "on" : ""}" data-act="formation" data-f="${f}">${f}</span>`).join("")}</div><button data-act="autolineup">✨ Composition auto</button></div></div>
       <div class="help">Formation : défenseurs-milieux-attaquants. Clique sur un emplacement puis sur un remplaçant (ou glisse-dépose). Clique sur deux joueurs placés pour les échanger. Hors de son poste : pénalité.</div>
       <div class="pitch" style="margin:10px 0">${pitchLines()}${linksSvg({ gk: get(L.gk), def: L.def.map(get), mid: L.mid.map(get), att: L.att.map(get) }, S.ui.formation, EDIT_X, false, "E")}${toks}</div>
@@ -1994,6 +2002,15 @@ const A = {
     render();
     if (el.dataset.set === "build" && set.has("medical") && !S.G.game.state.coachOffers?.[UID()]) run(async () => { await api({ action: "coach_draw", gameId: S.G.game.id }); await loadGame(S.G.game.id); });
   },
+  presetsave: () => run(async () => {
+    const name = (S.ui.presetName || "").trim(); if (!name) return toast("Donne un nom à ta composition.", true);
+    const L = S.ui.lineup, row = { game_id: S.G.game.id, user_id: UID(), name, formation: S.ui.formation, tactic: S.ui.tactic || "balance", captain: S.ui.captain || null, lineup: { gk: L.gk, def: [...L.def], mid: [...L.mid], att: [...L.att] } };
+    const { data, error } = await sb.from("supermanager_presets").upsert(row, { onConflict: "game_id,user_id,name" }).select().single();
+    if (error) return toast("Enregistrement impossible : " + error.message, true);
+    S.G.pre = [...(S.G.pre || []).filter((p) => p.id !== data.id), data]; S.ui.presetName = ""; toast(`Composition « ${name} » enregistrée ✓`); render();
+  }),
+  presetload: (el) => { const p = (S.G.pre || []).find((x) => x.id === el.dataset.id); if (!p || !FORMS[p.formation]) return; S.ui.formation = p.formation; S.ui.tactic = p.tactic || "balance"; S.ui.captain = p.captain || null; S.ui.lineup = keepLineup(p.lineup, myRoster(), p.formation); S.ui.selSlot = S.ui.selCard = null; toast(`Composition « ${p.name} » chargée (joueurs indisponibles remplacés).`); render(); },
+  presetdel: (el) => { const p = (S.G.pre || []).find((x) => x.id === el.dataset.id); if (!p) return; askConfirm(`Supprimer la composition « ${p.name} » ?`, "Supprimer").then((ok) => { if (!ok) return; run(async () => { await sb.from("supermanager_presets").delete().eq("id", p.id); S.G.pre = S.G.pre.filter((x) => x.id !== p.id); render(); }); }); },
   coachchoose: () => {
     if ([...S.ui.build].some((k) => k !== "medical")) return toast("Le Coaching exclut les autres améliorations : décoche-les d'abord.", true);
     askConfirm("Choisir le Coaching ? Stade, Entraînement et Recruteurs seront bloqués pour cette intersaison. Ce choix est définitif. On te proposera 2 cartes Staff, à acheter ou non.", "Choisir le Coaching").then((ok) => {
@@ -2062,7 +2079,7 @@ $app.addEventListener("change", async (e) => {
   sel.innerHTML = data.map((c) => `<option value="${esc(c.id)}">${esc(c.label)}</option>`).join("");
   sel.dataset.loaded = "1";
 });
-$app.addEventListener("input", (e) => { if (e.target.id === "bid") S.ui.bid = +e.target.value || 0; });
+$app.addEventListener("input", (e) => { if (e.target.id === "bid") S.ui.bid = +e.target.value || 0; if (e.target.id === "presetName") S.ui.presetName = e.target.value; });
 document.addEventListener("keydown", (e) => {
   if (!V.open) return;
   if (e.key === "Escape") A.vclose();

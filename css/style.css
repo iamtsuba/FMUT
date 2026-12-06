@@ -894,3 +894,8 @@ body.withsteps{padding-left:104px}
 .offer.loanend .lend-txt{flex:1;min-width:0}
 .offer.loanend .lend-info .pcard{flex:none}
 .offer.loanend>.row:last-child{flex:none;flex-wrap:nowrap}
+/* Compositions enregistrées */
+.presets .presetnew{gap:8px;flex-wrap:nowrap}
+.presets .presetnew input{flex:1;min-width:0;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff}
+.presets .presetrow{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid rgba(255,255,255,.08)}
+.presets .presetrow .grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
