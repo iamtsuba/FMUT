@@ -1194,7 +1194,7 @@ const specOk = (P) => !liveMine() && P.stage !== "done" && !(P.spec && P.spec[UI
 function liveTok(P, S2, p, line, i, n, mirror, mine) {
   const used = S2.spent.includes(p.id), role = mine ? liveRole(P) : null, can = role && !used && lineOk(P, S2, role, line), sel = mine && LIVE.sel.includes(p.id);
   const pk = P.pend?.[0]?.by === UID() ? P.pend[0] : null, sid = S2.uid || "ghost", out = S2.out?.[p.id];
-  const pickable = pk && sid === pk.of && (pk.kind === "return" ? used && !out : !out);
+  const pickable = pk && sid === pk.of && (pk.kind === "return" ? used && !out : !out && (!used || !!P.cur?.atk?.ids?.includes(p.id)));
   const spec = !mine && !pickable && specOk(P) && !S2.out?.[p.id], tgt = (mine && (LIVE.boost || LIVE.sub) && !used) || pickable;
   const xy = slotXY(line, i, n, VIEW_X, S2.formation), x = mirror ? 100 - xy.x : xy.x;
   const cls = ["tok", "lt", used ? "used" : "", sel ? "sel" : "", can || tgt || spec ? "elig" : "", tgt ? "tgt" : "", p.adj > 0 ? "boosted" : ""].join(" ");

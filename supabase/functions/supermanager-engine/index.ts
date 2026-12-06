@@ -703,7 +703,7 @@ async function liveGuard(game: any) {
 
 async function liveAfter(game: any) {
   const pl = await getPlayers(game.id);
-  for (const P of game.state.live.pairs) { await pendAuto(game, P, pl, false); await liveAdvance(game, P, pl); liveRefresh(game, P, pl); }
+  for (const P of game.state.live.pairs) { await settlePend(game, P); await pendAuto(game, P, pl, false); await liveAdvance(game, P, pl); liveRefresh(game, P, pl); }
   if (game.state.live.pairs.every((P: any) => P.stage === "done")) await finishLive(game);
   else await saveGame(game);
 }
@@ -925,12 +925,27 @@ async function cancelAttack(game: any, P: any, of: string, id: string, nm: strin
   await addLog(game.id, text, "match");
 }
 // Choix automatiques : le fantôme choisit au hasard ; l'hôte qui force la suite les fait tous
+// Joueur « actif » : sur le terrain, ni grisé ni écarté (un attaquant engagé dans l'attaque en cours reste ciblable).
+const activeIds = (P: any, uid: string) => { const S = P.side[uid], eng: string[] = P.cur?.atk && P.attacker === uid ? P.cur.atk.ids : []; return fieldIds(S).filter((id) => !S.out?.[id] && (!S.spent.includes(id) || eng.includes(id))); };
+// Carton rouge / blessure : uniquement sur un joueur actif. S'il n'y en a plus, l'effet attend qu'un remplaçant entre sur le terrain.
+async function settlePend(game: any, P: any) {
+  P.wait ??= [];
+  const keep: any[] = [];
+  for (const q of P.pend ?? []) {
+    if (q.kind !== "return" && !activeIds(P, q.of).length) { P.wait.push(q); await addLog(game.id, `⏳ ${P.side[q.of].name} n'a plus aucun joueur actif : l'effet attend l'entrée d'un remplaçant.`, "match"); }
+    else keep.push(q);
+  }
+  P.pend = keep;
+  const still: any[] = [];
+  for (const q of P.wait) { if (activeIds(P, q.of).length) P.pend.push(q); else still.push(q); }
+  P.wait = still;
+}
 async function pendAuto(game: any, P: any, pl: any[], all: boolean) {
   while (P.pend?.length) {
     const q = P.pend[0];
     if (!all && !isGhost(q.by)) return;
     const S = P.side[q.of];
-    const c = q.kind === "return" ? fieldIds(S).filter((id) => S.spent.includes(id) && !S.out?.[id]) : fieldIds(S).filter((id) => !S.out?.[id]);
+    const c = q.kind === "return" ? fieldIds(S).filter((id) => S.spent.includes(id) && !S.out?.[id]) : activeIds(P, q.of);
     P.pend.shift();
     if (c.length) await pendDo(game, P, pl, q.by, q.of, q.kind, pickOne(c));
   }
@@ -941,7 +956,8 @@ async function livePick(game: any, uid: string, id: string) {
   if (!q) fail("Aucun choix en attente.");
   if (q.by !== uid) fail("Ce n'est pas à toi de choisir.");
   const S = P.side[q.of], pl = await getPlayers(game.id);
-  if (!fieldIds(S).includes(id)) fail("Choisis un joueur présent sur le terrain.");
+  if (!fieldIds(S).includes(id)) fail("Choisis un joueur présent sur le terrain : un remplaçant ne peut pas être ciblé.");
+  if (q.kind !== "return" && !activeIds(P, q.of).includes(id)) fail("Choisis un joueur actif (ni grisé, ni déjà écarté).");
   if (q.kind === "return" ? !S.spent.includes(id) || S.out?.[id] : S.out?.[id]) fail(q.kind === "return" ? "Choisis un de tes joueurs grisés (hors blessés et expulsés)." : "Ce joueur est déjà écarté.");
   P.pend.shift();
   await pendDo(game, P, pl, uid, q.of, q.kind, id);
@@ -1037,7 +1053,7 @@ async function liveForce(game: any) {
   await liveGuard(game);
   const pl = await getPlayers(game.id);
   for (const P of game.state.live.pairs) {
-    await pendAuto(game, P, pl, true);
+    await settlePend(game, P); await pendAuto(game, P, pl, true);
     for (let i = 0; i < 120 && P.stage !== "done"; i++) {
       const u = P.turn as string;
       if (P.stage === "attack") { const ids = autoPick(game, P, u, "att", pl); if (!ids.length) { P.passes += 1; P.attacker = otherId(P, u); P.turn = P.attacker; } else await doAttack(game, P, u, ids, pl); }
