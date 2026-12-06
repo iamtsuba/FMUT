@@ -888,3 +888,9 @@ body.withsteps{padding-left:104px}
 /* Formation validée : affichée en lecture seule */
 .lockform{pointer-events:none;opacity:.55;filter:grayscale(.7);user-select:none}
 .lockform .actbar{opacity:1}
+/* Fin des prêts : carte à gauche, texte au milieu, boutons à droite sur une même ligne */
+.offer.loanend{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.offer.loanend .lend-info{flex:1 1 320px;flex-wrap:nowrap;min-width:0}
+.offer.loanend .lend-txt{flex:1;min-width:0}
+.offer.loanend .lend-info .pcard{flex:none}
+.offer.loanend>.row:last-child{flex:none;flex-wrap:nowrap}
