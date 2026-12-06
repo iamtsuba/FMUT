@@ -1490,20 +1490,22 @@ async function resolvePhase(game: any) {
     for (const g of ordered) {
       for (const b of [...new Set<string>(ch[g.user_id]?.build ?? [])].slice(0, MAX_BUILDS)) {
         const col = BUILDINGS[b]; if (!col) continue;
-        const lvl = g[col]; if (lvl >= 3) continue;
-        const cost = 5 + 15 * (lvl + 1);
-        if (b === "medical" && !ch[g.user_id]?.coach) { await log(`Coaching : ${g.club_name} n'achète aucune carte Staff, rien n'est facturé et le niveau ne change pas.`); continue; }
-        if (Number(g.budget) < cost) continue;
-        g.budget = Number(g.budget) - cost; g[col] = lvl + 1; await led(game, g, -cost, `Investissement : ${b === "medical" ? "coaching" : ({ stadium: "stade", training: "terrain d'entraînement", scouting: "recrutement" } as any)[b] ?? b} niveau ${lvl + 1}`);
-        await log(`Investissement : ${g.club_name} améliore ${b === "medical" ? "coaching" : b} au niveau ${lvl + 1} (−${cost} M€).`);
-        if (b === "medical" && ch[g.user_id]?.coach) {
-          const card = (game.state.coachOffers?.[g.user_id] ?? []).find((c: Staff) => c.k === ch[g.user_id].coach);
-          if (card && Number(g.budget) >= card.cost) {
+        if (b === "medical") {
+          // Coaching : pas de niveau, pas de coût d'amélioration. On ne paie que la carte Staff choisie.
+          const card = (game.state.coachOffers?.[g.user_id] ?? []).find((c: Staff) => c.k === ch[g.user_id]?.coach);
+          if (!card) { await log(`Coaching : ${g.club_name} n'achète aucune carte Staff, rien n'est facturé.`); continue; }
+          if (Number(g.budget) >= card.cost) {
             g.budget = r2(Number(g.budget) - card.cost); await led(game, g, -card.cost, `Staff : ${card.name} (${card.role})`);
             ((game.state.staffInv ??= {})[g.user_id] ??= []).push(card);
             await log(`Staff : ${g.club_name} recrute ${card.name} (${card.role}) pour ${card.cost} M€. La carte reste disponible jusqu'à son utilisation.`);
           }
+          continue;
         }
+        const lvl = g[col]; if (lvl >= 3) continue;
+        const cost = 5 + 15 * (lvl + 1);
+        if (Number(g.budget) < cost) continue;
+        g.budget = Number(g.budget) - cost; g[col] = lvl + 1; await led(game, g, -cost, `Investissement : ${({ stadium: "stade", training: "terrain d'entraînement", scouting: "recrutement" } as any)[b] ?? b} niveau ${lvl + 1}`);
+        await log(`Investissement : ${g.club_name} améliore ${b} au niveau ${lvl + 1} (−${cost} M€).`);
       }
       await saveGp(g);
     }
@@ -1825,8 +1827,9 @@ function validate(game: any, g: any, pl: any[], payload: any) {
     case "invest": {
       const build = [...new Set<string>((payload?.build ?? []).filter((b: string) => BUILDINGS[b]))];
       if (build.length > MAX_BUILDS) fail(`Tu ne peux améliorer que ${MAX_BUILDS} bâtiments par intersaison.`);
-      const coachChosen = !!payload?.coach; // le Coaching n'est facturé (et amélioré) que si une carte Staff est achetée
-      const bc = build.reduce((s: number, b: string) => s + (b === "medical" && !coachChosen ? 0 : g[BUILDINGS[b]] >= 3 ? 0 : 5 + 15 * (g[BUILDINGS[b]] + 1)), 0);
+      if (build.includes("medical") && build.length > 1) fail("Le Coaching est exclusif : il bloque les autres améliorations.");
+      if (game.state.coachOffers?.[g.user_id] && !build.includes("medical")) fail("Tu as choisi le Coaching : ce choix est définitif pour cette intersaison.");
+      const bc = build.reduce((s: number, b: string) => s + (b === "medical" ? 0 : g[BUILDINGS[b]] >= 3 ? 0 : 5 + 15 * (g[BUILDINGS[b]] + 1)), 0);
       let coach: string | null = null, cc = 0;
       if (payload?.coach) {
         if (!build.includes("medical")) fail("Une carte Staff ne s'achète qu'avec l'amélioration du Coaching.");
@@ -2007,11 +2010,10 @@ async function handle(user: any, b: any) {
       if (game.phase !== "invest") fail("Ce n'est pas la phase d'investissement.");
       const gp = (await getGps(gameId)).find((g) => g.user_id === user.id)!;
       if (gp.ready) fail("Tu as déjà validé ta phase.");
-      if (gp.lvl_medical >= 3) fail("Coaching déjà au niveau maximum.");
       const co = (game.state.coachOffers ??= {});
       if (!co[user.id]) {
         const owned = ((game.state.staffInv?.[user.id] ?? []) as Staff[]).map((c) => c.k);
-        co[user.id] = shuffle(STAFF.filter((c) => !owned.includes(c.k))).slice(0, gp.lvl_medical + 2);
+        co[user.id] = shuffle(STAFF.filter((c) => !owned.includes(c.k))).slice(0, 2);
         await saveGame(game);
       }
       return { ok: true };

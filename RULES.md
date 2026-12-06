@@ -41,7 +41,7 @@ Chaque phase est **simultanée** : tout le monde fait ses choix en parallèle, p
    - *Stade* : revenus en début de saison de +15 M€ (niveau 1), +30 M€ (niveau 2), +45 M€ (niveau 3).
    - *Centre d'entraînement* : +1 joueur entraîné.
    - *Recruteurs* : +1 tirage de joueur.
-   - *Coaching* : on te propose des **cartes Staff** (2 au niveau 1, 3 au niveau 2, 4 au niveau 3), dont tu peux acheter 1 ; elle reste à toi jusqu'à son utilisation.
+   - *Coaching* (sans niveau, exclusif des autres améliorations, choix définitif) : on te propose **2 cartes Staff**, dont tu peux acheter 0 ou 1 ; elle reste à toi jusqu'à son utilisation.
 5. **Dernier jour du mercato** : enchères en direct. Chaque manager choisit à son tour un poste ; un joueur de ce poste (note de **1 à 10**, au hasard) est mis aux enchères pendant **30 secondes**. Dans les 10 dernières secondes, chaque nouvelle enchère remet le chrono à 10 secondes, jusqu'à ce qu'il y ait un gagnant, qui paie son offre. **La mise de départ est la valeur du joueur** (ex. note 9 = 75 M€ minimum). Sans enchère, le joueur repart sans club. L'ordre des tours est Joueur 1, 2, 3… puis **Joueur 1 rejoue** : lui seul a 2 tours. À chaque nouvelle saison, l'ordre tourne (le Joueur 1 devient le dernier, le Joueur 2 devient Joueur 1…). Le bouton **« Pas intéressé »** permet de se désintéresser : si tous les managers (hors meneur) cliquent dessus, l'enchère se termine aussitôt (sans offre, le joueur repart sans club).
 
 ### 2 bis. Primes, capitaine, dés
@@ -103,7 +103,7 @@ Les blessures et les expulsions n'existent **que par les dés du match** (dé 1 
 
 ### Cartes Staff (Coaching)
 
-Dès qu'un manager coche l'amélioration du Coaching pendant l'investissement, on lui propose des cartes Staff tirées au hasard parmi 20 (2, 3 ou 4 selon le niveau atteint). Cliquer sur Coaching est **gratuit** : il peut en **acheter 0 ou 1** (de 10 à 30 M€). Il ne paie (l'amélioration du Coaching + la carte, à la validation) **que s'il choisit une carte** ; sans carte, rien n'est facturé et le niveau ne change pas. La carte reste à lui **tant qu'il ne l'a pas jouée** : elle se **joue pendant le match en direct**, avant son lancer de dés, une par confrontation. Effets : bonus/malus sur le milieu, l'attaque ou la défense (de +1 à +4), relance d'une ou deux confrontations perdues, victoire en cas d'égalité, ou victoire en cas d'égalité en attaque.
+Quand un manager choisit le Coaching pendant l'investissement (choix **gratuit, définitif et exclusif** : il grise les autres améliorations), on lui propose **2 cartes Staff** tirées au hasard parmi 20. Il peut en **acheter 0 ou 1** (de 10 à 30 M€) et ne paie **que la carte choisie** ; sans carte, rien n'est facturé. La carte reste à lui **tant qu'il ne l'a pas jouée** : elle se **joue pendant le match en direct**, avant son lancer de dés, une par confrontation. Effets : bonus/malus sur le milieu, l'attaque ou la défense (de +1 à +4), relance d'une ou deux confrontations perdues, victoire en cas d'égalité, ou victoire en cas d'égalité en attaque.
 
 
 ## Saison aller-retour, spectateur et Mini-Mercato

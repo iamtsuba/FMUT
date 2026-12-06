@@ -120,11 +120,11 @@ export const RULES_SECTIONS = [
     <p>Tes recruteurs te proposent des joueurs <b>au hasard</b>. Tu as <b>1 tirage + 1 par niveau des recruteurs</b>. Pour chaque tirage, tu choisis le <b>poste</b> (GK, DEF, MIL ou ATT), tu découvres le joueur, puis tu peux l'acheter à sa <b>valeur</b> ou le laisser. Chaque manager reçoit des joueurs différents.</p>
     <p>Tu peux aussi <b>vendre</b> des joueurs de ton effectif à <b>50 %</b> de leur valeur. L'effectif est limité à <b>22 joueurs</b>.</p>` },
   { id: "invest", ico: "🏗️", title: "Intersaison 4 — Investissements et Coaching", html: `
-    <p>Tu peux améliorer <b>2 bâtiments au maximum parmi 4</b> à chaque intersaison, jusqu'au <b>niveau 3</b>. Coût : <b>20 M€</b> (niveau 1), <b>35 M€</b> (niveau 2), <b>50 M€</b> (niveau 3).</p>
+    <p>Tu peux améliorer <b>2 bâtiments au maximum parmi Stade, Centre d'entraînement et Recruteurs</b> à chaque intersaison, jusqu'au <b>niveau 3</b>, <b>ou bien choisir le Coaching seul</b>. Coût : <b>20 M€</b> (niveau 1), <b>35 M€</b> (niveau 2), <b>50 M€</b> (niveau 3).</p>
     <ul><li><b>Stade</b> : revenus de début de saison de +15 M€ (niv. 1), +30 M€ (niv. 2), +45 M€ (niv. 3).</li>
     <li><b>Centre d'entraînement</b> : +1 joueur entraîné par niveau.</li>
     <li><b>Recruteurs</b> : +1 tirage de joueur par niveau.</li>
-    <li><b>Coaching</b> : on te propose des <b>cartes Staff</b> (2 au niveau 1, 3 au niveau 2, 4 au niveau 3), tirées au hasard. Tu peux en acheter <b>0 ou 1</b>. Cliquer sur Coaching est gratuit : tu ne paies l'amélioration <b>que si tu achètes une carte</b>. La carte reste à toi jusqu'à ce que tu la joues dans un match. Voir « Cartes Staff ».</li></ul>
+    <li><b>Coaching</b> : pas de niveau. Le choisir est <b>gratuit mais définitif</b> et grise Stade, Entraînement et Recruteurs pour cette intersaison. On te propose alors <b>2 cartes Staff</b> tirées au hasard ; tu peux en acheter <b>0 ou 1</b> et tu ne paies que la carte. La carte reste à toi jusqu'à ce que tu la joues dans un match. Voir « Cartes Staff ».</li></ul>
     <p>Tu ne peux jamais dépenser plus que ton budget.</p>` },
   { id: "mercato", ico: "⚡", title: "Intersaison 5 — Dernier jour du mercato (enchères)", html: `
     <p>Les enchères se jouent <b>en direct</b>. Chaque manager choisit à son tour un <b>poste</b> : un joueur de ce poste (note de <b>1 à 10</b>, au hasard) est alors mis aux enchères pendant <b>30 secondes</b>.</p>

@@ -25,7 +25,7 @@ const BUILD = {
   stadium: { ico: "🏟️", name: "Stade", desc: "Revenus en début de saison : +15 M€ au niveau 1, +30 M€ au niveau 2, +45 M€ au niveau 3." },
   training: { ico: "🏋️", name: "Centre d'entraînement", desc: "+1 joueur entraîné à chaque intersaison." },
   scouting: { ico: "🔭", name: "Recruteurs", desc: "+1 joueur proposé (tirage) à chaque intersaison." },
-  medical: { ico: "🧢", name: "Coaching", desc: "À l'amélioration, tu te vois proposer des cartes Staff (2 au niveau 1, 3 au niveau 2, 4 au niveau 3) : tu peux en acheter 1. Elle reste à toi jusqu'à ce que tu la joues en match." },
+  medical: { ico: "🧢", name: "Coaching", desc: "Choix exclusif et définitif : 2 cartes Staff te sont proposées, tu peux en acheter 0 ou 1. Pas de niveau. Elle reste à toi jusqu'à ce que tu la joues en match." },
 };
 const LINE_NAME = { mid: "milieu", att: "attaque", def: "défense" };
 const SALARY = { 1: 0.25, 2: 0.5, 3: 1, 4: 2, 5: 3, 6: 4, 7: 5, 8: 7.5, 9: 10, 10: 15 };
@@ -48,7 +48,7 @@ const GUIDE = {
   finance: { ico: "💶", title: "Bilan de la saison, primes et salaires", what: "La saison est finie. Le classement rapporte des points de gloire, une prime en argent (100, 90, 80, 70, 60, 50, 50, 50 M€) et, pour les 3 premiers, une carte Capitaine (+3, +2, +1). Puis chaque club encaisse les revenus de son stade et paie les salaires de ses joueurs.", todo: "Vérifie ton bilan. Si tu ne peux pas payer tes salaires, tu devras vendre 1 à 5 joueurs.", more: ["Salaire par saison selon la note : 1 → 0,25 M€ · 2 → 0,5 · 3 → 1 · 4 → 2 · 5 → 3 · 6 → 4 · 7 → 5 · 8 → 7,5 · 9 → 10 · 10 → 15 M€ (💶 sur la carte).", "Valeur marchande selon la note : 2,5 · 5 · 7,5 · 10 · 15 · 30 · 40 · 50 · 75 · 100 M€ (💰 sur la carte).", "Vente forcée : les joueurs sont proposés aux autres managers à 75 % de leur valeur, sinon un club fantôme les rachète à 50 %.", "Il est impossible d'être dans le rouge."] },
   training: { ico: "🏋️", title: "Intersaison · étape 2/6 — Entraînement", what: "Tes joueurs travaillent leurs points faibles. Pour chaque joueur entraîné, 2 dés sont lancés : le résultat décide s'il progresse, stagne ou régresse. La note maximale est 10.", todo: "Clique sur les cartes des joueurs à entraîner (dans la limite de tes places), puis valide. Les dés sont lancés quand tout le monde est prêt.", more: ["Total des 2 dés ≤ note du joueur : +0. Total au-dessus de sa note et jusqu'à 10 : +1.", "Total de 11 : −1 (le joueur se blesse à l'entraînement). Total de 12 : +2.", "Plus un joueur est fort, plus il est dur de le faire progresser (exemple : à 4, un total de 5 à 10 donne +1 ; à 9, seul un 10 donne +1).", "Coût : 1,5 M€ × nouvelle note, payé même si le joueur ne progresse pas.", "Le centre d'entraînement permet d'entraîner un joueur de plus par niveau."] },
   scouting: { ico: "🔎", title: "Intersaison · étape 3/6 — Recrutement", what: "Tes recruteurs te proposent des joueurs au hasard. Tu choisis le poste du joueur à tirer, tu découvres sa note, puis tu décides de l'acheter ou non. Chaque manager reçoit des joueurs différents.", todo: "Choisis un poste pour tirer un joueur, coche ceux que tu veux acheter, éventuellement vends des joueurs, puis valide.", more: ["Tu as 1 tirage, +1 par niveau de recruteurs.", "Un joueur proposé coûte sa valeur (note² ÷ 4 M€). Un joueur vendu rapporte la moitié de sa valeur.", "Effectif maximum : 22 joueurs.", "Les joueurs proposés que tu n'achètes pas disparaissent."] },
-  invest: { ico: "🏗️", title: "Intersaison · étape 4/6 — Investissements", what: "Améliore les infrastructures de ton club. Ce sont des gains durables, mais tu ne peux en améliorer que 2 sur 4 à chaque intersaison.", todo: "Coche au maximum 2 bâtiments à améliorer, puis valide.", more: ["Coût : 20 M€ (niveau 1), 35 M€ (niveau 2), 50 M€ (niveau 3).", "Stade : +15 M€ de revenus par saison et par niveau (0, 15, 30, 45). Entraînement : plus de joueurs entraînés. Recruteurs : plus de tirages de joueurs.", "Coaching : dès que tu le coches, on te propose des cartes Staff (2 pour le niveau 1, 3 pour le niveau 2, 4 pour le niveau 3). Tu peux en acheter 0 ou 1 ; elle reste à toi, avant ou pendant tes matchs, tant que tu ne l'as pas jouée.", "Niveau maximum : 3."] },
+  invest: { ico: "🏗️", title: "Intersaison · étape 4/6 — Investissements", what: "Améliore les infrastructures de ton club. Ce sont des gains durables : 2 bâtiments au maximum parmi Stade, Entraînement et Recruteurs, ou bien le Coaching seul.", todo: "Coche au maximum 2 bâtiments à améliorer, ou choisis le Coaching (choix définitif qui bloque les autres), puis valide.", more: ["Coût : 20 M€ (niveau 1), 35 M€ (niveau 2), 50 M€ (niveau 3).", "Stade : +15 M€ de revenus par saison et par niveau (0, 15, 30, 45). Entraînement : plus de joueurs entraînés. Recruteurs : plus de tirages de joueurs.", "Coaching : sans niveau et sans coût d'amélioration. Le choisir est définitif et bloque Stade, Entraînement et Recruteurs pour cette intersaison. On te propose alors 2 cartes Staff : tu peux en acheter 0 ou 1 ; elle reste à toi tant que tu ne l'as pas jouée.", "Niveau maximum des autres bâtiments : 3."] },
   mercato: { ico: "🤝", title: "Intersaison · étape 5/6 — Mercato : acheter, vendre, échanger, prêter", what: "Avant le dernier jour du mercato, les managers se vendent des joueurs à prix fixe, s'échangent des joueurs (avec ou sans argent) et se prêtent des joueurs : un joueur prêté gagne +2 à sa note pendant le prêt.", todo: "Clique sur « Entrer dans le Mercato » pour faire et recevoir des offres, puis sur « Terminer le Mercato » quand tu as fini.", more: [] },
   deadline: { ico: "⚡", title: "Intersaison · étape 6/6 — Dernier jour du mercato", what: "Chaque manager choisit à son tour un poste : un joueur (note de 1 à 10) est alors mis aux enchères en direct pendant 30 secondes. Celui qui propose le plus l'emporte et le paie.", todo: "Quand c'est ton tour, choisis un poste. Sur chaque enchère, tu peux surenchérir tant que le chrono tourne. Le bouton « Pas intéressé » te retire de l'enchère : si tous les managers (sauf celui qui mène) passent, elle se termine aussitôt.", more: ["Chaque manager joue un tour, dans l'ordre Joueur 1, 2, 3… puis le Joueur 1 rejoue : lui seul a 2 tours.", "Dans les 10 dernières secondes, chaque nouvelle enchère remet le chrono à 10 secondes, jusqu'à ce qu'il y ait un gagnant.", "Tu ne peux pas enchérir au-delà de ton budget, ni mener deux fois de suite contre toi-même.", "À chaque nouvelle saison, l'ordre tourne : le Joueur 1 devient le dernier, le Joueur 2 devient Joueur 1, etc.", "Si personne n'enchérit, le joueur repart sans club."] },
   match: { ico: "⚽", title: "La saison : prépare ton match", what: "Choisis ta formation, place tes 11 joueurs sur le terrain et choisis ta tactique. Tout est secret jusqu'au coup de sifflet, puis le match se joue en direct, tour par tour, en trois confrontations.", todo: "1) Choisis une formation. 2) Clique un joueur puis un emplacement (ou glisse-dépose). 3) Choisis une tactique. 4) Valide.", more: ["Trois confrontations : milieu contre milieu, ton attaque contre leur défense, leur attaque contre ta défense. L'équipe à domicile lance ses dés en premier.","Avant de lancer tes dés : 1 changement de système (modifiable ou annulable tant que tu n'as pas lancé tes dés) et 2 remplacements max par match (glisser-déposer ; réorganiser les titulaires est gratuit), et une carte Staff (si tu en as achetée).","Le vainqueur du milieu choisit qui lance en premier au duel suivant.", "Dans chacune : puissance de la ligne + bonus de tactique + bonus de carte + 2 dés. Le plus haut total marque un but.", "Un joueur hors de son poste perd 2 points de note (3 dans les buts).", "Victoire = 3 points, nul = 1, défaite = 0. Une saison = des matchs aller (chacun affronte chaque autre manager), un Mini-Mercato, puis les matchs retour.", "Le manager qui ne joue pas une journée (nombre impair de joueurs) assiste au match en spectateur : une fois par match, il peut cliquer sur un titulaire pour lui donner +1. Ce joueur aura −1 à son prochain match.", "Les blessures et expulsions n'existent que par les dés du match (dé 1 et dé 2) : aucune blessure au hasard après un match."] },
@@ -457,6 +457,7 @@ const LVL_FX = {
   medical: (l) => (l ? `${l + 1} cartes Staff proposées par amélioration` : "Aucune carte Staff"),
 };
 function buildCard(k, g) {
+  if (k === "medical") { const sc0 = schemeOf(g.user_id); return `<div class="bcard" style="--c1:${sc0.c1};--c2:${sc0.c2}"><div class="btag">COACHING</div><div class="bname">Staff</div><div class="bcost"><span class="cur">PAS DE NIVEAU</span></div><div class="bico">${BUILD[k].ico}</div><div class="bfx">2 cartes Staff proposées si tu choisis le Coaching</div></div>`; }
   const lvl = g["lvl_" + k], costs = [0, 1, 2, 3].map((n) => (n ? 5 + 15 * n : 0));
   const sc = schemeOf(g.user_id);
   return `<div class="bcard" style="--c1:${sc.c1};--c2:${sc.c2}"><div class="btag">${BUILD[k].name.toUpperCase()} · NIVEAU ${lvl}</div><div class="bname">${esc(LVL_NAMES[k][lvl])}</div>
@@ -817,23 +818,28 @@ function scoutingPanel() {
 function investPanel() {
   const g = me();
   if (g.ready) return waitBox();
-  const offers = S.ui.build.has("medical") ? S.G.game.state.coachOffers?.[UID()] || [] : [];
-  const pick = offers.find((c) => c.k === S.ui.coach);
-  const bcost = (k) => (k === "medical" ? 0 : buildCost(g["lvl_" + k]));
-  const baseOther = [...S.ui.build].reduce((s, k) => s + bcost(k), 0);
-  const medUp = buildCost(g.lvl_medical);
-  const total = baseOther + (pick ? medUp + pick.cost : 0);
-  const afford = (k) => k === "medical" || total + buildCost(g["lvl_" + k]) <= Number(g.budget);
-  return `<div class="card"><div class="row sp"><h2>Améliorer le club <span class="muted small">(2 sur 4 maximum)</span></h2><div><b>${S.ui.build.size}/2</b> · coût estimé <b>${total} M€</b> · budget <b>${M(g.budget)} M€</b></div></div>
-    <div class="grid g2" style="margin-top:14px">${Object.entries(BUILD).map(([k, b]) => { const lvl = g["lvl_" + k], max = lvl >= 3, on = S.ui.build.has(k), broke = !on && !max && !afford(k), lock = !on && (max || broke || S.ui.build.size >= 2);
+  const offers = S.G.game.state.coachOffers?.[UID()] || [], drawn = !!S.G.game.state.coachOffers?.[UID()];
+  if (drawn && !S.ui.build.has("medical")) S.ui.build = new Set(["medical"]); // choix du Coaching définitif
+  const coach = S.ui.build.has("medical"), pick = offers.find((c) => c.k === S.ui.coach);
+  const baseOther = [...S.ui.build].filter((k) => k !== "medical").reduce((t, k) => t + buildCost(g["lvl_" + k]), 0);
+  const total = baseOther + (pick ? pick.cost : 0);
+  const afford = (k) => total + buildCost(g["lvl_" + k]) <= Number(g.budget);
+  const nOther = [...S.ui.build].filter((k) => k !== "medical").length;
+  return `<div class="card"><div class="row sp"><h2>Améliorer le club <span class="muted small">(2 bâtiments au choix, ou le Coaching seul)</span></h2><div>${coach ? `<b>Coaching</b>` : `<b>${nOther}/2</b>`} · coût estimé <b>${total} M€</b> · budget <b>${M(g.budget)} M€</b></div></div>
+    <div class="grid g2" style="margin-top:14px">${Object.entries(BUILD).map(([k, b]) => {
+      if (k === "medical") return `<div class="bld ${coach ? "on" : ""}" ${coach ? "" : `data-act="coachchoose"`}>
+        <div class="row sp"><span class="big">${b.ico}</span><b style="font-size:20px">${coach ? "✓ Choisi" : "Gratuit"}</b></div>
+        <h3 style="color:#fff;font-size:17px;text-transform:none;letter-spacing:0">${b.name}</h3>
+        <div class="muted">${b.desc}</div><div class="small" style="margin-top:4px">${coach ? "Choix définitif pour cette intersaison" : "Bloque les autres améliorations"}</div></div>`;
+      const lvl = g["lvl_" + k], max = lvl >= 3, on = S.ui.build.has(k), broke = !on && !max && !afford(k), lock = coach || (!on && (max || broke || nOther >= 2));
       return `<div class="bld ${on ? "on" : ""} ${lock ? "max" : ""}" ${lock ? "" : `data-act="toggle" data-set="build" data-id="${k}" data-max="2"`}>
-        <div class="row sp"><span class="big">${b.ico}</span><b style="font-size:20px">${on ? "✓ " : ""}${max ? "Niveau max" : k === "medical" ? (on && pick ? buildCost(lvl) + " M€" : "Cliquer = gratuit") : buildCost(lvl) + " M€"}</b></div>${broke ? `<div class="bad small">Fonds insuffisants</div>` : ""}
+        <div class="row sp"><span class="big">${b.ico}</span><b style="font-size:20px">${on ? "✓ " : ""}${max ? "Niveau max" : buildCost(lvl) + " M€"}</b></div>${broke ? `<div class="bad small">Fonds insuffisants</div>` : ""}
         <h3 style="color:#fff;font-size:17px;text-transform:none;letter-spacing:0">${b.name}</h3><div class="pips">${[0, 1, 2].map((i) => `<i class="${i < lvl ? "f" : i === lvl && on ? "n" : ""}"></i>`).join("")}</div>
         <div class="muted">${b.desc}</div><div class="small" style="margin-top:4px">Niveau ${lvl} ${max ? "" : `→ ${lvl + 1}`}</div></div>`; }).join("")}</div>
-    ${S.ui.build.has("medical") ? `<div style="margin-top:16px"><h3 style="text-transform:none;letter-spacing:0;font-size:17px">🧢 Cartes Staff proposées <span class="muted small">(0 ou 1 à acheter · cliquer ne coûte rien : tu ne paies l'amélioration du Coaching (${medUp} M€) et la carte que si tu en choisis une · elle reste à toi jusqu'à son utilisation en match)</span></h3>
-      ${offers.length ? `<div class="staffs">${offers.map((c) => `<div class="staff ${S.ui.coach === c.k ? "on" : ""} ${S.ui.coach !== c.k && baseOther + medUp + c.cost > Number(g.budget) ? "dim" : ""}" data-act="coachpick" data-k="${c.k}">
+    ${coach ? `<div style="margin-top:16px"><h3 style="text-transform:none;letter-spacing:0;font-size:17px">🧢 Cartes Staff proposées <span class="muted small">(0 ou 1 à acheter · tu ne paies que la carte que tu choisis · elle reste à toi jusqu'à son utilisation en match)</span></h3>
+      ${offers.length ? `<div class="staffs">${offers.map((c) => `<div class="staff ${S.ui.coach === c.k ? "on" : ""} ${S.ui.coach !== c.k && c.cost > Number(g.budget) ? "dim" : ""}" data-act="coachpick" data-k="${c.k}">
         <div class="sn">${esc(c.name)}</div><div class="sr">${esc(c.role)}</div><div class="sx">${esc(c.text)}</div><div class="sp">${c.cost} M€</div>${S.ui.coach === c.k ? `<div class="stag">✓ ACHETÉE</div>` : ""}</div>`).join("")}</div>
-        <p class="muted small">Ne rien choisir est possible : rien n'est alors facturé et le Coaching reste à son niveau actuel.</p>` : `<p class="muted small">Tirage des cartes en cours…</p>`}</div>` : ""}
+        <p class="muted small">Ne rien choisir est possible : rien n'est alors facturé.</p>` : `<p class="muted small">Tirage des cartes en cours…</p>`}</div>` : ""}
     <div class="actbar">${readyBtn()}</div></div>`;
 }
 
@@ -1050,7 +1056,7 @@ function miniPanel() {
 const staffTotal = () => 0;
 function staffBox(g) {
   const inv = S.G.game.state.staffInv?.[UID()] || [];
-  if (!inv.length) return `<div class="card"><h2>🧢 Cartes Staff</h2><p class="muted small">Tu n'as aucune carte Staff. Améliore le <b>Coaching</b> pendant l'intersaison : on te propose alors des cartes, dont tu peux acheter une.</p></div>`;
+  if (!inv.length) return `<div class="card"><h2>🧢 Cartes Staff</h2><p class="muted small">Tu n'as aucune carte Staff. Choisis le <b>Coaching</b> pendant l'intersaison : on te propose alors 2 cartes, dont tu peux acheter une.</p></div>`;
   return `<div class="card"><h2>🧢 Mes cartes Staff <span class="muted small">(à jouer pendant tes matchs, avant ton lancer de dés ; conservées tant qu'elles ne sont pas utilisées)</span></h2>
     <div class="staffs">${inv.map((c) => `<div class="staff on"><div class="sn">${esc(c.name)}</div><div class="sr">${esc(c.role)}</div><div class="sx">${esc(c.text)}</div></div>`).join("")}</div></div>`;
 }
@@ -1987,6 +1993,14 @@ const A = {
     if (el.dataset.set === "build" && !set.has("medical")) S.ui.coach = null;
     render();
     if (el.dataset.set === "build" && set.has("medical") && !S.G.game.state.coachOffers?.[UID()]) run(async () => { await api({ action: "coach_draw", gameId: S.G.game.id }); await loadGame(S.G.game.id); });
+  },
+  coachchoose: () => {
+    if ([...S.ui.build].some((k) => k !== "medical")) return toast("Le Coaching exclut les autres améliorations : décoche-les d'abord.", true);
+    askConfirm("Choisir le Coaching ? Stade, Entraînement et Recruteurs seront bloqués pour cette intersaison. Ce choix est définitif. On te proposera 2 cartes Staff, à acheter ou non.", "Choisir le Coaching").then((ok) => {
+      if (!ok) return;
+      S.ui.build = new Set(["medical"]); render();
+      run(async () => { await api({ action: "coach_draw", gameId: S.G.game.id }); await loadGame(S.G.game.id); });
+    });
   },
   coachpick: (el) => { S.ui.coach = S.ui.coach === el.dataset.k ? null : el.dataset.k; render(); },
   formation: (el) => { S.ui.formation = el.dataset.f; S.ui.lineup = autoLineup(myRoster(), el.dataset.f); S.ui.selSlot = S.ui.selCard = null; render(); },
