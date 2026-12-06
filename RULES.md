@@ -83,7 +83,7 @@ Une fois que tous les managers ont validé, les matchs se jouent **en direct, to
    - **Formation en cours de match** : tu peux changer de système **une seule fois par match** (puces « Système »), avec les 11 joueurs déjà sur le terrain. Tu peux aussi **glisser-déposer un joueur sur un autre** pour échanger leurs postes ; les liens et les totaux sont recalculés immédiatement.
    - **Dés du match** (facultatifs, chaque dé une seule fois par manager) :
      - **Dé 1** (à tout moment) : 1 = blessure légère (un joueur adverse de ton choix est écarté pour ce match) · 2 = blessure grave (joueur adverse écarté toute la saison) **et** carton rouge pour toi (l'adversaire choisit un de tes joueurs, absent ce match et le suivant) · 3, 4, 5 = rien · 6 = carton rouge (l'adversaire choisit un de tes joueurs, absent ce match et le suivant).
-     - **Dé 2** (seulement après que l'adversaire a joué un dé) : 1 = +1 à chaque joueur de ton équipe · 3 = carte **VAR** (annule un but encaissé, à jouer sur le dernier but encaissé tant qu'aucun nouveau tour n'est joué, animation « BUT ANNULÉ ») · 6 = un de tes joueurs grisés revient · 2, 4, 5 = rien.
+     - **Dé 2** (seulement après que l’adversaire a joué son dé 1) : 1 = +1 à chaque joueur de ton équipe · 3 = carte **VAR** (annule un but encaissé, à jouer sur le dernier but encaissé tant qu'aucun nouveau tour n'est joué, animation « BUT ANNULÉ ») · 6 = un de tes joueurs grisés revient · 2, 4, 5 = rien.
      - Les joueurs écartés sont grisés ; seul un remplaçant du banc peut les relayer.
 4. **Fin du match** : quand plus personne ne peut attaquer ni remplacer. Un camp sans attaquant disponible passe la main. L'équipe fantôme (nombre impair de managers) joue seule.
 

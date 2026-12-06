@@ -175,7 +175,7 @@ export const RULES_SECTIONS = [
     <tr><td>2</td><td>🚑 <b>Blessure grave</b> : tu choisis un joueur adverse, absent <b>toute la saison</b>. Mais ça entraîne un <b>carton rouge pour toi</b> : l'adversaire choisit un de tes joueurs, absent ce match et le suivant.</td></tr>
     <tr><td>3, 4, 5</td><td>Il ne se passe rien.</td></tr>
     <tr><td>6</td><td>🟥 <b>Carton rouge</b> : l'adversaire choisit un de tes joueurs, absent ce match et le suivant.</td></tr></table>
-    <table class="rtab"><tr><th>Dé 2 (après le dé de l'adversaire)</th><th>Effet</th></tr>
+    <table class="rtab"><tr><th>Dé 2 (après le dé 1 de l’adversaire)</th><th>Effet</th></tr>
     <tr><td>1</td><td>+1 pour <b>chaque joueur</b> de ton équipe, jusqu'à la fin du match.</td></tr>
     <tr><td>2, 4, 5</td><td>Il ne se passe rien.</td></tr>
     <tr><td>3</td><td>📺 <b>Carte VAR</b> (dans ton Staff, valable pour ce match) : elle <b>annule un but encaissé</b>. À jouer sur le dernier but encaissé, tant qu'aucun nouveau tour n'a été joué (même si la main est déjà passée à l'adversaire). Animation « BUT ANNULÉ ».</td></tr>

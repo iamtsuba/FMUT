@@ -949,7 +949,7 @@ async function liveDie(game: any, uid: string, which: number) {
   if (which !== 1 && which !== 2) fail("Dé inconnu.");
   S.dice ??= {};
   if (S.dice[key]) fail("Ce dé est déjà joué.");
-  if (which === 2 && !isGhost(opp) && !(O.dice?.d1 || O.dice?.d2)) fail("Le dé 2 ne se joue qu'après que l'adversaire a joué un dé.");
+  if (which === 2 && !isGhost(opp) && !O.dice?.d1) fail("Le dé 2 ne se joue qu'après que l'adversaire a joué son dé 1.");
   const v = d(6); S.dice[key] = { v };
   const pend: any[] = (P.pend ??= []);
   let txt = "il ne se passe rien";

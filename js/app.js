@@ -1220,9 +1220,9 @@ function liveCorner(P, k, meId) {
   if (!S2 || id === "ghost") return "";
   const pq = P.pend?.[0], over = P.stage === "done";
   const sys = `<div class="lov ${left ? "tl" : "tr"}" title="${mine ? "1 changement de système par match ; glisse un joueur sur un autre pour les échanger" : ""}"><span class="lovl">Système${S2.formChanged ? " (changé)" : ""}</span>${Object.keys(FORMS).map((f) => `<button class="lchip ${f === S2.formation ? "on" : ""}" ${mine && !over && P.turn === meId && f !== S2.formation && !S2.formChanged ? `data-act="liveform" data-f="${f}"` : "disabled"}>${f}</button>`).join("")}</div>`;
-  const opp = P.side[left ? P.ids.b : P.ids.a], d1 = S2.dice?.d1, d2 = S2.dice?.d2, oppPlayed = !!(opp?.dice?.d1 || opp?.dice?.d2) || (left ? P.ids.b : P.ids.a) === "ghost";
+  const opp = P.side[left ? P.ids.b : P.ids.a], d1 = S2.dice?.d1, d2 = S2.dice?.d2, oppPlayed = !!opp?.dice?.d1 || (left ? P.ids.b : P.ids.a) === "ghost";
   const die = (w, d, ok, wait) => `<button class="lchip" ${mine && !over && !d && !pq && ok ? `data-act="liveroll" data-w="${w}"` : "disabled"} title="${w === 2 ? "Possible après le dé de l'adversaire" : "Utilisable à tout moment"}">🎲 Dé ${w} ${d ? "→ " + d.v : mine ? (ok ? "· dispo" : wait) : "· en réserve"}</button>`;
-  const dice = `<div class="lov ${left ? "bl" : "br"}">${die(1, d1, true, "")}${die(2, d2, oppPlayed, "· après l'adversaire")}</div>`;
+  const dice = `<div class="lov ${left ? "bl" : "br"}">${die(1, d1, true, "")}${die(2, d2, oppPlayed, "· après le dé 1 adverse")}</div>`;
   return sys + dice;
 }
 function livePitch(P, meId) {
