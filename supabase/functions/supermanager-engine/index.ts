@@ -778,14 +778,21 @@ async function doDefend(game: any, P: any, uid: string, ids: string[], pl: any[]
   P.cur = null; P.attacker = uid; P.turn = uid; P.stage = "attack";
 }
 // Fait avancer le match tant que personne n'a de décision à prendre
+// Un défenseur encore disponible qui possède un poste secondaire (milieu / attaquant) peut être déplacé pour attaquer.
+// Un défenseur sans poste secondaire (ou le gardien) ne peut plus rien apporter en attaque.
+function swapAtt(P: any, uid: string) {
+  if (isGhost(uid)) return false;
+  const S = P.side[uid], sn = S.snap ?? {}, all = [sn.gk, ...(sn.def ?? []), ...(sn.mid ?? []), ...(sn.att ?? [])].filter(Boolean);
+  return [S.lineup.gk, ...S.lineup.def].some((id: string) => !S.spent.includes(id) && !S.out?.[id] && (() => { const r = all.find((x: any) => x.id === id)?.ratings ?? {}; return r.MID != null || r.ATT != null; })());
+}
 async function liveAdvance(game: any, P: any, pl: any[]) {
   for (let i = 0; i < 60 && P.stage !== "done"; i++) {
     if (P.pend?.length) return;
     const A = P.attacker as string, D = otherId(P, A);
     if (P.stage === "attack") {
       const aAtt = elig(P, A, "att"), dAtt = elig(P, D, "att");
-      if ((!aAtt.length && !dAtt.length && !canSub(P, A, pl) && !canSub(P, D, pl)) || P.passes >= 2 || P.n >= MAX_TURNS) { P.stage = "done"; P.turn = null; break; }
-      if (!aAtt.length && !canSub(P, A, pl)) { P.passes += 1; P.attacker = D; P.turn = D; await addLog(game.id, `${P.side[A].name} n'a plus d'attaquant : la main passe.`, "match"); continue; }
+      if ((!aAtt.length && !dAtt.length && !canSub(P, A, pl) && !canSub(P, D, pl) && !swapAtt(P, A) && !swapAtt(P, D)) || P.passes >= 2 || P.n >= MAX_TURNS) { P.stage = "done"; P.turn = null; break; }
+      if (!aAtt.length && !canSub(P, A, pl) && !swapAtt(P, A)) { P.passes += 1; P.attacker = D; P.turn = D; await addLog(game.id, `${P.side[A].name} n'a plus d'attaquant : la main passe.`, "match"); continue; }
       if (isGhost(A)) { await doAttack(game, P, A, autoPick(game, P, A, "att", pl), pl); continue; }
       return;
     }
