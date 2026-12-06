@@ -22,7 +22,9 @@ const T = {
   log: "supermanager_log",
   pr: "supermanager_profiles",
   led: "supermanager_ledger",
+  sec: "supermanager_game_secrets",
 };
+const sha = async (t: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))).map((x) => x.toString(16).padStart(2, "0")).join("");
 
 // ---------- Constantes de règles ----------
 const SQUAD_SIZE = 16; // effectif à l'issue de la draft
@@ -1873,7 +1875,10 @@ async function handle(user: any, b: any) {
         realPlayers: false as boolean, // « Joueurs réels » : tirés de supermanager_real_players pour le championnat choisi
         championship: null as string | null,
         championshipLabel: null as string | null,
+        visibility: (s.visibility === "private" ? "private" : "public") as string,
       };
+      const pw = String(s.password ?? "");
+      if (settings.visibility === "private" && (pw.length < 3 || pw.length > 32)) fail("Un salon privé demande un mot de passe de 3 à 32 caractères.");
       if (s.realPlayers) {
         const { data: ch } = await admin.from("supermanager_championships").select("id,label").eq("id", String(s.championship ?? "")).eq("active", true).maybeSingle();
         if (!ch) fail("Championnat inconnu : choisis un championnat pour jouer avec des joueurs réels.");
@@ -1885,12 +1890,23 @@ async function handle(user: any, b: any) {
         game = data;
       }
       if (!game) fail("Impossible de créer la partie, réessaie.");
+      if (settings.visibility === "private") { const salt = crypto.randomUUID(); await must(admin.from(T.sec).insert({ game_id: game.id, pw_salt: salt, pw_hash: await sha(salt + pw) })); }
       await must(admin.from(T.gp).insert({
         game_id: game.id, user_id: user.id, seat: 0, display_name: cleanName(b.displayName, fallbackName),
         club_name: clubName(b.clubName), color: COLORS[0],
       }));
       await addLog(game.id, `Salon créé. Code d'invitation : ${game.code}`, "info");
       return { gameId: game.id, code: game.code };
+    }
+    case "list_public": {
+      const { data } = await admin.from(T.games).select("id,code,host_id,settings,status,created_at").eq("status", "lobby").eq("settings->>visibility", "public").order("created_at", { ascending: false }).limit(30);
+      const out: any[] = [];
+      for (const g of (data ?? []) as any[]) {
+        const gps = await getGps(g.id);
+        if (gps.length >= g.settings.maxPlayers || gps.some((x) => x.user_id === user.id)) continue;
+        out.push({ code: g.code, host: gps.find((x) => x.user_id === g.host_id)?.display_name ?? "?", n: gps.length, max: g.settings.maxPlayers, budget: g.settings.startBudget, target: g.settings.targetGloire, real: !!g.settings.realPlayers, champ: g.settings.championshipLabel ?? null });
+      }
+      return { rooms: out };
     }
     case "join_game": {
       const game = await must(admin.from(T.games).select("*").eq("code", String(b.code || "").toUpperCase().trim()).maybeSingle()) as any;
@@ -1899,6 +1915,10 @@ async function handle(user: any, b: any) {
       if (gps.find((g) => g.user_id === user.id)) return { gameId: game.id };
       if (game.status !== "lobby") fail("Cette partie a déjà commencé.");
       if (gps.length >= game.settings.maxPlayers) fail("La partie est complète.");
+      if (game.settings.visibility === "private") {
+        const sec = await must(admin.from(T.sec).select("*").eq("game_id", game.id).maybeSingle()) as any;
+        if (!sec || (await sha(sec.pw_salt + String(b.password ?? ""))) !== sec.pw_hash) fail("Ce salon est privé : mot de passe incorrect.");
+      }
       const seat = [0, 1, 2, 3, 4, 5].find((s) => !gps.some((g) => g.seat === s))!;
       await must(admin.from(T.gp).insert({
         game_id: game.id, user_id: user.id, seat, display_name: cleanName(b.displayName, fallbackName),

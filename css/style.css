@@ -911,3 +911,5 @@ body.withsteps{padding-left:104px}
 .presets .presetrow button{padding:5px 9px;font-size:13px;min-width:0}
 .presets .presetrow button[data-act="presetload"]{grid-area:l}
 .presets .presetrow button[data-act="presetdel"]{grid-area:d;padding:5px 8px}
+.roomrow{border-top:1px solid rgba(255,255,255,.08);padding:8px 0;display:flex;align-items:center;gap:10px}
+.roomrow .grow{flex:1;min-width:0}

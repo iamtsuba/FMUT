@@ -367,11 +367,16 @@ function homeView() {
         ${S.home.map((r) => { const g = r.supermanager_games; return `<tr><td><b>${esc(g.code)}</b></td><td>${esc(r.club_name)}</td><td>${esc(GUIDE[g.phase]?.title.split(" — ")[0].split(" : ")[0] || g.phase)}${g.season ? ` · saison ${g.season}` : ""}</td><td class="right"><a href="#/game/${g.id}"><button>Ouvrir</button></a>${g.host_id === UID() ? ` <button class="danger" data-act="delgame" data-id="${g.id}" data-code="${esc(g.code)}">🗑 Supprimer</button>` : ""}</td></tr>`; }).join("")}</table>` : `<p class="muted">Aucune partie pour l'instant.</p>`}
     </div>
     <div>
+      <div class="card"><div class="row sp"><h2>🌐 Salons publics</h2><button data-act="refreshrooms">↻ Actualiser</button></div>
+        ${S.rooms === null || S.rooms === undefined ? `<p class="muted">Chargement…</p>` : S.rooms.length ? S.rooms.map((r) => `<div class="presetrow roomrow"><div class="grow"><b>${esc(r.host)}</b> <span class="muted small">· ${r.n}/${r.max} managers · ${r.budget} M€ · gloire ${r.target} · ${r.real ? "joueurs réels" + (r.champ ? " (" + esc(r.champ) + ")" : "") : "fictifs"}</span></div><button class="ok" data-act="joinpub" data-code="${esc(r.code)}">Rejoindre</button></div>`).join("") : `<p class="muted small">Aucun salon public en attente. Crée le tien !</p>`}
+        <p class="muted small">Pour rejoindre : renseigne ton nom et ton club dans « Rejoindre avec un code » ci-dessous.</p></div>
       <div class="card"><h2>Créer une partie</h2>
         <div class="grid g2"><div><label>Ton nom de manager</label><input id="c-name" maxlength="24" value="${name}"></div><div><label>Nom de ton club (vide = au hasard)</label><input id="c-club" maxlength="28"></div></div>
         <div class="grid g3"><div><label>Joueurs max</label><select id="c-max">${[2, 3, 4, 5, 6].map((n) => `<option ${n === 6 ? "selected" : ""}>${n}</option>`).join("")}</select></div>
         <div><label>Budget de départ (M€)</label><input id="c-budget" type="number" value="120" min="60" max="300"></div>
         <div><label>Gloire à atteindre</label><input id="c-target" type="number" value="40" min="20" max="100"></div></div>
+        <div class="grid g2" style="margin-top:10px"><div><label>Salon</label><select id="c-vis"><option value="public">🌐 Public (visible dans la liste)</option><option value="private">🔒 Privé (mot de passe)</option></select></div>
+        <div id="c-pw-wrap" style="display:none"><label>Mot de passe du salon</label><input id="c-pw" maxlength="32" autocomplete="off"></div></div>
         <div style="margin-top:10px"><label>Mode de jeu</label><select id="c-real"><option value="0">Joueurs fictifs</option><option value="1">Joueurs réels</option></select></div>
         <div id="c-champ-wrap" style="margin-top:10px;display:none"><label>Championnat</label><select id="c-champ"><option value="">Chargement…</option></select></div>
         <p style="margin-top:14px"><button class="primary" data-act="create">Créer le salon</button></p></div>
@@ -379,6 +384,7 @@ function homeView() {
         <div class="grid g3"><div><label>Code d'invitation</label><input id="j-code" maxlength="5" value="${esc(joinCode)}" style="text-transform:uppercase"></div>
         <div><label>Ton nom de manager</label><input id="j-name" maxlength="24" value="${name}"></div>
         <div><label>Nom de ton club</label><input id="j-club" maxlength="28"></div></div>
+        <div style="margin-top:10px"><label>Mot de passe (salon privé uniquement)</label><input id="j-pw" maxlength="32" autocomplete="off"></div>
         <p style="margin-top:14px"><button class="primary" data-act="join">Rejoindre</button></p></div>
     </div></div>`;
 }
@@ -621,10 +627,15 @@ function posFilter() {
   return `<div class="chips">${["ALL", ...POS_ORDER].map((p) => `<span class="chip ${S.view.filter === p ? "on" : ""}" data-act="filter" data-f="${p}">${p === "ALL" ? "Tous" : POS_LABEL[p]}</span>`).join("")}</div>`;
 }
 
+const inviteLink = () => `${location.origin}${location.pathname}#/join/${S.G.game.code}`;
+async function loadRooms() { try { S.rooms = (await api({ action: "list_public" })).rooms; } catch { S.rooms = []; } if (!S.G) render(); }
 function lobbyPanel() {
   const { game, gps } = S.G, host = game.host_id === UID();
   return `<div class="card center"><p class="muted">Code d'invitation</p><div class="code">${esc(game.code)}</div>
-    <p class="muted">Lien direct : <b>${esc(location.origin + location.pathname)}#/join/${esc(game.code)}</b></p></div>
+    <p class="pill">${game.settings.visibility === "private" ? "🔒 Salon privé" : "🌐 Salon public"}</p>
+    <p class="muted small" style="word-break:break-all">${esc(inviteLink())}</p>
+    <div class="row" style="justify-content:center"><button class="ok" data-act="copylink">📋 Copier le lien d'invitation</button><button data-act="sharelink">📤 Partager</button></div>
+    ${game.settings.visibility === "private" ? `<p class="muted small">Le mot de passe est demandé à l'arrivée : communique-le séparément.</p>` : ""}</div>
     <div class="card"><h2>Managers (${gps.length}/${game.settings.maxPlayers})</h2>
       <table>${gps.map((g) => `<tr><td><span class="dot" style="background:${esc(g.color)}"></span><b>${esc(g.club_name)}</b></td><td>${esc(g.display_name)}</td><td>${g.user_id === game.host_id ? "👑 hôte" : ""}</td></tr>`).join("")}</table>
       <p class="muted small">Budget de départ : ${game.settings.startBudget} M€ · gloire à atteindre : ${game.settings.targetGloire} · joueurs ${game.settings.realPlayers ? "réels" + (game.settings.championshipLabel ? " (" + esc(game.settings.championshipLabel) + ")" : "") : "fictifs"}.</p>
@@ -1868,10 +1879,14 @@ const A = {
   }),
   logout: async () => { try { await sb.auth.signOut(); } catch {} S.session = null; S.G = null; S.chId = null; location.hash = "#/"; route(); },
   create: () => run(async () => {
-    const r = await api({ action: "create_game", displayName: val("c-name"), clubName: val("c-club"), settings: { maxPlayers: +val("c-max"), startBudget: +val("c-budget"), targetGloire: +val("c-target"), realPlayers: val("c-real") === "1", championship: val("c-real") === "1" ? val("c-champ") : null } });
+    const r = await api({ action: "create_game", displayName: val("c-name"), clubName: val("c-club"), settings: { visibility: val("c-vis"), password: val("c-pw"), maxPlayers: +val("c-max"), startBudget: +val("c-budget"), targetGloire: +val("c-target"), realPlayers: val("c-real") === "1", championship: val("c-real") === "1" ? val("c-champ") : null } });
     location.hash = "#/game/" + r.gameId;
   }),
-  join: () => run(async () => { const r = await api({ action: "join_game", code: val("j-code"), displayName: val("j-name"), clubName: val("j-club") }); location.hash = "#/game/" + r.gameId; }),
+  refreshrooms: () => loadRooms(),
+  joinpub: (el) => run(async () => { const r = await api({ action: "join_game", code: el.dataset.code, displayName: val("j-name"), clubName: val("j-club") }); location.hash = "#/game/" + r.gameId; }),
+  copylink: () => { const u = inviteLink(); (navigator.clipboard?.writeText(u) || Promise.reject()).then(() => toast("Lien d'invitation copié ✓"), () => prompt("Copie ce lien :", u)); },
+  sharelink: () => { const u = inviteLink(); if (navigator.share) navigator.share({ title: "SuperManager", text: "Rejoins mon salon SuperManager !", url: u }).catch(() => {}); else A.copylink(); },
+  join: () => run(async () => { const r = await api({ action: "join_game", code: val("j-code"), password: val("j-pw"), displayName: val("j-name"), clubName: val("j-club") }); location.hash = "#/game/" + r.gameId; }),
   delgame: (el) => run(async () => {
     if (!confirm(`Supprimer définitivement la partie ${el.dataset.code} ?\n\nLes clubs, joueurs, matchs et le journal seront effacés pour tous les managers. Cette action est irréversible.`)) return;
     const { data, error } = await sb.from("supermanager_games").delete().eq("id", el.dataset.id).select("id");
@@ -2079,6 +2094,7 @@ $app.addEventListener("change", async (e) => {
   sel.innerHTML = data.map((c) => `<option value="${esc(c.id)}">${esc(c.label)}</option>`).join("");
   sel.dataset.loaded = "1";
 });
+$app.addEventListener("change", (e) => { if (e.target.id === "c-vis") { const w = document.getElementById("c-pw-wrap"); if (w) w.style.display = e.target.value === "private" ? "" : "none"; } });
 $app.addEventListener("input", (e) => { if (e.target.id === "bid") S.ui.bid = +e.target.value || 0; if (e.target.id === "presetName") S.ui.presetName = e.target.value; });
 document.addEventListener("keydown", (e) => {
   if (!V.open) return;
@@ -2111,7 +2127,7 @@ async function route() {
   if (!S.session) return render();
   const m = location.hash.match(/^#\/game\/(.+)$/);
   if (m) await loadGame(m[1]);
-  else { unsubscribe(); S.G = null; S.home = null; render(); await loadHome(); }
+  else { unsubscribe(); S.G = null; S.home = null; render(); await loadHome(); loadRooms(); }
 }
 window.addEventListener("hashchange", route);
 sb.auth.onAuthStateChange((_ev, session) => { S.session = session; route(); });
