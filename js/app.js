@@ -1138,6 +1138,8 @@ function finishedPanel() {
 const LIVE = { sel: [], key: "", boost: false, sub: null, sync: {}, intro: false };
 const liveOk = (P) => !!P && P.v === 2;
 const waitPick = () => { const P = liveMine(), q = P?.pend?.[0]; return !!q && q.by !== UID(); };
+// Remplacements : 5 remplaçants max, répartis sur 3 sessions (phase d'attaque ou de défense) au plus
+const subInfo = (P, S2) => { const l = S2.subSess || [], cur = `${P.stage}:${P.n}`, left = Math.max(0, 5 - (S2.subs || 0)); return { left, sess: Math.max(0, 3 - l.length), ok: left > 0 && (l.length < 3 || l.includes(cur)) }; };
 const myT = () => { const P = liveMine(); return !!P && P.turn === UID() && !waitPick(); };
 const NOT_TURN = "Ce n'est pas votre tour.";
 const notTurn = () => (waitPick() ? "En attente du choix de l'adversaire (blessure ou carton rouge)." : NOT_TURN);
@@ -1314,8 +1316,8 @@ function liveBench(P) {
     if (!S2 || id === "ghost") return `<div class="lbside"><div class="small muted lbl">${esc(S2?.name || "Équipe fantôme")} — pas de remplaçants</div></div>`;
     const mine = id === me, inL = new Set([S2.lineup.gk, ...S2.lineup.def, ...S2.lineup.mid, ...S2.lineup.att]);
     const bench = S.G.pl.filter((p) => p.owner_id === id && p.injured <= 0 && !inL.has(p.id) && !S2.spent.includes(p.id)).sort((a, b) => POS_ORDER.indexOf(a.position) - POS_ORDER.indexOf(b.position) || b.rating - a.rating);
-    const left = 3 - S2.subs, can = mine && left > 0 && P.turn === me;
-    return `<div class="lbside ${k === "b" ? "away" : ""} ${mine ? "mine" : ""}"><div class="small muted lbl">${esc(S2.name)} — remplaçants · ${left > 0 ? `${left} remplacement(s) possible(s)${mine ? " : glisse un remplaçant sur le joueur du terrain qu'il remplace (ou clique sur l'un puis sur l'autre)" : ""}` : "plus de remplacement possible"}</div>
+    const si = subInfo(P, S2), left = si.left, can = mine && si.ok && P.turn === me;
+    return `<div class="lbside ${k === "b" ? "away" : ""} ${mine ? "mine" : ""}"><div class="small muted lbl">${esc(S2.name)} — remplaçants · ${left > 0 ? `${left} remplaçant(s) possible(s) · ${si.sess} session(s) restante(s)${mine ? " : glisse un remplaçant sur le joueur du terrain qu'il remplace (ou clique sur l'un puis sur l'autre)" : ""}` : "plus de remplacement possible"}</div>
       <div class="benchrow">${bench.length ? bench.map((p) => `<div data-side="${k}" class="lc benchc ${mine && LIVE.sub === p.id ? "sel" : ""} ${can ? "elig" : "used"}" ${can ? `data-act="livebench" data-pid="${p.id}" draggable="true"` : ""}>${pcard(p, { size: "tiny", eff: p.rating })}</div>`).join("") : `<span class="muted small">Aucun remplaçant disponible.</span>`}</div></div>`;
   };
   return `<div class="lbench">${one("a")}${one("b")}</div>`;
@@ -1940,7 +1942,7 @@ const A = {
     const S2 = P.side[UID()], pid = el.dataset.pid, line = el.dataset.line, idx = +el.dataset.i, p = liveSnapById(S2, pid);
     if (LIVE.boost) { askConfirm(`Poser ta carte Boost +${S2.boost.value} sur ${p.name} ?`, "Poser le Boost").then((ok) => { if (!ok) return; LIVE.boost = false; run(async () => { await api({ action: "live_boost", gameId: S.G.game.id, playerId: pid }); await loadGame(S.G.game.id); }); }); return; }
     if (LIVE.sub && S2.out?.[pid] === "red") { LIVE.sub = null; renderLive(); return toast("Un joueur expulsé ne peut pas être remplacé.", true); }
-    if (LIVE.sub) { const nb = S.G.pl.find((x) => x.id === LIVE.sub); askConfirm(`Remplacer ${p.name} par ${nb?.name} ? (${3 - S2.subs} remplacement(s) restant(s))`, "Remplacer").then((ok) => { const sp = LIVE.sub; LIVE.sub = null; if (!ok) return renderLive(); run(async () => { await api({ action: "live_sub", gameId: S.G.game.id, line, index: idx, playerId: sp }); await loadGame(S.G.game.id); }); }); return; }
+    if (LIVE.sub) { const nb = S.G.pl.find((x) => x.id === LIVE.sub); askConfirm(`Remplacer ${p.name} par ${nb?.name} ? (${subInfo(P, S2).left} remplaçant(s) · ${subInfo(P, S2).sess} session(s) restante(s))`, "Remplacer").then((ok) => { const sp = LIVE.sub; LIVE.sub = null; if (!ok) return renderLive(); run(async () => { await api({ action: "live_sub", gameId: S.G.game.id, line, index: idx, playerId: sp }); await loadGame(S.G.game.id); }); }); return; }
     const role = liveRole(P); if (!role) return;
     if (S2.spent.includes(pid) || !lineOk(P, S2, role, line)) return toast(S2.spent.includes(pid) ? "Ce joueur a déjà joué : il est grisé." : role === "att" ? "Seuls les milieux et attaquants peuvent attaquer." : "Seuls le gardien, les défenseurs et les milieux peuvent défendre.", true);
     const k = LIVE.sel.indexOf(pid);
@@ -2159,8 +2161,8 @@ $viewer.addEventListener("drop", (e) => {
     if (!myT()) return toast(notTurn(), true);
     const S2 = P.side[UID()], p = liveSnapById(S2, t.dataset.pid), nb = S.G.pl.find((x) => x.id === sp), line = t.dataset.line, idx = +t.dataset.i;
     if (S2.out?.[t.dataset.pid] === "red") return toast("Un joueur expulsé ne peut pas être remplacé.", true);
-    if (S2.subs >= 3) return toast("Tu as déjà utilisé tes 3 remplacements.", true);
-    askConfirm(`Remplacer ${p?.name} par ${nb?.name} ? (${3 - S2.subs} remplacement(s) restant(s))`, "Remplacer").then((ok) => { if (!ok) return; run(async () => { await api({ action: "live_sub", gameId: S.G.game.id, line, index: idx, playerId: sp }); await loadGame(S.G.game.id); }); });
+    if (!subInfo(P, S2).ok) return toast(subInfo(P, S2).left <= 0 ? "Tu as déjà fait entrer tes 5 remplaçants." : "Tu as déjà utilisé tes 3 sessions de remplacements.", true);
+    askConfirm(`Remplacer ${p?.name} par ${nb?.name} ? (${subInfo(P, S2).left} remplaçant(s) · ${subInfo(P, S2).sess} session(s) restante(s))`, "Remplacer").then((ok) => { if (!ok) return; run(async () => { await api({ action: "live_sub", gameId: S.G.game.id, line, index: idx, playerId: sp }); await loadGame(S.G.game.id); }); });
     return;
   }
   if (!t || !LDRAG) return; e.preventDefault();

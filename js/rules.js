@@ -165,7 +165,7 @@ export const RULES_SECTIONS = [
     <li>Une animation montre chaque attaque, chaque défense (cartes et liens) et chaque but.</li></ul>
     <p><b>Fin du match</b> : quand plus personne ne peut attaquer ni remplacer. Une équipe sans attaquant disponible <b>passe la main</b> ; deux passes de suite terminent le match. L'équipe fantôme (s'il y en a une) joue seule.</p>` },
   { id: "banc", ico: "🔁", title: "Remplacements, formation et déplacements en match", html: `
-    <ul><li><b>Remplacements</b> : <b>3 par match</b>. Clique sur un remplaçant (bandeau sous le terrain), puis sur le joueur du terrain qu'il remplace. Un joueur déjà utilisé ne peut pas revenir (sauf avec le dé 2, résultat 6). Le banc des deux équipes est visible.</li>
+    <ul><li><b>Remplacements</b> : <b>5 remplaçants maximum par match, répartis sur 3 sessions au plus</b> (une session = une de tes phases d’attaque ou de défense : si tu remplaces pendant une attaque, puis une défense, puis une autre attaque, tu n’as plus le droit à aucun remplacement). Clique sur un remplaçant (bandeau sous le terrain), puis sur le joueur du terrain qu'il remplace. Un joueur déjà utilisé ne peut pas revenir (sauf avec le dé 2, résultat 6). Le banc des deux équipes est visible.</li>
     <li><b>Changer de système</b> : <b>une seule fois par match</b> (boutons « Système » en haut du terrain), avec les 11 joueurs déjà sur le terrain, replacés à leur poste naturel.</li>
     <li><b>Glisser-déposer</b> : tu peux faire glisser un joueur sur un autre pour échanger leurs places. Les liens et les totaux sont recalculés immédiatement. C'est gratuit et illimité.</li></ul>` },
   { id: "des", ico: "🎲", title: "Les dés du match, blessures et cartons", html: `${imgDice()}

@@ -542,7 +542,7 @@ async function endSeason(game: any) {
 // But si attaque > défense (égalité : la défense gagne). Les joueurs engagés sont « utilisés » (grisés) : seul un remplaçant du banc peut les relayer.
 // Le défenseur devient attaquant au tour suivant. Fin du match quand plus personne ne peut attaquer ni remplacer. L'équipe fantôme joue seule.
 const GHOST = "ghost";
-const MAX_SUBS = 3, MAX_ENGAGE = 3, MAX_TURNS = 60;
+const MAX_SUBS = 5, MAX_SUB_SESSIONS = 3, MAX_ENGAGE = 3, MAX_TURNS = 60;
 const isGhost = (id: string | null | undefined) => !id || id === GHOST;
 const idsOfLineup = (L: any) => ({ gk: L.gk.id, def: L.def.map((p: any) => p.id), mid: L.mid.map((p: any) => p.id), att: L.att.map((p: any) => p.id) });
 const spOf = (p: any, line: string, cap?: any, adj?: any) => ({ id: p.id, name: p.name, position: p.position, rating: p.rating, country_code: p.country_code ?? undefined, club: p.club ?? undefined, cc: countryOfP(p), ck: clubOfP(p), ratings: p.ratings ?? undefined, eff: effC(p, line, cap, adj), cap: cap && cap.id === p.id ? cap.bonus : undefined, adj: adj?.[p.id] || undefined });
@@ -626,10 +626,13 @@ const elig = (P: any, uid: string, role: "att" | "def") => {
   }
   return free;
 };
+// Une « session » = une phase d'attaque ou de défense. 5 remplaçants maximum, répartis sur 3 sessions au plus.
+const sessId = (P: any) => `${P.stage}:${P.n}`;
+const subLeft = (P: any, S: any) => S.subs < MAX_SUBS && ((S.subSess ??= []).length < MAX_SUB_SESSIONS || S.subSess.includes(sessId(P)));
 function canSub(P: any, uid: string, pl: any[]) {
   if (isGhost(uid)) return false;
   const S = P.side[uid];
-  if (S.subs >= MAX_SUBS) return false;
+  if (!subLeft(P, S)) return false;
   const inL = new Set<string>([S.lineup.gk, ...S.lineup.def, ...S.lineup.mid, ...S.lineup.att]);
   return pl.some((p) => p.owner_id === uid && p.injured <= 0 && !inL.has(p.id) && !S.spent.includes(p.id));
 }
@@ -643,7 +646,7 @@ async function startLive(game: any, chsIn?: Record<string, any>) {
   const gps = await getGps(game.id), pl = await getPlayers(game.id);
   const mk = (uid: string | null, name: string, formation: string, tactic: string, lineup: any, captain: any, staff: Staff[]) => {
     const card = pickOne(CARDS);
-    return { uid, name, sim: !uid, formation, tactic, lineup, captain, card: { name: card.name, mods: card.mods }, cardDone: { att: false, def: false }, staff, playing: null, used: [] as any[], spent: [] as string[], subs: 0, boost: null as any, pow: null as any, snap: null as any };
+    return { uid, name, sim: !uid, formation, tactic, lineup, captain, card: { name: card.name, mods: card.mods }, cardDone: { att: false, def: false }, staff, playing: null, used: [] as any[], spent: [] as string[], subs: 0, subSess: [] as string[], boost: null as any, pow: null as any, snap: null as any };
   };
   const real = async (uid: string) => {
     const g = gps.find((x) => x.user_id === uid)!, c = chs![uid] ?? {}, roster = pl.filter((p) => p.owner_id === uid);
@@ -844,12 +847,13 @@ async function liveSub(game: any, uid: string, line: string, index: number, play
   if (np.injured > 0) fail("Ce joueur est blessé.");
   if ([L.gk, ...L.def, ...L.mid, ...L.att].includes(playerId)) fail("Ce joueur est déjà sur le terrain.");
   if (S.spent.includes(playerId)) fail("Ce joueur a déjà joué : il ne peut plus rentrer.");
-  if (S.subs >= MAX_SUBS) fail(`Tu as déjà utilisé tes ${MAX_SUBS} remplacements.`);
+  if (S.subs >= MAX_SUBS) fail(`Tu as déjà fait entrer tes ${MAX_SUBS} remplaçants.`);
+  if (!subLeft(P, S)) fail(`Tu as déjà utilisé tes ${MAX_SUB_SESSIONS} sessions de remplacements (une session = une phase d'attaque ou de défense).`);
   if (S.out?.[line === "gk" ? L.gk : L[line][index]] === "red") fail("Un joueur expulsé ne peut pas être remplacé.");
   if (P.cur?.atk?.ids.includes(line === "gk" ? L.gk : L[line][index]) && P.turn !== uid) { /* joueur engagé : le remplacer reste possible */ }
   if (line === "gk") L.gk = playerId; else L[line][index] = playerId;
-  S.subs += 1;
-  await addLog(game.id, `🔁 ${S.name} effectue un remplacement (${S.subs}/${MAX_SUBS}).`, "match");
+  S.subs += 1; if (!S.subSess.includes(sessId(P))) S.subSess.push(sessId(P));
+  await addLog(game.id, `🔁 ${S.name} effectue un remplacement (${S.subs}/${MAX_SUBS} remplaçants · session ${S.subSess.length}/${MAX_SUB_SESSIONS}).`, "match");
   await liveAfter(game);
 }
 // Déplacement d'un joueur sur le terrain : échange de deux postes (les liens sont recalculés)
