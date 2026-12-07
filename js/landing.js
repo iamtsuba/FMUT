@@ -6,7 +6,7 @@ const T = {
     login: "Se connecter",
     tag: "Jeu de gestion de football · 2 à 6 managers · tour par tour",
     h1: "Prends la tête d'un club et deviens le plus glorieux.",
-    lead: "SuperManager est un jeu de gestion de club de football à jouer entre amis, dans ton navigateur : draft, entraînement, mercato, matchs en direct avec dés et cartes. Chaque saison compte, chaque choix se paie.",
+    lead: "Football Manager Ultimate Team (FMUT) est un jeu de gestion de club de football à jouer entre amis, dans ton navigateur : draft, entraînement, mercato, matchs en direct avec dés et cartes. Chaque saison compte, chaque choix se paie.",
     cta1: "Se connecter et jouer", cta2: "Découvrir le jeu",
     p_h: "Le principe",
     p: [
@@ -56,14 +56,14 @@ const T = {
     f_h: "Prêt à entrer sur le terrain ?",
     f_p: "Crée ton compte, lance un salon et invite tes amis.",
     rules: "Règles complètes",
-    foot: "SuperManager · jeu de gestion de football · clubs et joueurs fictifs ou réels selon la partie.",
+    foot: "Football Manager Ultimate Team (FMUT) · jeu de gestion de football · clubs et joueurs fictifs ou réels selon la partie.",
   },
   en: {
     nav: ["The game", "A season", "Your club", "The match", "Mercato", "Lobbies"],
     login: "Log in",
     tag: "Football management game · 2 to 6 managers · turn-based",
     h1: "Take charge of a club and become the most glorious.",
-    lead: "SuperManager is a football club management game to play with friends in your browser: draft, training, transfer market, live matches with dice and cards. Every season counts, every choice has a price.",
+    lead: "Football Manager Ultimate Team (FMUT) is a football club management game to play with friends in your browser: draft, training, transfer market, live matches with dice and cards. Every season counts, every choice has a price.",
     cta1: "Log in and play", cta2: "Discover the game",
     p_h: "How it works",
     p: [
@@ -113,7 +113,7 @@ const T = {
     f_h: "Ready to step onto the pitch?",
     f_p: "Create your account, open a lobby and invite your friends.",
     rules: "Full rules",
-    foot: "SuperManager · football management game · fictional or real clubs and players depending on the game.",
+    foot: "Football Manager Ultimate Team (FMUT) · football management game · fictional or real clubs and players depending on the game.",
   },
 };
 
@@ -121,13 +121,13 @@ export function landingView() {
   const lang = getLang(), t = T[lang], ids = ["jeu", "saison", "club", "match", "mercato", "salons"];
   const feat = (a) => a.map(([i, h, p]) => `<div class="lp-card"><div class="lp-ico">${i}</div><h3>${h}</h3><p>${p}</p></div>`).join("");
   return `<div class="lp">
-    <nav class="lp-nav"><a class="lp-brand" href="#/">⚽ SuperManager</a>
+    <nav class="lp-nav"><a class="lp-brand" href="#/"><img class="brandimg" src="img/icon.svg" alt="FMUT"><span>FMUT</span></a>
       <div class="lp-links">${t.nav.map((n, i) => `<a href="#" data-act="lpgo" data-id="lp-${ids[i]}">${n}</a>`).join("")}</div>
-      <div class="lp-right"><div class="lp-lang"><button class="${lang === "fr" ? "on" : ""}" data-act="lplang" data-l="fr">FR</button><button class="${lang === "en" ? "on" : ""}" data-act="lplang" data-l="en">EN</button></div>
+      <div class="lp-right"><span class="lang"><button class="${lang === "fr" ? "on" : ""}" data-act="lplang" data-l="fr" title="Français"><img src="img/fr.svg" alt="FR"></button><button class="${lang === "en" ? "on" : ""}" data-act="lplang" data-l="en" title="English"><img src="img/gb.svg" alt="EN"></button></span>
       <a href="#/login"><button class="primary">${t.login}</button></a></div></nav>
-    <header class="lp-hero" id="lp-top"><div class="lp-hero-txt"><span class="lp-tag">${t.tag}</span><h1>${t.h1}</h1><p>${t.lead}</p>
+    <header class="lp-hero" id="lp-top"><div class="lp-hero-txt"><img class="lp-logo" src="img/logo.svg" alt="FMUT"><span class="lp-tag">${t.tag}</span><h1>${t.h1}</h1><p>${t.lead}</p>
       <div class="lp-cta"><a href="#/login"><button class="primary big">${t.cta1}</button></a><a href="#" data-act="lpgo" data-id="lp-jeu"><button class="big">${t.cta2}</button></a></div></div>
-      <div class="lp-hero-img"><img src="img/formation.jpg" alt="SuperManager" loading="eager"></div></header>
+      <div class="lp-hero-img"><img src="img/formation.jpg" alt="FMUT" loading="eager"></div></header>
     <section id="lp-jeu"><h2>${t.p_h}</h2><div class="lp-grid3">${feat(t.p)}</div></section>
     <section id="lp-saison"><h2>${t.s_h}</h2><p class="lp-sub">${t.s_sub}</p>
       <div class="lp-steps">${t.steps.map(([i, h, p], k) => `<div class="lp-step"><span class="lp-n">${k + 1}</span><div class="lp-ico">${i}</div><h3>${h}</h3><p>${p}</p></div>`).join("")}</div></section>

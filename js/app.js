@@ -2,6 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { SUPABASE_URL, SUPABASE_KEY } from "./config.js";
 import { RULES_SECTIONS } from "./rules.js";
 import { landingView } from "./landing.js";
+import { createChat } from "./chat.js";
 import { initI18n, setLang, getLang, isEn, tr } from "./i18n.js";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -331,6 +332,9 @@ function render() {
   const tm = document.getElementById("topmid"), inG = /^#\/game\//.test(location.hash) && S.G && S.G.game.phase !== "lobby";
   if (tm) tm.innerHTML = user && inG ? waitBar() : "";
   document.body.classList.toggle("withsteps", !!(user && inG));
+  const gm0 = location.hash.match(/^#\/game\/(.+)$/);
+  document.body.classList.toggle("ingame", !!(user && gm0));
+  chat.sync(user && gm0 && S.G && S.G.game.id === gm0[1] ? { id: gm0[1], gps: S.G.gps } : null);
   const landing = !user && !/^#\/(login|join\/)/.test(location.hash);
   document.body.classList.toggle("landing", landing);
   if (!user) { $app.innerHTML = landing ? landingView() + (S.view.lpr ? landRulesPop() : "") : authView(); if (S.view.lpr && S.view.rq) setTimeout(rulesFilter, 0); return; }
@@ -347,7 +351,8 @@ function render() {
   if (pq0) { const q = document.getElementById("rulesq"); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
 }
 
-const langToggle = () => `<span class="lp-lang"><button class="${getLang() === "fr" ? "on" : ""}" data-act="lplang" data-l="fr">FR</button><button class="${getLang() === "en" ? "on" : ""}" data-act="lplang" data-l="en">EN</button></span>`;
+const langToggle = () => `<span class="lang"><button class="${getLang() === "fr" ? "on" : ""}" data-act="lplang" data-l="fr" title="Français"><img src="img/fr.svg" alt="FR"></button><button class="${getLang() === "en" ? "on" : ""}" data-act="lplang" data-l="en" title="English"><img src="img/gb.svg" alt="EN"></button></span>`;
+const chat = createChat({ sb, esc, getUid: () => S.session?.user?.id });
 function landRulesPop() {
   return `<div class="popback" data-act="lpclose"><div class="pop rules" data-act="noop"><div class="row sp pophead"><h2>📖 Règles du jeu</h2><button class="ghost" data-act="lpclose">✕ Fermer</button></div><div class="popbody">${rulesBody()}</div></div></div>`;
 }
@@ -360,7 +365,7 @@ window.addEventListener("resize", centerActbar);
 function authView() {
   return `<div class="card" style="max-width:480px;margin:60px auto">
     <p class="small" style="margin:0 0 8px"><a href="#/">← Accueil</a></p>
-    <h2>⚽ SuperManager</h2>
+    <div class="authlogo"><img src="img/logo.svg" alt="FMUT"></div><h2 style="text-align:center">Football Manager Ultimate Team (FMUT)</h2>
     <p class="muted">Gère ton club de football et affronte 1 à 5 autres managers, tour par tour.</p>
     <label>Email</label><input id="email" type="email" autocomplete="email">
     <label>Mot de passe</label><input id="password" type="password" autocomplete="current-password">
@@ -454,7 +459,7 @@ function logLine(l) {
   const rest = (text.slice(0, i) + " " + text.slice(i + g.club_name.length)).replace(/\s+/g, " ").replace(/^\s*[:·\-–—]\s*/, "").replace(/\s+([,.;!])/g, "$1").trim();
   return `<div class="${esc(l.kind)}"><span class="lgb" style="background:${sc.c1};color:${sc.c2};border-color:${sc.c2}">${esc(g.club_name)}</span><span class="lt"> : ${esc(rest)}</span></div>`;
 }
-const logBox = () => `<div class="card logcard"><div class="hbtn logrules"><button class="ghost" data-act="popup" data-p="rules">📖 Règles</button></div><h3>📜 Journal</h3><div class="log">${S.G.log.map(logLine).join("")}</div></div>`;
+const logBox = () => `<div class="card logcard"><div class="loghead"><h3>📜 Journal <span class="logn">${S.G.log.length}</span></h3><button class="ghost" data-act="popup" data-p="rules">📖 Règles</button></div><div class="log">${S.G.log.map(logLine).join("")}</div></div>`;
 const SCHEMES = {
   ciel: { n: "Bleu clair / blanc", c1: "#7ec8f5", c2: "#ffffff" }, rouge: { n: "Rouge / blanc", c1: "#d62839", c2: "#ffffff" }, marine: { n: "Bleu foncé / rouge", c1: "#1b2f7a", c2: "#e5484d" },
   orange: { n: "Orange / noir", c1: "#f57c00", c2: "#111111" }, jaune: { n: "Jaune / noir", c1: "#f6d21b", c2: "#111111" }, blanc: { n: "Blanc / noir", c1: "#f5f5f5", c2: "#111111" },
@@ -1162,7 +1167,7 @@ function matchEditor(locked = false) {
 
 function finishedPanel() {
   const w = gpOf(S.G.game.state.winner);
-  return `<div class="card center"><h2 style="font-size:32px">🏆 ${esc(w?.club_name)}</h2><p style="font-size:20px">${esc(w?.display_name)} remporte SuperManager !</p>
+  return `<div class="card center"><h2 style="font-size:32px">🏆 ${esc(w?.club_name)}</h2><p style="font-size:20px">${esc(w?.display_name)} remporte Football Manager Ultimate Team (FMUT) !</p>
     <p class="muted">${w?.gloire} points de gloire · ${w?.titles} titre(s)</p></div>` + resultsPanel();
 }
 
@@ -1894,7 +1899,7 @@ const A = {
   refreshrooms: () => loadRooms(),
   joinpub: (el) => run(async () => { const r = await api({ action: "join_game", code: el.dataset.code, displayName: val("j-name"), clubName: val("j-club") }); location.hash = "#/game/" + r.gameId; }),
   copylink: () => { const u = inviteLink(); (navigator.clipboard?.writeText(u) || Promise.reject()).then(() => toast("Lien d'invitation copié ✓"), () => prompt(tr("Copie ce lien :"), u)); },
-  sharelink: () => { const u = inviteLink(); if (navigator.share) navigator.share({ title: "SuperManager", text: "Rejoins mon salon SuperManager !", url: u }).catch(() => {}); else A.copylink(); },
+  sharelink: () => { const u = inviteLink(); if (navigator.share) navigator.share({ title: "Football Manager Ultimate Team (FMUT)", text: "Rejoins mon salon Football Manager Ultimate Team (FMUT) !", url: u }).catch(() => {}); else A.copylink(); },
   join: () => run(async () => { const r = await api({ action: "join_game", code: val("j-code"), password: val("j-pw"), displayName: val("j-name"), clubName: val("j-club") }); location.hash = "#/game/" + r.gameId; }),
   delgame: (el) => run(async () => {
     if (!confirm(tr(`Supprimer définitivement la partie ${el.dataset.code} ? Les clubs, joueurs, matchs et le journal seront effacés pour tous les managers. Cette action est irréversible.`))) return;

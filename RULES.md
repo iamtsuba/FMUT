@@ -1,6 +1,6 @@
-# SuperManager — règles du jeu
+# Football Manager Ultimate Team (FMUT) — règles du jeu
 
-SuperManager est un jeu de gestion de club de football, de 2 à 6 managers, joué tour par tour.
+Football Manager Ultimate Team (FMUT) est un jeu de gestion de club de football, de 2 à 6 managers, joué tour par tour.
 Il s'inspire du genre « football manager de table » (alternance intersaison / saison, dés, cartes d'événements) avec des règles, des noms et des contenus **originaux** : tous les clubs et joueurs sont fictifs et générés à chaque partie.
 
 ## But du jeu

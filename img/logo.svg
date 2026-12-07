@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 256" width="860" height="256">
+
+<defs>
+<linearGradient id="sh2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c3a8a"/><stop offset="1" stop-color="#0a1230"/></linearGradient>
+<linearGradient id="pt2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#38b657"/><stop offset="1" stop-color="#1d7a38"/></linearGradient>
+<linearGradient id="gd2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#e0a21f"/></linearGradient>
+<clipPath id="sc2"><path d="M128 10 L226 38 V122 C226 178 184 220 128 244 C72 220 30 178 30 122 V38 Z"/></clipPath>
+</defs>
+<path d="M128 10 L226 38 V122 C226 178 184 220 128 244 C72 220 30 178 30 122 V38 Z" fill="url(#sh2)"/>
+<g clip-path="url(#sc2)">
+<rect x="0" y="0" width="256" height="160" fill="url(#pt2)"/>
+<g fill="#fff" opacity=".07"><rect x="0" y="20" width="256" height="24"/><rect x="0" y="68" width="256" height="24"/><rect x="0" y="116" width="256" height="24"/></g>
+<g fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2.5">
+<rect x="82" y="14" width="92" height="40"/><rect x="104" y="14" width="48" height="18"/>
+<line x1="20" y1="108" x2="236" y2="108"/><circle cx="128" cy="108" r="46"/></g>
+<g stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".95">
+<path d="M52 66 l16 16 M68 66 l-16 16"/><path d="M190 74 l16 16 M206 74 l-16 16"/></g>
+<g fill="none" stroke="#fff" stroke-width="3.5" opacity=".95"><circle cx="196" cy="48" r="8"/><circle cx="62" cy="128" r="8"/></g>
+<path d="M60 138 C 86 96, 150 150, 206 112" fill="none" stroke="#ffe08a" stroke-width="4.5" stroke-dasharray="3 9" stroke-linecap="round"/>
+<path d="M206 112 l-14 -2 l8 -12 z" fill="#ffe08a" transform="rotate(8 206 112)"/>
+</g>
+<g>
+<circle cx="128" cy="108" r="34" fill="#fff" stroke="#0b1530" stroke-width="3"/>
+<clipPath id="bc2"><circle cx="128" cy="108" r="33"/></clipPath>
+<g clip-path="url(#bc2)" fill="#0b1530" stroke="#0b1530" stroke-width="2" stroke-linejoin="round">
+<polygon points="128.0,96.0 139.4,104.3 135.1,117.7 120.9,117.7 116.6,104.3"/><line x1="128.0" y1="96.0" x2="128.0" y2="84.0"/><polygon points="142.1,88.6 137.7,75.2 149.2,66.9 160.6,75.2 156.2,88.6"/><line x1="139.4" y1="104.3" x2="150.8" y2="100.6"/><polygon points="150.8,115.4 162.2,107.1 173.7,115.4 169.3,128.8 155.2,128.8"/><line x1="135.1" y1="117.7" x2="142.1" y2="127.4"/><polygon points="128.0,132.0 139.4,140.3 135.1,153.7 120.9,153.7 116.6,140.3"/><line x1="120.9" y1="117.7" x2="113.9" y2="127.4"/><polygon points="105.2,115.4 100.8,128.8 86.7,128.8 82.3,115.4 93.8,107.1"/><line x1="116.6" y1="104.3" x2="105.2" y2="100.6"/><polygon points="113.9,88.6 99.8,88.6 95.4,75.2 106.8,66.9 118.3,75.2"/></g></g>
+<path d="M22 154 H234 L246 180 L234 206 H22 L10 180 Z" fill="url(#gd2)" stroke="#8a5a00" stroke-width="3" stroke-linejoin="round"/>
+<text x="128" y="195" text-anchor="middle" font-family="Impact,'Arial Black',Arial,sans-serif" font-size="42" font-weight="900" letter-spacing="3" fill="#0a1230" stroke="#fff" stroke-width="0" font-style="italic">FMUT</text>
+<g fill="#ffe08a" stroke="#8a5a00" stroke-width="1.5" stroke-linejoin="round">
+<polygon transform="translate(128,222) scale(1.0)" points="0,-9 2.6,-3 9,-2.6 4,1.6 5.6,8 0,4.6 -5.6,8 -4,1.6 -9,-2.6 -2.6,-3"/><polygon transform="translate(104,216) scale(0.75)" points="0,-9 2.6,-3 9,-2.6 4,1.6 5.6,8 0,4.6 -5.6,8 -4,1.6 -9,-2.6 -2.6,-3"/><polygon transform="translate(152,216) scale(0.75)" points="0,-9 2.6,-3 9,-2.6 4,1.6 5.6,8 0,4.6 -5.6,8 -4,1.6 -9,-2.6 -2.6,-3"/>
+</g>
+<path d="M128 10 L226 38 V122 C226 178 184 220 128 244 C72 220 30 178 30 122 V38 Z" fill="none" stroke="url(#gd2)" stroke-width="7" stroke-linejoin="round"/>
+
+<text x="276" y="150" font-family="Impact,'Arial Black',Arial,sans-serif" font-size="128" font-weight="900" font-style="italic" letter-spacing="4" fill="#ffffff">FMUT</text>
+<text x="280" y="196" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" letter-spacing="3" fill="#f6c453">FOOTBALL MANAGER ULTIMATE TEAM</text>
+<rect x="280" y="210" width="540" height="4" rx="2" fill="#4f8cff"/>
+</svg>

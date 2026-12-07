@@ -1,4 +1,4 @@
-// SuperManager — règles complètes du jeu (affichées dans la fenêtre « Règles »)
+// Football Manager Ultimate Team (FMUT) — règles complètes du jeu (affichées dans la fenêtre « Règles »)
 // Chaque section : { id, ico, title, html }. Les illustrations sont des SVG en ligne.
 
 const C = { gold: "#f5c842", ok: "#2fb344", or: "#f5a524", blue: "#4f8cff", red: "#e5484d", mut: "#8fa0c8", txt: "#e8ecf8", pit: "#1f7a3d", pit2: "#1a6a35", card: "#0f1730", line: "#2a3a66" };
@@ -79,7 +79,7 @@ const staffTable = () => `<table class="rtab"><tr><th>Carte</th><th>Coût</th><t
 
 export const RULES_SECTIONS = [
   { id: "intro", ico: "🎮", title: "Le jeu en 2 minutes", html: `
-    <p><b>SuperManager</b> est un jeu de gestion de club de football, de 2 à 6 managers, qui se joue tour par tour. Tu recrutes des joueurs, tu les entraînes, tu gères ton budget, puis tu disputes des matchs en direct contre les autres managers. À la fin de chaque saison, le classement te rapporte des <b>points de gloire</b>. Le premier à atteindre la gloire cible (ou à gagner 3 titres) remporte la partie.</p>
+    <p><b>Football Manager Ultimate Team (FMUT)</b> est un jeu de gestion de club de football, de 2 à 6 managers, qui se joue tour par tour. Tu recrutes des joueurs, tu les entraînes, tu gères ton budget, puis tu disputes des matchs en direct contre les autres managers. À la fin de chaque saison, le classement te rapporte des <b>points de gloire</b>. Le premier à atteindre la gloire cible (ou à gagner 3 titres) remporte la partie.</p>
     <p>Les clubs et les joueurs sont <b>fictifs</b> (ou, si l'hôte l'a choisi, de vrais joueurs d'un championnat). Rien n'est caché derrière un hasard obscur : les seuls moments de chance sont les <b>dés</b> (entraînement, ordre de passage, dés du match), les cartes tirées et les enchères.</p>
     <p>Dans cette page : utilise la barre de recherche pour retrouver une règle (par exemple « lien », « blessure », « VAR », « salaire »).</p>` },
   { id: "but", ico: "🏆", title: "But du jeu et fin de partie", html: `

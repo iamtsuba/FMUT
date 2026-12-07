@@ -5,7 +5,7 @@
 html,body{height:100%}
 body{margin:0;background:radial-gradient(1200px 700px at 20% -10%,#17214a 0,var(--bg) 60%) no-repeat fixed var(--bg);color:var(--txt);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-width:1180px}
 a{color:var(--acc2);text-decoration:none}
-.top{display:flex;justify-content:space-between;align-items:center;padding:12px 28px;background:#0e1530ee;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:30;backdrop-filter:blur(6px)}
+.top{display:flex;justify-content:space-between;align-items:center;height:56px;box-sizing:border-box;padding:0 28px;background:#0e1530ee;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:30;backdrop-filter:blur(6px)}
 .brand{font-weight:800;font-size:20px;color:var(--txt);letter-spacing:.02em}
 main{max-width:1760px;margin:0 auto;padding:20px 28px 60px}
 h1,h2,h3{margin:.2em 0 .5em}
@@ -958,3 +958,53 @@ button.big{padding:12px 24px;font-size:17px}
 .lp-final .lp-small{margin-top:20px;font-size:14px}
 .lp-foot{text-align:center;padding:24px;color:var(--mut);font-size:13px;border-top:1px solid var(--line)}
 @media(max-width:900px){.lp-hero,.lp-split{grid-template-columns:1fr}.lp-grid3,.lp-shots{grid-template-columns:1fr}.lp-grid4,.lp-steps{grid-template-columns:1fr 1fr}.lp-links{display:none}.lp-hero h1{font-size:34px}.lp-list{grid-template-columns:1fr}}
+
+
+/* ===== Marque, drapeaux, en-tête ===== */
+.brand{display:flex;align-items:center;gap:8px}
+.brandimg{height:36px;width:36px;display:block}
+#topright{display:flex;align-items:center;gap:12px}
+.lang{display:inline-flex;gap:4px;align-items:center}
+.lang button{padding:3px;border:2px solid transparent;background:transparent;border-radius:7px;line-height:0;opacity:.5;cursor:pointer;min-width:0}
+.lang button:hover{opacity:.85}.lang button.on{border-color:var(--acc);opacity:1}
+.lang img{width:28px;height:19px;border-radius:3px;display:block;object-fit:cover}
+.authlogo{text-align:center;margin-bottom:6px}.authlogo img{width:100%;max-width:340px}
+.lp-brand{display:flex;align-items:center;gap:8px}
+.lp-logo{width:100%;max-width:420px;display:block;margin:0 0 14px}
+
+/* ===== Page de jeu : tient dans la fenêtre (pas de scroll de page à 100 %) ===== */
+body.ingame main{padding-bottom:0}
+.layout3 .side{height:calc(100vh - 84px);max-height:none}
+.layout3 .logcard{height:100%;max-height:none;padding:12px 14px}
+.lside{max-height:calc(100vh - 84px)}
+.loghead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.loghead h3{margin:0;display:flex;align-items:center;gap:8px}
+.logn{background:var(--card2);border:1px solid var(--line);border-radius:99px;padding:0 8px;font-size:11px;color:var(--mut);letter-spacing:0}
+.log{scrollbar-width:thin}
+.log>div{padding:5px 8px;margin-bottom:4px;border:0;border-left:3px solid var(--line);background:#ffffff08;border-radius:0 8px 8px 0;font-size:12.5px;line-height:1.35}
+.log>div.match{border-left-color:#4f8cff}.log>div.season,.log>div.end{border-left-color:var(--gold)}.log>div.injury{border-left-color:var(--bad)}.log>div.phase{border-left-color:var(--ok)}
+
+/* ===== Chat flottant ===== */
+#chat{position:fixed;inset:0;pointer-events:none;z-index:130}
+#chat>*{pointer-events:auto}
+.chatbtn{position:fixed;right:22px;bottom:22px;width:56px;height:56px;border-radius:50%;background:var(--acc);border:2px solid #fff3;font-size:26px;line-height:1;box-shadow:0 8px 24px #0009;cursor:pointer;padding:0}
+.chatbtn[hidden],.chatwin[hidden]{display:none}
+.chatbadge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;border-radius:99px;background:var(--bad);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 5px}
+.chatwin{position:fixed;display:flex;flex-direction:column;min-width:280px;min-height:240px;max-width:96vw;max-height:96vh;background:linear-gradient(180deg,#18214a,#101733);border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 48px #000b;overflow:hidden;resize:both}
+.chatwin.drag{opacity:.92}
+.chathead{display:flex;justify-content:space-between;align-items:center;padding:8px 10px 8px 14px;background:#0e1530;border-bottom:1px solid var(--line);cursor:move;user-select:none;touch-action:none}
+.chatbtns{display:flex;gap:4px}.chatbtns button{padding:2px 9px;min-width:0;background:transparent;border-color:transparent;color:var(--mut)}.chatbtns button:hover{color:var(--txt);background:var(--card2)}
+.chatchips{display:flex;gap:6px;overflow-x:auto;padding:8px 10px;border-bottom:1px solid var(--line);scrollbar-width:thin;flex:none}
+.cchip{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;padding:4px 10px;border-radius:99px;font-size:13px;min-width:0}
+.cchip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.cun{background:var(--bad);color:#fff;border-radius:99px;font-size:11px;font-weight:700;padding:0 6px}
+.cdot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none;border:1px solid #0006}
+.cdot.on{background:#2fd35a;box-shadow:0 0 6px #2fd35a99}.cdot.off{background:#e5484d}
+.chatthread{flex:1;overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin}
+.cempty{text-align:center;margin:auto}
+.cmsg{max-width:84%;align-self:flex-start}.cmsg.mine{align-self:flex-end;text-align:right}
+.cwho{font-size:11px;color:var(--mut);margin-bottom:2px}.cwho b{color:var(--acc2)}
+.ctxt{display:inline-block;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:6px 10px;font-size:14px;text-align:left;word-break:break-word;white-space:pre-wrap}
+.cmsg.mine .ctxt{background:var(--acc);border-color:var(--acc);color:#fff}
+.chatform{display:flex;gap:6px;padding:8px;border-top:1px solid var(--line);background:#0e1530;flex:none}
+.chatform input{flex:1;min-width:0}

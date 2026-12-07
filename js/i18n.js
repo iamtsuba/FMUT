@@ -17,7 +17,7 @@ for (const [k, v] of Object.entries(EN)) {
   const lits = k.split("{}").filter((x) => x.trim().length >= 2);
   if (!lits.length) continue;
   const lit = lits.sort((a, b) => b.length - a.length)[0];
-  PATS.push({ lit, re: new RegExp("^" + k.split("{}").map(esc).join("(.*?)") + "$"), en: v, w: k.replace(/\{\}/g, "").length });
+  PATS.push({ short: k.replace(/\{\}/g, "").length < 14, lit, re: new RegExp("^" + k.split("{}").map(esc).join("(.*?)") + "$"), en: v, w: k.replace(/\{\}/g, "").length });
 }
 PATS.sort((a, b) => b.w - a.w);
 
@@ -32,6 +32,7 @@ function tr1(core, depth) {
     if (!core.includes(p.lit)) continue;
     const m = p.re.exec(core);
     if (!m) continue;
+    if (p.short && m.slice(1).some((c) => /\p{L}{3,}\s+\p{L}{3,}/u.test(c))) continue;
     let i = 0;
     return p.en.replace(/\{(\d*)\}/g, (_, d) => { const c = m[d ? +d : ++i] ?? ""; return depth < 4 ? tr1(c, depth + 1) : c; });
   }
@@ -40,6 +41,8 @@ function tr1(core, depth) {
       const parts = core.split(sep);
       if (parts.length > 1) { const t = parts.map((x) => tr1(x, depth + 1)); if (t.some((x, i) => x !== parts[i])) return t.join(join); }
     }
+    const m3 = /^([^\p{L}\p{N}{]+)(.+)$/u.exec(core); // préfixe emoji / symbole
+    if (m3) { const t = tr1(m3[2], depth + 1); if (t !== m3[2]) return m3[1] + t; }
     const m2 = /^(.*?)([\s:…!?.]+)$/.exec(core); // ponctuation finale
     if (m2 && m2[1]) { const t = tr1(m2[1], depth + 1); if (t !== m2[1]) return t + m2[2]; }
   }

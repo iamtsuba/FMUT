@@ -1,4 +1,4 @@
-# SuperManager
+# Football Manager Ultimate Team (FMUT)
 
 Jeu web de gestion de club de football, **2 à 6 joueurs**, tour par tour (asynchrone, avec mise à jour en direct quand tout le monde est en ligne). Règles : voir [RULES.md](RULES.md).
 
