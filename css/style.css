@@ -1025,3 +1025,10 @@ body.onhome main{height:calc(100vh - 56px);padding:16px 28px;box-sizing:border-b
 .champlist{display:flex;flex-direction:column;gap:6px;margin-top:4px}
 .champopt{display:flex;align-items:center;gap:8px;margin:0;font-weight:500;cursor:pointer}
 .champopt input{width:auto;margin:0}
+#goalnote{position:fixed;transform:translate(-50%,-100%);z-index:60;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
+#goalnote .gn{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:260px;max-width:420px;padding:8px 18px;border-radius:10px;background:rgba(8,20,40,.94);border:2px solid #f6d21b;color:#fff;text-align:center;box-shadow:0 6px 22px rgba(0,0,0,.5);animation:gnin .25s ease-out}
+#goalnote .gn.gnvar{border-color:#e5484d}
+#goalnote .gn b{font-size:13px;letter-spacing:.06em;color:#f6d21b}
+#goalnote .gn.gnvar b{color:#ff8a8f}
+#goalnote .gn span{font-size:15px;font-weight:700}
+@keyframes gnin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}

@@ -325,8 +325,44 @@ setInterval(() => { if (S.chId && !V.open && document.visibilityState === "visib
 // ======================================================================
 //  Vues principales
 // ======================================================================
+// ---- Notifications de but / VAR dans les autres matchs de la journée (jingle + score actualisé, 5 s) ----
+const GOALN = { base: {} };
+function goalWatch() {
+  const g = S.G?.game, live = g?.state?.live;
+  if (!g || g.phase !== "match" || !live?.pairs) { GOALN.base = {}; return; }
+  const shown = liveMine() || liveWatch();
+  const nm = (id) => { const gp = S.G.gps.find((x) => x.user_id === id); return gp ? gp.club_name || gp.display_name : "Équipe fantôme"; };
+  live.pairs.forEach((P) => {
+    const key = [g.id, g.season, g.round, P.ids.a, P.ids.b].join(":"), a = P.goals?.a ?? 0, b = P.goals?.b ?? 0, old = GOALN.base[key];
+    GOALN.base[key] = { a, b };
+    if (!old || P === shown || (old.a === a && old.b === b)) return;
+    const up = a + b > old.a + old.b;
+    goalNote(up ? "⚽ BUT !" : "📺 BUT ANNULÉ (VAR)", `${nm(P.ids.a)} ${a}-${b} ${nm(P.ids.b)}`, up);
+  });
+}
+function placeGoalNote() {
+  const box = document.getElementById("goalnote"), pt = document.querySelector(".livepitch");
+  if (!box) return;
+  if (!pt) { box.style.display = "none"; return; }
+  const r = pt.getBoundingClientRect();
+  box.style.display = ""; box.style.left = Math.round(r.left + r.width / 2) + "px"; box.style.top = Math.round(r.bottom - 12) + "px";
+}
+function goalNote(title, text, up) {
+  let box = document.getElementById("goalnote");
+  if (!box) { box = document.createElement("div"); box.id = "goalnote"; document.body.appendChild(box); }
+  const el = document.createElement("div");
+  el.className = "gn" + (up ? "" : " gnvar");
+  el.innerHTML = `<b>${title}</b><span>${esc(text)}</span>`;
+  box.appendChild(el);
+  placeGoalNote();
+  try { const au = new Audio("audio/but.mp3"); au.volume = 0.7; au.play().catch(() => {}); } catch {}
+  setTimeout(() => el.remove(), 5000);
+}
+window.addEventListener("resize", () => placeGoalNote());
 function render() {
   if (S.hold) return;
+  try { goalWatch(); } catch {}
+  setTimeout(placeGoalNote, 0);
   const user = S.session?.user;
   document.getElementById("topright").innerHTML = user ? `<a href="#/"><button class="iconbtn" title="Accueil">🏠</button></a><button class="iconbtn" data-act="setopen" title="Paramètres">⚙️</button>` : langToggle();
   const sp = document.getElementById("setpop");
