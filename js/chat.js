@@ -78,11 +78,16 @@ export function createChat({ sb, esc, getUid }) {
     C.seen.add(m.id); C.msgs.push(m);
     if (m.user_id !== me()) {
       const k = convOf(m);
-      if (!ui.open || C.conv !== k) C.unread[k] = (C.unread[k] || 0) + 1;
+      if (!ui.open || C.conv !== k) C.unread[k] = (C.unread[k] || 0) + 1; else queueMicrotask(() => markRead(k));
     }
     return true;
   }
-  function markRead(k) { delete C.unread[k]; }
+  function markRead(k) {
+    delete C.unread[k];
+    const mx = C.msgs.reduce((a, m) => (convOf(m) === k ? Math.max(a, m.id) : a), 0);
+    if (mx && C.rk) { C.read[k] = mx; try { localStorage.setItem(C.rk, JSON.stringify(C.read)); } catch {} }
+    try { if (C.gid) localStorage.setItem("fmut_chat_conv_" + C.gid, C.conv); } catch {}
+  }
   const totalUnread = () => Object.values(C.unread).reduce((a, b) => a + b, 0);
   const hhmm = (t) => { const d = new Date(t); return d.getHours().toString().padStart(2, "0") + ":" + d.getMinutes().toString().padStart(2, "0"); };
   function scrollDown(force) {
@@ -119,12 +124,18 @@ export function createChat({ sb, esc, getUid }) {
     C.gid = gid; C.ready = false;
     const { data } = await sb.from("supermanager_chat").select("*").eq("game_id", gid).order("id", { ascending: false }).limit(300);
     if (C.gid !== gid) return;
-    (data || []).reverse().forEach((m) => C.seen.add(m.id) || C.msgs.push(m));
+    const rk = "fmut_chat_read_" + gid; let rd = null; try { rd = JSON.parse(localStorage.getItem(rk)); } catch {}
+    C.rk = rk; C.read = rd || {};
+    (data || []).reverse().forEach((m) => { if (!C.seen.has(m.id)) { C.seen.add(m.id); C.msgs.push(m); } });
+    if (rd) C.msgs.forEach((m) => { if (m.user_id !== me() && m.id > (C.read[convOf(m)] || 0)) C.unread[convOf(m)] = (C.unread[convOf(m)] || 0) + 1; });
+    else C.msgs.forEach((m) => { const k = convOf(m); C.read[k] = Math.max(C.read[k] || 0, m.id); });
+    try { C.conv = localStorage.getItem("fmut_chat_conv_" + gid) || "all"; } catch {}
     const ch = sb.channel("fmut-chat-" + gid, { config: { presence: { key: me() } } });
     ch.on("postgres_changes", { event: "INSERT", schema: "public", table: "supermanager_chat", filter: `game_id=eq.${gid}` }, (p) => { if (add(p.new)) render(); });
     ch.on("presence", { event: "sync" }, () => { C.online = new Set(Object.keys(ch.presenceState())); render(); });
     ch.subscribe((st) => { if (st === "SUBSCRIBED") ch.track({ at: Date.now() }); });
     C.ch = ch; C.ready = true;
+    if (ui.open) markRead(C.conv);
     applyUi(); render();
   }
 
