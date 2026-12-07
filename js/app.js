@@ -334,6 +334,7 @@ function render() {
   document.body.classList.toggle("withsteps", !!(user && inG));
   const gm0 = location.hash.match(/^#\/game\/(.+)$/);
   document.body.classList.toggle("ingame", !!(user && gm0));
+  document.body.classList.toggle("onhome", !!(user && !gm0));
   chat.sync(user && gm0 && S.G && S.G.game.id === gm0[1] ? { id: gm0[1], gps: S.G.gps } : null);
   const landing = !user && !/^#\/(login|join\/)/.test(location.hash);
   document.body.classList.toggle("landing", landing);
@@ -375,16 +376,20 @@ function authView() {
 function homeView() {
   const joinCode = (location.hash.match(/^#\/join\/(.+)$/) || [])[1] || "";
   const name = esc(S.session.user.email.split("@")[0]);
-  return `<div class="grid g2">
-    <div class="card"><h2>Mes parties</h2>
+  const ht = joinCode ? "join" : S.view.ht || (S.home && !S.home.length ? "create" : "mine");
+  const tabs = [["mine", "🎮 Mes parties"], ["rooms", "🌐 Salons publics"], ["create", "➕ Créer une partie"], ["join", "🔑 Rejoindre avec un code"]];
+  const P = (k, html) => `<div class="hpanel ${ht === k ? "" : "off"}" data-hp="${k}">${html}</div>`;
+  return `<div class="card homebox"><div class="tabs">${tabs.map(([k, l]) => `<button data-act="htab" data-k="${k}" class="${ht === k ? "on" : ""}">${l}</button>`).join("")}</div>
+    ${P("mine", `
       ${S.home === null ? `<p class="muted">Chargement…</p>` : S.home.length ? `<table><tr><th>Code</th><th>Club</th><th>État</th><th></th></tr>
         ${S.home.map((r) => { const g = r.supermanager_games; return `<tr><td><b>${esc(g.code)}</b></td><td>${esc(r.club_name)}</td><td>${esc(GUIDE[g.phase]?.title.split(" — ")[0].split(" : ")[0] || g.phase)}${g.season ? ` · saison ${g.season}` : ""}</td><td class="right"><a href="#/game/${g.id}"><button>Ouvrir</button></a>${g.host_id === UID() ? ` <button class="danger" data-act="delgame" data-id="${g.id}" data-code="${esc(g.code)}">🗑 Supprimer</button>` : ""}</td></tr>`; }).join("")}</table>` : `<p class="muted">Aucune partie pour l'instant.</p>`}
-    </div>
-    <div>
-      <div class="card"><div class="row sp"><h2>🌐 Salons publics</h2><button data-act="refreshrooms">↻ Actualiser</button></div>
+    `)}
+    ${P("rooms", `
+      <div class="row sp" style="margin-bottom:8px"><h2 style="margin:0">🌐 Salons publics</h2><button data-act="refreshrooms">↻ Actualiser</button></div>
         ${S.rooms === null || S.rooms === undefined ? `<p class="muted">Chargement…</p>` : S.rooms.length ? S.rooms.map((r) => `<div class="presetrow roomrow"><div class="grow"><b>${esc(r.host)}</b> <span class="muted small">· ${r.n}/${r.max} managers · ${r.budget} M€ · gloire ${r.target} · ${r.real ? "joueurs réels" + (r.champ ? " (" + esc(r.champ) + ")" : "") : "fictifs"}</span></div><button class="ok" data-act="joinpub" data-code="${esc(r.code)}">Rejoindre</button></div>`).join("") : `<p class="muted small">Aucun salon public en attente. Crée le tien !</p>`}
-        <p class="muted small">Pour rejoindre : renseigne ton nom et ton club dans « Rejoindre avec un code » ci-dessous.</p></div>
-      <div class="card"><h2>Créer une partie</h2>
+        <p class="muted small">Pour rejoindre : renseigne ton nom et ton club dans l'onglet « Rejoindre avec un code ».</p>
+    `)}
+    ${P("create", `
         <div class="grid g2"><div><label>Ton nom de manager</label><input id="c-name" maxlength="24" value="${name}"></div><div><label>Nom de ton club (vide = au hasard)</label><input id="c-club" maxlength="28"></div></div>
         <div class="grid g3"><div><label>Joueurs max</label><select id="c-max">${[2, 3, 4, 5, 6].map((n) => `<option ${n === 6 ? "selected" : ""}>${n}</option>`).join("")}</select></div>
         <div><label>Budget de départ (M€)</label><input id="c-budget" type="number" value="120" min="60" max="300"></div>
@@ -393,14 +398,14 @@ function homeView() {
         <div id="c-pw-wrap" style="display:none"><label>Mot de passe du salon</label><input id="c-pw" maxlength="32" autocomplete="off"></div></div>
         <div style="margin-top:10px"><label>Mode de jeu</label><select id="c-real"><option value="0">Joueurs fictifs</option><option value="1">Joueurs réels</option></select></div>
         <div id="c-champ-wrap" style="margin-top:10px;display:none"><label>Championnat</label><select id="c-champ"><option value="">Chargement…</option></select></div>
-        <p style="margin-top:14px"><button class="primary" data-act="create">Créer le salon</button></p></div>
-      <div class="card"><h2>Rejoindre avec un code</h2>
+        <p style="margin-top:14px"><button class="primary" data-act="create">Créer le salon</button></p>
+    `)}
+    ${P("join", `
         <div class="grid g3"><div><label>Code d'invitation</label><input id="j-code" maxlength="5" value="${esc(joinCode)}" style="text-transform:uppercase"></div>
         <div><label>Ton nom de manager</label><input id="j-name" maxlength="24" value="${name}"></div>
         <div><label>Nom de ton club</label><input id="j-club" maxlength="28"></div></div>
-        <div style="margin-top:10px"><label>Mot de passe (salon privé uniquement)</label><input id="j-pw" maxlength="32" autocomplete="off"></div>
-        <p style="margin-top:14px"><button class="primary" data-act="join">Rejoindre</button></p></div>
-    </div></div>`;
+        <div style="margin-top:10px"><label>Mot de passe (salon privé uniquement)</label><input id="j-pw" maxlength="32" autocomplete="off">
+    `)}</div>`;
 }
 
 function stepper() {
@@ -1933,6 +1938,7 @@ const A = {
   popclose: () => { S.view.popup = null; render(); },
   noop: () => {},
   tab: (el) => { S.view.tab = el.dataset.tab; render(); },
+  htab: (el) => { S.view.ht = el.dataset.k; document.querySelectorAll(".homebox .tabs button").forEach((b) => b.classList.toggle("on", b === el)); document.querySelectorAll(".homebox .hpanel").forEach((x) => x.classList.toggle("off", x.dataset.hp !== el.dataset.k)); },
   filter: (el) => { S.view.filter = el.dataset.f; render(); },
   pickcolor: (el) => run(async () => { await api({ action: "pick_color", gameId: S.G.game.id, key: el.dataset.k }); await loadGame(S.G.game.id); }),
   roll: () => run(async () => { await api({ action: "roll_order", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
