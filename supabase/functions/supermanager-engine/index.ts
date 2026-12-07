@@ -198,20 +198,22 @@ const genPlayer = (gameId: string, position: string, used: Set<string>, rating?:
 const REAL_NOTE: Record<string, string> = { GK: "note_gardien", DEF: "note_defense", MID: "note_milieu", ATT: "note_attaque" };
 const REAL_POS: Record<string, string> = { GK: "G", DEF: "DEF", MID: "MIL", ATT: "ATT" };
 const realCache = new Map<string, { at: number; rows: any[] }>();
-async function loadReal(champ: string): Promise<any[]> {
-  const c = realCache.get(champ);
+// Une partie peut mélanger plusieurs championnats : on charge l'union de leurs joueurs.
+async function loadReal(champs: string[]): Promise<any[]> {
+  const key = [...champs].sort().join("|");
+  const c = realCache.get(key);
   if (c && Date.now() - c.at < 10 * 60_000) return c.rows;
-  const { data } = await admin.from("supermanager_real_players").select("*").eq("championship_id", champ);
+  const { data } = await admin.from("supermanager_real_players").select("*").in("championship_id", champs);
   const rows = data ?? [];
-  realCache.set(champ, { at: Date.now(), rows });
+  realCache.set(key, { at: Date.now(), rows });
   return rows;
 }
 const realRatings = (r: any) => Object.fromEntries(Object.entries(REAL_NOTE).filter(([, col]) => r[col] > 0).map(([pos, col]) => [pos, r[col]]));
 const realName = (r: any) => `${r.firstname ? r.firstname + " " : ""}${r.surname_}`.trim();
 // Carte pour une partie : joueur réel du championnat choisi (sans doublon), sinon joueur fictif.
 async function genCard(game: any, position: string, used: Set<string>, rating?: number, star = false): Promise<any> {
-  const champ = game.settings?.championship;
-  if (game.settings?.realPlayers && champ) {
+  const champ: string[] = game.settings?.championships?.length ? game.settings.championships : game.settings?.championship ? [game.settings.championship] : [];
+  if (game.settings?.realPlayers && champ.length) {
     const code = REAL_POS[position], col = REAL_NOTE[position];
     const cands = (await loadReal(champ)).filter((r) =>
       (r.poste_principal === code || r.poste_secondaire === code) && r[col] > 0 && !used.has(realName(r)));
@@ -1873,16 +1875,18 @@ async function handle(user: any, b: any) {
         startBudget: Math.min(300, Math.max(60, Number(s.startBudget) || 120)),
         targetGloire: Math.min(100, Math.max(20, Number(s.targetGloire) || 40)),
         realPlayers: false as boolean, // « Joueurs réels » : tirés de supermanager_real_players pour le championnat choisi
-        championship: null as string | null,
+        championship: null as string | null, // premier championnat (compatibilité)
+        championships: [] as string[],
         championshipLabel: null as string | null,
         visibility: (s.visibility === "private" ? "private" : "public") as string,
       };
       const pw = String(s.password ?? "");
       if (settings.visibility === "private" && (pw.length < 3 || pw.length > 32)) fail("Un salon privé demande un mot de passe de 3 à 32 caractères.");
       if (s.realPlayers) {
-        const { data: ch } = await admin.from("supermanager_championships").select("id,label").eq("id", String(s.championship ?? "")).eq("active", true).maybeSingle();
-        if (!ch) fail("Championnat inconnu : choisis un championnat pour jouer avec des joueurs réels.");
-        settings.realPlayers = true; settings.championship = ch.id; settings.championshipLabel = ch.label;
+        const ids: string[] = [...new Set<string>((Array.isArray(s.championships) ? s.championships : [s.championship]).map((x: any) => String(x ?? "")).filter(Boolean))].slice(0, 10);
+        const { data: chs } = ids.length ? await admin.from("supermanager_championships").select("id,label,sort_order").in("id", ids).eq("active", true).order("sort_order") : { data: [] as any[] };
+        if (!chs?.length || chs.length !== ids.length) fail("Championnat inconnu : choisis au moins un championnat pour jouer avec des joueurs réels.");
+        settings.realPlayers = true; settings.championships = chs.map((c: any) => c.id); settings.championship = chs[0].id; settings.championshipLabel = chs.map((c: any) => c.label).join(" + ");
       }
       let game: any = null;
       for (let i = 0; i < 6 && !game; i++) {

@@ -1022,3 +1022,6 @@ body.onhome main{height:calc(100vh - 56px);padding:16px 28px;box-sizing:border-b
 .pop.setpop{max-width:380px}
 .setrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0}
 .setrow button.danger,.setrow>button:only-child{width:100%}
+.champlist{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.champopt{display:flex;align-items:center;gap:8px;margin:0;font-weight:500;cursor:pointer}
+.champopt input{width:auto;margin:0}

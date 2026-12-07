@@ -406,7 +406,7 @@ function homeView() {
         <div class="grid g2" style="margin-top:10px"><div><label>Salon</label><select id="c-vis"><option value="public">🌐 Public (visible dans la liste)</option><option value="private">🔒 Privé (mot de passe)</option></select></div>
         <div id="c-pw-wrap" style="display:none"><label>Mot de passe du salon</label><input id="c-pw" maxlength="32" autocomplete="off"></div></div>
         <div style="margin-top:10px"><label>Mode de jeu</label><select id="c-real"><option value="0">Joueurs fictifs</option><option value="1">Joueurs réels</option></select></div>
-        <div id="c-champ-wrap" style="margin-top:10px;display:none"><label>Championnat</label><select id="c-champ"><option value="">Chargement…</option></select></div>
+        <div id="c-champ-wrap" style="margin-top:10px;display:none"><label>Championnats (un ou plusieurs)</label><div id="c-champ" class="champlist"><span class="muted small">Chargement…</span></div></div>
         <p style="margin-top:14px"><button class="primary" data-act="create">Créer le salon</button></p>
     `)}
     ${P("join", `
@@ -1910,7 +1910,7 @@ const A = {
   setrules: () => { S.view.set = false; if (S.G && /^#\/game\//.test(location.hash)) S.view.popup = "rules"; else S.view.lpr = true; render(); },
   logout: async () => { S.view.set = false; try { await sb.auth.signOut(); } catch {} S.session = null; S.G = null; S.chId = null; location.hash = "#/"; route(); },
   create: () => run(async () => {
-    const r = await api({ action: "create_game", displayName: val("c-name"), clubName: val("c-club"), settings: { visibility: val("c-vis"), password: val("c-pw"), maxPlayers: +val("c-max"), startBudget: +val("c-budget"), targetGloire: +val("c-target"), realPlayers: val("c-real") === "1", championship: val("c-real") === "1" ? val("c-champ") : null } });
+    const r = await api({ action: "create_game", displayName: val("c-name"), clubName: val("c-club"), settings: { visibility: val("c-vis"), password: val("c-pw"), maxPlayers: +val("c-max"), startBudget: +val("c-budget"), targetGloire: +val("c-target"), realPlayers: val("c-real") === "1", championships: val("c-real") === "1" ? [...document.querySelectorAll("#c-champ input:checked")].map((i) => i.value) : [] } });
     location.hash = "#/game/" + r.gameId;
   }),
   refreshrooms: () => loadRooms(),
@@ -2128,8 +2128,8 @@ $app.addEventListener("change", async (e) => {
   wrap.style.display = real ? "" : "none";
   if (!real || sel.dataset.loaded) return;
   const { data, error } = await sb.from("supermanager_championships").select("id,label").eq("active", true).order("sort_order");
-  if (error || !data?.length) { sel.innerHTML = `<option value="">Aucun championnat disponible</option>`; return; }
-  sel.innerHTML = data.map((c) => `<option value="${esc(c.id)}">${esc(c.label)}</option>`).join("");
+  if (error || !data?.length) { sel.innerHTML = `<span class="muted small">Aucun championnat disponible</span>`; return; }
+  sel.innerHTML = data.map((c, i) => `<label class="champopt"><input type="checkbox" value="${esc(c.id)}"${i === 0 ? " checked" : ""}> ${esc(c.label)}</label>`).join("");
   sel.dataset.loaded = "1";
 });
 $app.addEventListener("change", (e) => { if (e.target.id === "c-vis") { const w = document.getElementById("c-pw-wrap"); if (w) w.style.display = e.target.value === "private" ? "" : "none"; } });

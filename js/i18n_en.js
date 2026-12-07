@@ -4,3 +4,4 @@ Object.assign(EN, {"💬 Chat": "💬 Chat", "# Général": "# General", "Écris
 Object.assign(EN, {"Bilan et salaires": "Review and wages", "Investissements et Coaching": "Investments and Coaching", "Dernier jour du mercato (enchères)": "Deadline day (auctions)", "le duel des milieux": "the midfield duel", "attaques et défenses": "attacks and defences"});
 Object.assign(EN, {"Petit lexique": "Glossary", "Le Mercato (intersaison)": "The Mercato (off-season)"});
 Object.assign(EN, {"⚙️ Paramètres": "⚙️ Settings", "Paramètres": "Settings", "Accueil": "Home", "🌐 Langue": "🌐 Language", "✕ Fermer": "✕ Close"});
+Object.assign(EN, {"Championnats (un ou plusieurs)": "Championships (one or more)"});
