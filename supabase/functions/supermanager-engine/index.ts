@@ -1864,10 +1864,27 @@ function newCode() {
 const clubName = (n?: string) => (n && n.trim() ? n.trim().slice(0, 28) : `${pickOne(CLUB_A)} ${pickOne(CLUB_B)}`);
 const cleanName = (n: any, fb: string) => String(n || fb).trim().slice(0, 24) || fb;
 
+// Pseudo unique du compte (3 à 20 caractères), utilisé dans les salons et les parties.
+const PSEUDO_RE = /^[\p{L}\p{N}_.\-]{3,20}$/u;
+async function myPseudo(uid: string): Promise<string | null> {
+  const { data } = await admin.from(T.pr).select("display_name").eq("user_id", uid).maybeSingle();
+  return data?.display_name ?? null;
+}
+const cleanRoom = (n: any) => String(n ?? "").replace(/\s+/g, " ").trim().slice(0, 30);
+
 async function handle(user: any, b: any) {
   const fallbackName = (user.email ?? "Manager").split("@")[0];
   switch (b.action) {
     case "time": return { now: Date.now() };
+    case "get_profile": return { pseudo: await myPseudo(user.id) };
+    case "set_pseudo": {
+      const p = String(b.pseudo ?? "").trim();
+      if (!PSEUDO_RE.test(p)) fail("Pseudo invalide : 3 à 20 caractères (lettres, chiffres, _ . -), sans espace.");
+      if (await myPseudo(user.id)) fail("Ton pseudo est déjà choisi.");
+      const { error } = await admin.from(T.pr).insert({ user_id: user.id, display_name: p });
+      if (error) { if ((error as any).code === "23505") fail("Ce pseudo est déjà pris."); throw error; }
+      return { pseudo: p };
+    }
     case "create_game": {
       const s = b.settings ?? {};
       const settings = {
@@ -1879,7 +1896,10 @@ async function handle(user: any, b: any) {
         championships: [] as string[],
         championshipLabel: null as string | null,
         visibility: (s.visibility === "private" ? "private" : "public") as string,
+        roomName: "" as string,
       };
+      const pseudo = (await myPseudo(user.id)) ?? fail("Choisis d'abord ton pseudo.");
+      settings.roomName = cleanRoom(s.roomName) || `Salon de ${pseudo}`;
       const pw = String(s.password ?? "");
       if (settings.visibility === "private" && (pw.length < 3 || pw.length > 32)) fail("Un salon privé demande un mot de passe de 3 à 32 caractères.");
       if (s.realPlayers) {
@@ -1896,7 +1916,7 @@ async function handle(user: any, b: any) {
       if (!game) fail("Impossible de créer la partie, réessaie.");
       if (settings.visibility === "private") { const salt = crypto.randomUUID(); await must(admin.from(T.sec).insert({ game_id: game.id, pw_salt: salt, pw_hash: await sha(salt + pw) })); }
       await must(admin.from(T.gp).insert({
-        game_id: game.id, user_id: user.id, seat: 0, display_name: cleanName(b.displayName, fallbackName),
+        game_id: game.id, user_id: user.id, seat: 0, display_name: pseudo,
         club_name: clubName(b.clubName), color: COLORS[0],
       }));
       await addLog(game.id, `Salon créé. Code d'invitation : ${game.code}`, "info");
@@ -1908,7 +1928,7 @@ async function handle(user: any, b: any) {
       for (const g of (data ?? []) as any[]) {
         const gps = await getGps(g.id);
         if (gps.length >= g.settings.maxPlayers || gps.some((x) => x.user_id === user.id)) continue;
-        out.push({ code: g.code, host: gps.find((x) => x.user_id === g.host_id)?.display_name ?? "?", n: gps.length, max: g.settings.maxPlayers, budget: g.settings.startBudget, target: g.settings.targetGloire, real: !!g.settings.realPlayers, champ: g.settings.championshipLabel ?? null });
+        out.push({ code: g.code, name: g.settings.roomName ?? null, host: gps.find((x) => x.user_id === g.host_id)?.display_name ?? "?", n: gps.length, max: g.settings.maxPlayers, budget: g.settings.startBudget, target: g.settings.targetGloire, real: !!g.settings.realPlayers, champ: g.settings.championshipLabel ?? null });
       }
       return { rooms: out };
     }
@@ -1924,11 +1944,12 @@ async function handle(user: any, b: any) {
         if (!sec || (await sha(sec.pw_salt + String(b.password ?? ""))) !== sec.pw_hash) fail("Ce salon est privé : mot de passe incorrect.");
       }
       const seat = [0, 1, 2, 3, 4, 5].find((s) => !gps.some((g) => g.seat === s))!;
+      const pseudo = (await myPseudo(user.id)) ?? fail("Choisis d'abord ton pseudo.");
       await must(admin.from(T.gp).insert({
-        game_id: game.id, user_id: user.id, seat, display_name: cleanName(b.displayName, fallbackName),
+        game_id: game.id, user_id: user.id, seat, display_name: pseudo,
         club_name: clubName(b.clubName), color: COLORS[seat],
       }));
-      await addLog(game.id, `${cleanName(b.displayName, fallbackName)} rejoint le salon.`, "info");
+      await addLog(game.id, `${pseudo} rejoint le salon.`, "info");
       return { gameId: game.id };
     }
   }
@@ -1947,7 +1968,7 @@ async function handle(user: any, b: any) {
     }
     case "update_club": {
       if (game.status !== "lobby") fail("La partie a commencé.");
-      await must(admin.from(T.gp).update({ club_name: clubName(b.clubName), display_name: cleanName(b.displayName, me.display_name) }).eq("game_id", gameId).eq("user_id", user.id));
+      await must(admin.from(T.gp).update({ club_name: clubName(b.clubName) }).eq("game_id", gameId).eq("user_id", user.id));
       return { ok: true };
     }
     case "start_game": {
