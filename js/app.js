@@ -328,7 +328,8 @@ setInterval(() => { if (S.chId && !V.open && document.visibilityState === "visib
 function render() {
   if (S.hold) return;
   const user = S.session?.user;
-  document.getElementById("topright").innerHTML = langToggle() + (user ? ` &nbsp; <span class="muted small">${esc(user.email)}</span> &nbsp; <button data-act="logout">Déconnexion</button>` : "");
+  document.getElementById("topright").innerHTML = user ? `<a href="#/"><button class="iconbtn" title="Accueil">🏠</button></a><button class="iconbtn" data-act="setopen" title="Paramètres">⚙️</button>` : langToggle();
+  document.getElementById("setpop").innerHTML = user && S.view.set ? settingsPop() : "";
   const tm = document.getElementById("topmid"), inG = /^#\/game\//.test(location.hash) && S.G && S.G.game.phase !== "lobby";
   if (tm) tm.innerHTML = user && inG ? waitBar() : "";
   document.body.classList.toggle("withsteps", !!(user && inG));
@@ -343,7 +344,7 @@ function render() {
   const m = location.hash.match(/^#\/game\/(.+)$/);
   if (m && S.G && S.G.game.id === m[1]) $app.innerHTML = gameView();
   else if (m) $app.innerHTML = `<p class="muted">Chargement de la partie…</p>`;
-  else $app.innerHTML = homeView();
+  else $app.innerHTML = homeView() + (S.view.lpr ? landRulesPop() : "");
   renderDrafter();
   renderLive();
   centerActbar();
@@ -354,6 +355,14 @@ function render() {
 
 const langToggle = () => `<span class="lang"><button class="${getLang() === "fr" ? "on" : ""}" data-act="lplang" data-l="fr" title="Français"><img src="img/fr.svg" alt="FR"></button><button class="${getLang() === "en" ? "on" : ""}" data-act="lplang" data-l="en" title="English"><img src="img/gb.svg" alt="EN"></button></span>`;
 const chat = createChat({ sb, esc, getUid: () => S.session?.user?.id });
+function settingsPop() {
+  const u = S.session.user;
+  return `<div class="popback" data-act="setclose"><div class="pop setpop" data-act="noop"><div class="row sp pophead"><h2>⚙️ Paramètres</h2><button class="ghost" data-act="setclose">✕ Fermer</button></div>
+    <div class="popbody"><p class="muted small">${esc(u.email)}</p>
+      <div class="setrow"><button data-act="setrules">📖 Règles du jeu</button></div>
+      <div class="setrow"><span>🌐 Langue</span>${langToggle()}</div>
+      <div class="setrow"><button class="danger" data-act="logout">Déconnexion</button></div></div></div></div>`;
+}
 function landRulesPop() {
   return `<div class="popback" data-act="lpclose"><div class="pop rules" data-act="noop"><div class="row sp pophead"><h2>📖 Règles du jeu</h2><button class="ghost" data-act="lpclose">✕ Fermer</button></div><div class="popbody">${rulesBody()}</div></div></div>`;
 }
@@ -464,7 +473,7 @@ function logLine(l) {
   const rest = (text.slice(0, i) + " " + text.slice(i + g.club_name.length)).replace(/\s+/g, " ").replace(/^\s*[:·\-–—]\s*/, "").replace(/\s+([,.;!])/g, "$1").trim();
   return `<div class="${esc(l.kind)}"><span class="lgb" style="background:${sc.c1};color:${sc.c2};border-color:${sc.c2}">${esc(g.club_name)}</span><span class="lt"> : ${esc(rest)}</span></div>`;
 }
-const logBox = () => `<div class="card logcard"><div class="loghead"><h3>📜 Journal <span class="logn">${S.G.log.length}</span></h3><button class="ghost" data-act="popup" data-p="rules">📖 Règles</button></div><div class="log">${S.G.log.map(logLine).join("")}</div></div>`;
+const logBox = () => `<div class="card logcard"><div class="loghead"><h3>📜 Journal <span class="logn">${S.G.log.length}</span></h3></div><div class="log">${S.G.log.map(logLine).join("")}</div></div>`;
 const SCHEMES = {
   ciel: { n: "Bleu clair / blanc", c1: "#7ec8f5", c2: "#ffffff" }, rouge: { n: "Rouge / blanc", c1: "#d62839", c2: "#ffffff" }, marine: { n: "Bleu foncé / rouge", c1: "#1b2f7a", c2: "#e5484d" },
   orange: { n: "Orange / noir", c1: "#f57c00", c2: "#111111" }, jaune: { n: "Jaune / noir", c1: "#f6d21b", c2: "#111111" }, blanc: { n: "Blanc / noir", c1: "#f5f5f5", c2: "#111111" },
@@ -571,7 +580,7 @@ function gameView() {
   const inMatch = game.phase === "match", tabEff = tab;
   const tabBody = tabEff === "squad" ? squadPanel() : tabEff === "calendar" ? calendarPanel() : tabEff === "budget" ? budgetPanel() : tabEff === "results" ? resultsPanel() : tabEff === "rank" ? standings() : null;
   return `<div class="layout3 ${lobby ? "nolobby" : ""}">${lobby ? "" : `<div class="lside">${leftPanel()}</div>`}<div class="mainc">
-    <div class="row sp" style="margin-bottom:10px"><div><a href="#/">← Mes parties</a> &nbsp; ${lobby ? "" : topActs()}</div><div>${game.host_id === UID() ? `<button class="danger" data-act="delgame" data-id="${game.id}" data-code="${esc(game.code)}">🗑 Supprimer la partie</button> &nbsp; ` : ""}<span class="muted">Code</span> <b style="font-size:18px;letter-spacing:.15em">${esc(game.code)}</b></div></div>
+    <div class="row sp" style="margin-bottom:10px"><div>${lobby ? "" : topActs()}</div><div>${game.host_id === UID() ? `<button class="danger" data-act="delgame" data-id="${game.id}" data-code="${esc(game.code)}">🗑 Supprimer la partie</button> &nbsp; ` : ""}<span class="muted">Code</span> <b style="font-size:18px;letter-spacing:.15em">${esc(game.code)}</b></div></div>
     ${lobby ? "" : stepper()}
     ${lobby || early ? "" : `<div class="tabs">${[["play", "🏠 Accueil"], ["squad", "🧑‍🤝‍🧑 Effectif"], ["budget", "💰 Budget"], ["calendar", "📅 Calendrier"], ["results", "📊 Résultats"], ["rank", "🏆 Classement"]].map(([k, l]) => `<button data-act="tab" data-tab="${k}" class="${tabEff === k ? "on" : ""}">${l}</button>`).join("")}</div>`}
     ${early ? todoLine() + phasePanel() : tabBody ?? (inMatch ? matchStatus() : todoLine() + phasePanel())}
@@ -1896,7 +1905,10 @@ const A = {
     if (error) throw new Error(error.message);
     if (!data.session) { const r = await sb.auth.signInWithPassword({ email, password }); if (r.error) throw new Error("Compte créé. Vérifie ta boîte mail pour confirmer l'adresse, puis connecte-toi."); }
   }),
-  logout: async () => { try { await sb.auth.signOut(); } catch {} S.session = null; S.G = null; S.chId = null; location.hash = "#/"; route(); },
+  setopen: () => { S.view.set = true; render(); },
+  setclose: () => { S.view.set = false; render(); },
+  setrules: () => { S.view.set = false; if (S.G && /^#\/game\//.test(location.hash)) S.view.popup = "rules"; else S.view.lpr = true; render(); },
+  logout: async () => { S.view.set = false; try { await sb.auth.signOut(); } catch {} S.session = null; S.G = null; S.chId = null; location.hash = "#/"; route(); },
   create: () => run(async () => {
     const r = await api({ action: "create_game", displayName: val("c-name"), clubName: val("c-club"), settings: { visibility: val("c-vis"), password: val("c-pw"), maxPlayers: +val("c-max"), startBudget: +val("c-budget"), targetGloire: +val("c-target"), realPlayers: val("c-real") === "1", championship: val("c-real") === "1" ? val("c-champ") : null } });
     location.hash = "#/game/" + r.gameId;
@@ -2104,6 +2116,7 @@ $app.addEventListener("click", onClick);
 $viewer.addEventListener("click", onClick);
 document.getElementById("drafter").addEventListener("click", onClick);
 document.getElementById("topright").addEventListener("click", onClick);
+document.getElementById("setpop").addEventListener("click", onClick);
 document.getElementById("topmid").addEventListener("click", onClick);
 $app.addEventListener("change", (e) => { if (e.target.dataset.act === "toggle") A.toggle(e.target); });
 $app.addEventListener("change", (e) => { if (e.target.id === "lto") { loanSync(); const u = loanUi(); u.to = e.target.value; u.pid = null; render(); } else if (e.target.id === "lkind") { loanSync(); render(); } });

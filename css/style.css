@@ -1016,3 +1016,9 @@ body.onhome main{height:calc(100vh - 56px);padding:16px 28px;box-sizing:border-b
 .homebox .hpanel{flex:1;min-height:0;overflow:auto;padding-right:4px}
 .homebox .hpanel.off{display:none}
 .homebox .tabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+
+/* ===== En-tête : accueil + paramètres ===== */
+.iconbtn{font-size:20px;line-height:1;padding:7px 11px;min-width:0}
+.pop.setpop{max-width:380px}
+.setrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0}
+.setrow button.danger,.setrow>button:only-child{width:100%}
