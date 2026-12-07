@@ -1,7 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { SUPABASE_URL, SUPABASE_KEY } from "./config.js";
 import { RULES_SECTIONS } from "./rules.js";
-import { landingView, setLandingLang } from "./landing.js";
+import { landingView } from "./landing.js";
+import { initI18n, setLang, getLang, isEn, tr } from "./i18n.js";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $app = document.getElementById("app");
@@ -326,13 +327,13 @@ setInterval(() => { if (S.chId && !V.open && document.visibilityState === "visib
 function render() {
   if (S.hold) return;
   const user = S.session?.user;
-  document.getElementById("topright").innerHTML = user ? `<span class="muted small">${esc(user.email)}</span> &nbsp; <button data-act="logout">Déconnexion</button>` : "";
+  document.getElementById("topright").innerHTML = langToggle() + (user ? ` &nbsp; <span class="muted small">${esc(user.email)}</span> &nbsp; <button data-act="logout">Déconnexion</button>` : "");
   const tm = document.getElementById("topmid"), inG = /^#\/game\//.test(location.hash) && S.G && S.G.game.phase !== "lobby";
   if (tm) tm.innerHTML = user && inG ? waitBar() : "";
   document.body.classList.toggle("withsteps", !!(user && inG));
   const landing = !user && !/^#\/(login|join\/)/.test(location.hash);
   document.body.classList.toggle("landing", landing);
-  if (!user) return void ($app.innerHTML = landing ? landingView() : authView());
+  if (!user) { $app.innerHTML = landing ? landingView() + (S.view.lpr ? landRulesPop() : "") : authView(); if (S.view.lpr && S.view.rq) setTimeout(rulesFilter, 0); return; }
   const ms0 = [...document.querySelectorAll(".mscroll")].map((e) => e.scrollTop), pb0 = document.querySelector(".popbody"), pst = pb0 ? pb0.scrollTop : 0, pq0 = document.activeElement?.id === "rulesq";
   const m = location.hash.match(/^#\/game\/(.+)$/);
   if (m && S.G && S.G.game.id === m[1]) $app.innerHTML = gameView();
@@ -346,6 +347,10 @@ function render() {
   if (pq0) { const q = document.getElementById("rulesq"); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
 }
 
+const langToggle = () => `<span class="lp-lang"><button class="${getLang() === "fr" ? "on" : ""}" data-act="lplang" data-l="fr">FR</button><button class="${getLang() === "en" ? "on" : ""}" data-act="lplang" data-l="en">EN</button></span>`;
+function landRulesPop() {
+  return `<div class="popback" data-act="lpclose"><div class="pop rules" data-act="noop"><div class="row sp pophead"><h2>📖 Règles du jeu</h2><button class="ghost" data-act="lpclose">✕ Fermer</button></div><div class="popbody">${rulesBody()}</div></div></div>`;
+}
 function centerActbar() {
   const mc = document.querySelector(".mainc");
   if (mc) { const r = mc.getBoundingClientRect(); document.documentElement.style.setProperty("--abx", Math.round(r.left + r.width / 2) + "px"); }
@@ -503,7 +508,7 @@ function todoLine() {
 // Règles : recherche (le filtre est appliqué au rendu, puis en direct pendant la frappe)
 const rnorm = (t) => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 function rulesBody() {
-  const q = rnorm(S.view.rq || "").trim(), g = GUIDE[S.G.game.phase];
+  const q = rnorm(S.view.rq || "").trim(), g = S.G ? GUIDE[S.G.game.phase] : null;
   const secs = RULES_SECTIONS.map((r) => `<section class="rsec" id="r-${r.id}" data-t="${esc(rnorm(r.title + " " + r.html.replace(/<[^>]+>/g, " ")))}" ${q && !rnorm(r.title + " " + r.html.replace(/<[^>]+>/g, " ")).includes(q) ? 'hidden' : ""}><h3>${r.ico} ${r.title}</h3>${r.html}</section>`).join("");
   return `<div class="rsearch"><input id="rulesq" type="search" placeholder="🔎 Rechercher une règle (lien, blessure, VAR, salaire…)" value="${esc(S.view.rq || "")}" autocomplete="off"><span id="rcount" class="muted small"></span></div>
     <div class="rtoc">${RULES_SECTIONS.map((r) => `<span class="rchip" data-act="rgo" data-id="${r.id}">${r.ico} ${r.title.replace(/^(Intersaison \d — |Le match, étape \d : )/, "")}</span>`).join("")}</div>
@@ -512,7 +517,7 @@ function rulesBody() {
 }
 function rulesFilter() {
   const q = rnorm(S.view.rq || "").trim(); let n = 0;
-  document.querySelectorAll("#rsecs .rsec").forEach((s) => { const ok = !q || s.dataset.t.includes(q); s.hidden = !ok; if (ok) n++; });
+  document.querySelectorAll("#rsecs .rsec").forEach((s) => { const ok = !q || (isEn() ? rnorm(s.textContent) : s.dataset.t).includes(q); s.hidden = !ok; if (ok) n++; });
   document.querySelectorAll(".rtoc .rchip").forEach((a) => (a.hidden = !!q && document.getElementById("r-" + a.dataset.id)?.hidden));
   const none = document.getElementById("rnone"); if (none) none.hidden = n > 0;
   const c = document.getElementById("rcount"); if (c) c.textContent = q ? `${n} section(s)` : "";
@@ -1888,11 +1893,11 @@ const A = {
   }),
   refreshrooms: () => loadRooms(),
   joinpub: (el) => run(async () => { const r = await api({ action: "join_game", code: el.dataset.code, displayName: val("j-name"), clubName: val("j-club") }); location.hash = "#/game/" + r.gameId; }),
-  copylink: () => { const u = inviteLink(); (navigator.clipboard?.writeText(u) || Promise.reject()).then(() => toast("Lien d'invitation copié ✓"), () => prompt("Copie ce lien :", u)); },
+  copylink: () => { const u = inviteLink(); (navigator.clipboard?.writeText(u) || Promise.reject()).then(() => toast("Lien d'invitation copié ✓"), () => prompt(tr("Copie ce lien :"), u)); },
   sharelink: () => { const u = inviteLink(); if (navigator.share) navigator.share({ title: "SuperManager", text: "Rejoins mon salon SuperManager !", url: u }).catch(() => {}); else A.copylink(); },
   join: () => run(async () => { const r = await api({ action: "join_game", code: val("j-code"), password: val("j-pw"), displayName: val("j-name"), clubName: val("j-club") }); location.hash = "#/game/" + r.gameId; }),
   delgame: (el) => run(async () => {
-    if (!confirm(`Supprimer définitivement la partie ${el.dataset.code} ?\n\nLes clubs, joueurs, matchs et le journal seront effacés pour tous les managers. Cette action est irréversible.`)) return;
+    if (!confirm(tr(`Supprimer définitivement la partie ${el.dataset.code} ? Les clubs, joueurs, matchs et le journal seront effacés pour tous les managers. Cette action est irréversible.`))) return;
     const { data, error } = await sb.from("supermanager_games").delete().eq("id", el.dataset.id).select("id");
     if (error) throw new Error(error.message);
     if (!data?.length) throw new Error("Suppression refusée : seul le créateur de la partie peut la supprimer.");
@@ -2072,7 +2077,9 @@ const A = {
   vnext: () => { if (V.rolling) return; if (V.stage >= 8) return closeViewer(); gotoStage(V.stage + 1); },
   vskip: () => gotoStage(8),
   vclose: () => closeViewer(),
-  lplang: (el) => { setLandingLang(el.dataset.l); render(); },
+  lplang: (el) => { setLang(el.dataset.l); render(); setTimeout(() => { if (S.view.rq) rulesFilter(); }, 0); },
+  lprules: () => { S.view.lpr = true; render(); },
+  lpclose: () => { S.view.lpr = false; render(); },
   lpgo: (el) => { document.getElementById(el.dataset.id)?.scrollIntoView({ behavior: "smooth", block: "start" }); },
   rgo: (el) => { document.getElementById("r-" + el.dataset.id)?.scrollIntoView({ behavior: "smooth", block: "start" }); },
 };
@@ -2137,6 +2144,7 @@ async function route() {
   else { unsubscribe(); S.G = null; S.home = null; render(); await loadHome(); loadRooms(); }
 }
 window.addEventListener("hashchange", route);
+initI18n();
 sb.auth.onAuthStateChange((_ev, session) => { S.session = session; route(); });
 sb.auth.getSession().then(({ data }) => { S.session = data.session; route(); });
 

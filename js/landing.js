@@ -1,4 +1,5 @@
 // Page d'accueil publique (avant connexion) — bilingue FR / EN
+import { getLang } from "./i18n.js";
 const T = {
   fr: {
     nav: ["Le jeu", "Une saison", "Ton club", "Le match", "Mercato", "Salons"],
@@ -116,15 +117,8 @@ const T = {
   },
 };
 
-export function landingLang() {
-  let l = null; try { l = localStorage.getItem("sm_lang"); } catch {}
-  if (l === "fr" || l === "en") return l;
-  return (navigator.language || "fr").toLowerCase().startsWith("fr") ? "fr" : "en";
-}
-export function setLandingLang(l) { try { localStorage.setItem("sm_lang", l); } catch {} document.documentElement.lang = l; }
-
 export function landingView() {
-  const lang = landingLang(), t = T[lang], ids = ["jeu", "saison", "club", "match", "mercato", "salons"];
+  const lang = getLang(), t = T[lang], ids = ["jeu", "saison", "club", "match", "mercato", "salons"];
   const feat = (a) => a.map(([i, h, p]) => `<div class="lp-card"><div class="lp-ico">${i}</div><h3>${h}</h3><p>${p}</p></div>`).join("");
   return `<div class="lp">
     <nav class="lp-nav"><a class="lp-brand" href="#/">⚽ SuperManager</a>
@@ -144,6 +138,6 @@ export function landingView() {
     <section id="lp-mercato"><h2>${t.k_h}</h2><div class="lp-grid4">${feat(t.k)}</div></section>
     <section id="lp-salons" class="lp-room"><h2>${t.r_h}</h2><p class="lp-sub">${t.r_p}</p></section>
     <section class="lp-final"><h2>${t.f_h}</h2><p class="lp-sub">${t.f_p}</p><a href="#/login"><button class="primary big">${t.login}</button></a>
-      <p class="lp-small"><a href="https://github.com/iamtsuba/SuperManager/blob/main/RULES.md" target="_blank" rel="noopener">${t.rules}</a></p></section>
+      <p class="lp-small"><button class="big" data-act="lprules">📖 ${t.rules}</button></p></section>
     <footer class="lp-foot">${t.foot}</footer></div>`;
 }
