@@ -345,13 +345,15 @@ function placeGoalNote() {
   if (!box) return;
   if (!pt) { box.style.display = "none"; return; }
   const r = pt.getBoundingClientRect();
-  box.style.display = ""; box.style.left = Math.round(r.left + r.width / 2) + "px"; box.style.top = Math.round(r.bottom - 12) + "px";
+  box.style.display = "flex"; box.style.left = Math.round(r.left + r.width / 2) + "px"; box.style.top = Math.round(r.bottom - 12) + "px";
 }
 function goalNote(title, text, up) {
   let box = document.getElementById("goalnote");
   if (!box) { box = document.createElement("div"); box.id = "goalnote"; document.body.appendChild(box); }
+  box.style.cssText += ";position:fixed;transform:translate(-50%,-100%);z-index:2000;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none";
   const el = document.createElement("div");
   el.className = "gn" + (up ? "" : " gnvar");
+  el.style.cssText = `display:flex;flex-direction:column;align-items:center;gap:2px;min-width:260px;max-width:420px;padding:8px 18px;border-radius:10px;background:rgba(8,20,40,.96);border:2px solid ${up ? "#f6d21b" : "#e5484d"};color:#fff;text-align:center;box-shadow:0 6px 22px rgba(0,0,0,.5)`;
   el.innerHTML = `<b>${title}</b><span>${esc(text)}</span>`;
   box.appendChild(el);
   placeGoalNote();
@@ -359,6 +361,7 @@ function goalNote(title, text, up) {
   setTimeout(() => el.remove(), 5000);
 }
 window.addEventListener("resize", () => placeGoalNote());
+window.__fmutGoalNote = goalNote;
 function render() {
   if (S.hold) return;
   try { goalWatch(); } catch {}
