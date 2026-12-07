@@ -1,0 +1,8 @@
+.git
+.gitignore
+node_modules
+supabase
+*.md
+wrangler.jsonc
+.assetsignore
+.wrangler
