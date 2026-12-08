@@ -1241,6 +1241,7 @@ async function miniCancel(game: any, uid: string, offerId: string) {
   const o = M.offers.find((x: any) => x.id === offerId) ?? fail("Cette offre n'existe plus.");
   if (o.exile) fail("Ce joueur a demandé à partir : l'offre ne peut pas être retirée.");
   if (o.from !== uid && o.to !== uid) fail("Cette offre ne te concerne pas.");
+  if (o.to === uid && o.from !== uid) (M.refused ??= []).push({ from: o.from, pids: [...o.give.pids, ...o.want.pids], at: Date.now() }); // refus : l'émetteur ne la redemande pas
   M.offers = M.offers.filter((x: any) => x.id !== offerId);
   await saveGame(game);
 }
@@ -1320,6 +1321,7 @@ async function loanCancel(game: any, uid: string, id: string) {
   const R: any[] = (game.state.loanReqs ??= []);
   const r = R.find((x) => x.id === id) ?? fail("Cette demande n'existe plus.");
   if (r.from !== uid && r.owner !== uid && r.to !== uid) fail("Cette demande ne te concerne pas.");
+  if (r.from !== uid && game.state.mini) (game.state.mini.refused ??= []).push({ from: r.from, pids: [r.pid], loan: true, at: Date.now() });
   game.state.loanReqs = R.filter((x) => x.id !== id);
   await saveGame(game);
 }
@@ -1922,8 +1924,13 @@ function bestXI(roster: any[], only?: string) {
 }
 const xiScore = (roster: any[]) => bestXI(roster)?.score ?? 0;
 // Valeur (M€) d'une transaction pour un manager : gain de composition + valeur du banc (35 %) + argent
+// Équilibre de l'effectif par poste : cibles minimales (2 GK, 4 DEF, 4 MID, 3 ATT) et plafonds (3 GK, 8 DEF, 8 MID, 6 ATT). Une transaction ne doit pas l'aggraver.
+const SQ_MIN: Record<string, number> = { GK: 2, DEF: 4, MID: 4, ATT: 3 }, SQ_MAX: Record<string, number> = { GK: 3, DEF: 8, MID: 8, ATT: 6 };
+function sqBad(r: any[]) { let b = 0; for (const k of Object.keys(SQ_MIN)) { const n = r.filter((p) => p.position === k).length; b += Math.max(0, SQ_MIN[k] - n) + Math.max(0, n - SQ_MAX[k]); } return b; }
+const balWorse = (roster: any[], out: string[], inn: any[]) => sqBad(roster.filter((p) => !out.includes(p.id)).concat(inn)) > sqBad(roster);
 function dealGain(roster: any[], out: string[], inn: any[], money: number, smart: boolean) {
   const after = roster.filter((p) => !out.includes(p.id)).concat(inn);
+  if (sqBad(after) > sqBad(roster)) return -1e9;
   if (after.length < BOT_MIN || after.length > MAX_SQUAD || !after.some((p) => p.position === "GK")) return -1e9;
   if (!smart) return inn.reduce((s, p) => s + value(p.rating), 0) - roster.filter((p) => out.includes(p.id)).reduce((s, p) => s + value(p.rating), 0) + money;
   const b0 = bestXI(roster), b1 = bestXI(after);
@@ -2088,6 +2095,8 @@ function botProposals(game: any, g: any, gps: any[], pl: any[], M: any, quota: n
   const out: any[] = [], others = gps.filter((x) => x.user_id !== uid);
   const used = new Set<string>((M.offers as any[]).flatMap((o: any) => [...o.give.pids, ...o.want.pids]));
   const budget = Number(g.budget);
+  const refused = new Set<string>(((M.refused ?? []) as any[]).filter((r) => r.from === uid && !r.loan).flatMap((r) => r.pids));
+  for (const id of refused) used.add(id);
   const smartAll = sm(game);
   if (smartAll) {
     const base = xiScore(mine), rsv = reserveOf(pl, uid, true);
@@ -2126,14 +2135,14 @@ function botProposals(game: any, g: any, gps: any[], pl: any[], M: any, quota: n
     // Vente à tous d'un joueur de banc quand l'effectif déborde ou que la trésorerie est juste
     if (out.length < quota && (mine.length >= MAX_SQUAD - 2 || budget < rsv) && !(M.offers as any[]).some((o: any) => o.from === uid && !o.to)) {
       const xi = new Set<string>(bestXI(mine)?.ids ?? []);
-      const s = mine.filter((p) => !xi.has(p.id) && tradable(p) && !used.has(p.id) && p.position !== "GK" && p.rating >= 4).sort((a, b) => b.rating - a.rating)[0];
+      const s = mine.filter((p) => !xi.has(p.id) && tradable(p) && !used.has(p.id) && p.position !== "GK" && p.rating >= 4 && !balWorse(mine, [p.id], [])).sort((a, b) => b.rating - a.rating)[0];
       if (s) out.push({ to: null, give: { pids: [s.id], money: 0 }, want: { pids: [], money: Math.ceil(value(s.rating) * 1.1) } });
     }
   } else {
     // Mode basique : une offre au prix de la carte pour un joueur pris au hasard (sans analyse du onze ni des finances)
     for (let i = 0; i < quota; i++) {
       const o = pickOne(others), p = pickOne(pl.filter((x) => x.owner_id === o.user_id && tradable(x) && !used.has(x.id) && x.rating >= 5));
-      if (!p || mine.length >= MAX_SQUAD) continue;
+      if (!p || mine.length >= MAX_SQUAD || balWorse(mine, [], [p])) continue;
       const price = Math.ceil(value(p.rating) * 1.1);
       if (price > budget) continue;
       out.push({ to: o.user_id, give: { pids: [], money: price }, want: { pids: [p.id], money: 0 } }); used.add(p.id);
@@ -2167,6 +2176,7 @@ function loanEval(game: any, r: any, uid: string, gps: any[], pl: any[]) {
   const rO = pl.filter((x) => x.owner_id === owner), rB = pl.filter((x) => x.owner_id === borrower), keep = rO.filter((x) => x.id !== p.id);
   if (keep.length < BOT_MIN || !keep.some((x) => x.position === "GK") || rB.length >= MAX_SQUAD) return { ok: false, why: "effectif" };
   const smart = smKey(game, r.id), bonus = game.phase === "mini" ? 1 : 2, price = Number(r.price) || 0;
+  if (uid === borrower ? balWorse(rB, [], [p]) : balWorse(rO, [p.id], [])) return { ok: false, why: "équilibre de l'effectif" };
   const Bg = gps.find((g) => g.user_id === borrower);
   if (uid === borrower && r.kind === "oblig" && Number(Bg.budget) - price < reserveOf(pl, uid, smart)) return { ok: false, why: "finances" };
   const { gB, gO } = loanGains(p, r.kind, price, rO, rB, bonus, smart);
@@ -2178,13 +2188,14 @@ function botLoanProposals(game: any, g: any, gps: any[], pl: any[], quota: numbe
   useLv(game, g.user_id);
   const uid = g.user_id, mine = pl.filter((p) => p.owner_id === uid), bonus = game.phase === "mini" ? 1 : 2, out: any[] = [];
   const loaned = loanedIds(game), exiled = exileIds(game), reqs: any[] = game.state.loanReqs ?? [];
-  const used = new Set<string>(reqs.filter((r) => r.from === uid).map((r) => r.pid));
+  const used = new Set<string>(reqs.filter((r) => r.from === uid).map((r) => r.pid).concat(((game.state.mini?.refused ?? []) as any[]).filter((r) => r.from === uid && r.loan).flatMap((r) => r.pids)));
   const ok = (p: any) => !loaned.has(p.id) && !exiled.has(p.id) && !p.banned && !used.has(p.id);
   const kinds = (v: number): [string, number][] => [["none", 0], ["option", Math.ceil(v * 1.3)], ["oblig", Math.ceil(v * 1.15)], ["oblig", Math.ceil(v * 1.4)]];
   const rsv = reserveOf(pl, uid, true);
   const tryDeal = (p: any, rO: any[], rB: any[], lend: boolean) => {
     for (const [kind, price] of kinds(value(boosted(p, bonus).rating))) {
       if (!lend && kind === "oblig" && Number(g.budget) - price < rsv) continue;
+      if (lend ? balWorse(rO, [p.id], []) : balWorse(rB, [], [p])) return null;
       const { gB, gO } = loanGains(p, kind, price, rO, rB, bonus, true), gMe = lend ? gO : gB, gThem = lend ? gB : gO;
       if (gMe >= 1.5 && gThem >= gMe) return { kind, price };
     }

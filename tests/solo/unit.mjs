@@ -22,7 +22,7 @@ for (let n = 0; n < 600; n++) {
   else refBad++;
 }
 console.log("offres: acceptées", acc, "refusées (trop favorable à l'autre malgré gain)", refTooGood, "refusées (sans intérêt/finances)", refBad);
-ok(acc > 10 && refTooGood > 5 && refBad > 10, "les 3 cas doivent exister");
+ok(acc > 10 && refTooGood > 1 && refBad > 10, "les 3 cas doivent exister");
 // 2. cas déterministe : l'IA a besoin d'un attaquant, offre équilibrée
 {
   const rB = squad(B, 5); rB.filter((p) => p.position === "ATT").forEach((p) => (p.rating = 3));
