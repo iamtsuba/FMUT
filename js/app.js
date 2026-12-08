@@ -377,7 +377,7 @@ function render() {
   const user = S.session?.user;
   document.getElementById("topright").innerHTML = user ? `<a href="#/"><button class="iconbtn" title="Accueil">🏠</button></a><button class="iconbtn" data-act="setopen" title="Paramètres">⚙️</button>` : langToggle();
   const sp = document.getElementById("setpop");
-  const spHtml = !user ? "" : S.pseudo === "" ? pseudoPop() : S.view.jp ? joinPop() : S.view.set ? settingsPop() : "";
+  const spHtml = !user ? "" : S.pseudo === "" ? pseudoPop() : S.view.jp ? joinPop() : S.view.set ? settingsPop() : S.view.popup === "rules" && S.G && /^#\/game\//.test(location.hash) ? `<div class="popback" data-act="popclose"><div class="pop rules" data-act="noop"><div class="row sp pophead"><h2>📖 Règles du jeu</h2><button class="ghost" data-act="popclose">✕ Fermer</button></div><div class="popbody">${rulesBody()}</div></div></div>` : "";
   if (sp._h !== spHtml) { sp.innerHTML = spHtml; sp._h = spHtml; if (spHtml && (S.pseudo === "" || S.view.jp)) setTimeout(() => document.getElementById(S.pseudo === "" ? "ps-in" : "jp-club")?.focus(), 0); }
   let rb = document.getElementById("rulesbtn");
   if (!rb) { rb = document.createElement("button"); rb.id = "rulesbtn"; rb.title = "Règles du jeu"; rb.textContent = "📖"; rb.dataset.act = "setrules"; rb.addEventListener("click", onClick); document.body.appendChild(rb); }
@@ -640,7 +640,7 @@ function popupBox() {
   const F = S.G.game.phase === "finance" ? S.G.game.state.finance : null;
   if (F?.stage === "sell" && F.need.includes(UID()) && !F.sold[UID()]) return forcedSellBox();
   const k = S.view.popup;
-  if (!k) return "";
+  if (!k || k === "rules") return "";
   let title = "", body = "";
   if (k === "rules") {
     title = "📖 Règles du jeu";
