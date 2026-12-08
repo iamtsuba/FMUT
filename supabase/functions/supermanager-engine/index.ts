@@ -1468,7 +1468,11 @@ async function resolvePhase(game: any) {
         const worked = nr !== before, paid = worked ? cost : r2(cost / 2);
         g.budget = r2(Number(g.budget) - paid); await led(game, g, -paid, `Entraînement de ${p.name}${worked ? "" : " (sans progrès, 50 %)"}`);
         const upd: any = { rating: nr };
-        if (p.ratings) { p.ratings = { ...p.ratings, [p.position]: nr }; upd.ratings = p.ratings; }
+        if (p.ratings) { // le poste secondaire progresse avec le principal (même variation, entre 1 et 10)
+          const nrs: Record<string, number> = { ...p.ratings, [p.position]: nr };
+          if (nr !== before) for (const k of Object.keys(nrs)) if (k !== p.position && nrs[k] > 0) nrs[k] = Math.min(10, Math.max(1, nrs[k] + (nr - before)));
+          p.ratings = nrs; upd.ratings = nrs;
+        }
         await must(admin.from(T.pl).update(upd).eq("id", p.id));
         await log(`Entraînement : ${p.name} (${g.club_name}) \ud83c\udfb2 ${d1}+${d2} = ${t} \u2192 ${!worked ? "aucun progrès" : (nr > before ? "+" : "") + (nr - before)} (note ${before} \u2192 ${nr}, \u2212${paid} M\u20ac${worked ? "" : " · 50 %"}).`);
         pushEvent(game, g.user_id, "Entraînement", [], [g.user_id]);

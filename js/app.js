@@ -1249,7 +1249,7 @@ function matchEditor(locked = false) {
     const dp = p && p.position !== pos ? p.rating - effR(p, pos) : 0;
     const pen = p && p.position !== pos && !(p.ratings?.[pos] > 0) ? `<span class="pen">${p.ratings ? "hors poste : 0" : `hors poste −${dp}`}</span>` : "";
     const zz = "";
-    const cb = capB && p && p.id === S.ui.captain ? `<span class="capb">C</span>` : "";
+    const cb = capB && p && p.id === S.ui.captain ? `<span class="capb" data-drag="cap:0" title="Capitaine +${capB} : glisse le C sur un autre joueur du terrain pour changer de capitaine">C</span>` : "";
     return `<div class="tok" data-lk="E:${LK(line, i)}" data-drop="${line}:${i}" style="left:${x}%;top:${y}%${zz}">${cb}${pen}${inner}</div>`;
   };
   const toks = [tok("gk", 0, 1), ...L.def.map((_, i) => tok("def", i, F[0])), ...L.mid.map((_, i) => tok("mid", i, F[1])), ...L.att.map((_, i) => tok("att", i, F[2]))].join("");
@@ -1261,7 +1261,7 @@ function matchEditor(locked = false) {
   const capP = capB ? get(S.ui.captain) : null;
   const capCard = capB ? `<div class="card capslot" data-drop="cap:0"><div class="caph">🎖️ Capitaine <span class="pill ok">+${capB}</span></div>${capP ? `<div class="capp"><b>${esc(surname(capP.name))}</b><span>${capP.position} · ${capP.rating} → <b class="gold">${capP.rating + capB}</b></span></div>` : `<div class="capp muted">—</div>`}<div class="muted small">Glisse ici un joueur du terrain pour le nommer capitaine.</div></div>` : "";
   return header + `<div class="fm3">
-    <div class="fm-l">${tactic}${capCard}${presetBox()}</div>
+    <div class="fm-l">${tactic}${presetBox()}</div>
     <div class="fm-m"><div class="card"><div class="row sp"><h2>Formation et composition</h2><div class="row"><div class="chips">${Object.keys(FORMS).map((f) => `<span class="chip ${f === S.ui.formation ? "on" : ""}" data-act="formation" data-f="${f}">${f}</span>`).join("")}</div><button data-act="autolineup">✨ Composition auto</button></div></div>
       <div class="help">Formation : défenseurs-milieux-attaquants. Clique sur un emplacement puis sur un remplaçant (ou glisse-dépose). Clique sur deux joueurs placés pour les échanger. Hors de son poste : pénalité.</div>
       <div class="pitch" style="margin:10px 0">${pitchLines()}${linksSvg({ gk: get(L.gk), def: L.def.map(get), mid: L.mid.map(get), att: L.att.map(get) }, S.ui.formation, EDIT_X, false, "E")}${toks}</div>
@@ -2273,7 +2273,8 @@ function doDrop(srcStr, dropStr) {
     else toast("Le capitaine doit être un joueur du terrain : glisse une carte placée sur le terrain.", true);
     render(); return;
   }
-  if (src[0] === "card") place(src[1], line, +i);
+  if (src[0] === "cap") { const id = getSlot(line, +i); if (id) S.ui.captain = id; }
+  else if (src[0] === "card") place(src[1], line, +i);
   else if (src[0] === "slot") { const a = getSlot(src[1], +src[2]), b = getSlot(line, +i); setSlot(src[1], +src[2], b ?? null); setSlot(line, +i, a ?? null); }
   render();
 }
