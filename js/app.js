@@ -1132,6 +1132,7 @@ function miniBoard() {
     <div class="mklegend small"><span class="mkbtn sale">Vente</span><span class="mkbtn oblig">Prêt + oblig.</span><span class="mkbtn option">Prêt + option</span><span class="mkbtn simple">Prêt simple</span></div>
     <div class="mscroll"><div class="mkgrid">${help.map(freeTile).join("")}${items.map(tile).join("") || (help.length ? "" : `<p class="muted">Aucune proposition ouverte à tous pour le moment.</p>`)}</div></div></div></div>`;
   const theirs = view ? pl.filter((p) => p.owner_id === view && !loaned.has(p.id)).sort(sortP) : [];
+  const theirB = view ? pl.filter((p) => p.owner_id === view && loaned.has(p.id)).sort(sortP) : [], theirL = view ? loansOf2.filter((l) => l.owner === view).map((l) => byId(l.pid)).filter(Boolean) : [];
   const loansOf2 = game.state.loans || [], lentOut = loansOf2.filter((l) => l.owner === UID()).map((l) => byId(l.pid)).filter(Boolean);
   const exSet = new Set((M0.offers || []).filter((o) => o.exile).flatMap((o) => o.give.pids));
   const exTile = (p) => `<div class="mktile loaned lent">${pcard(p, { size: "tiny" })}<span class="loanband">Veut<br>partir</span></div>`;
@@ -1139,7 +1140,7 @@ function miniBoard() {
   const mid = `<div class="mcol mmid"><div class="card"><div class="row sp"><h2>🧑‍🤝‍🧑 Mon équipe</h2><span class="muted small"><b>${M(g.budget)} M€</b> · ${myRoster().length}/22</span></div>
       <div class="mscroll"><div class="mkgrid">${mine.map((p) => exSet.has(p.id) ? exTile(p) : loaned.has(p.id) ? loanTile(p, false, clubName(loansOf2.find((l) => l.pid === p.id)?.owner)) : `<div class="mktile">${pchip(p, "mpick", u.give.has(p.id))}</div>`).join("")}${lentOut.map((p) => loanTile(p, true, clubName(p.owner_id))).join("")}</div></div></div>
     <div class="card"><h2>⚔️ Équipes adverses</h2><div class="chips">${others.map((x) => `<span class="chip ${view === x.user_id ? "on" : ""}" data-act="mview" data-id="${x.user_id}">${esc(x.club_name)}</span>`).join("")}</div>
-      <div class="mscroll"><div class="mkgrid">${theirs.map((p) => exSet.has(p.id) ? exTile(p) : `<div class="mktile">${pchip(p, "mpick", u.want.has(p.id))}</div>`).join("")}</div></div></div></div>`;
+      <div class="mscroll"><div class="mkgrid">${theirs.map((p) => exSet.has(p.id) ? exTile(p) : `<div class="mktile">${pchip(p, "mpick", u.want.has(p.id))}</div>`).join("")}${theirB.map((p) => loanTile(p, false, clubName(loansOf2.find((l) => l.pid === p.id)?.owner))).join("")}${theirL.map((p) => loanTile(p, true, clubName(p.owner_id))).join("")}</div></div></div></div>`;
   const nano = (id) => { const p = byId(id); return p ? pcard(p, { size: "nano" }) : ""; };
   const sideH = (x) => { const ids = x.pids || []; return `<span class="oside">${ids.map(nano).join("")}${x.money ? `<span class="omoney">${M(x.money)} M€</span>` : ""}${x.pill ? `<span class="pill mk-${MK[x.pill][0]}">${MK[x.pill][1]}${x.pill === "none" ? "" : " " + x.price + " M€"}</span>` : ""}${!ids.length && !x.money && !x.pill ? `<span class="muted">—</span>` : ""}</span>`; };
   const tagH = (uid) => `<span class="otag" title="${esc(clubName(uid))}"><span class="dot" style="background:${esc(gpOf(uid)?.color)}"></span>${esc(clubName(uid))}</span>`;
