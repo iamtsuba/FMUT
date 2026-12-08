@@ -1237,7 +1237,7 @@ function matchEditor(locked = false) {
   const tok = (line, i, n) => {
     const id = line === "gk" ? L.gk : L[line][i], { x, y } = slotXY(line, i, n, EDIT_X, S.ui.formation), isSel = S.ui.selSlot && S.ui.selSlot.line === line && S.ui.selSlot.i === i;
     const p = id ? get(id) : null, pos = LINE_POS[line];
-    const inner = p ? pcard(p, { size: "tiny", slot: pos, eff: effR(p, pos), act: "slot", drag: true, click: true, sel: isSel, data: { line, i, drag: `slot:${line}:${i}` } })
+    const inner = p ? pcard(p, { size: "tiny", slot: pos, eff: effR(p, pos), act: "slot", click: true, sel: isSel, data: { line, i, drag: `slot:${line}:${i}` } })
       : `<div class="slotempty ${isSel ? "sel" : ""}" data-act="slot" data-line="${line}" data-i="${i}" style="width:84px;height:116px"><div style="font-size:22px">＋</div>${pos}</div>`;
     const dp = p && p.position !== pos ? p.rating - effR(p, pos) : 0;
     const pen = p && p.position !== pos && !(p.ratings?.[pos] > 0) ? `<span class="pen">${p.ratings ? "hors poste : 0" : `hors poste −${dp}`}</span>` : "";
@@ -1261,7 +1261,7 @@ function matchEditor(locked = false) {
       <div class="linebar">${["def", "mid", "att"].map((k) => `<div class="bar"><div class="muted small">Puissance ${LINE_NAME[k]}</div><div class="v">${pw[k].toFixed(1)}</div><div class="t"><i style="width:${Math.min(100, (pw[k] / maxP) * 100)}%"></i></div></div>`).join("")}</div>
       ${injured.length ? `<p class="bad small">🩹 Indisponibles : ${injured.map((p) => `${esc(p.name)} (${p.injured} match)`).join(", ")}</p>` : ""}</div></div>
     <div class="fm-r"><div class="card bench"><h3>Remplaçants (${bench.length})</h3>
-        <div class="cards" style="margin-top:10px">${bench.map((p) => pcard(p, { size: "tiny", click: p.injured <= 0, act: "card", data: { id: p.id, drag: `card:${p.id}` }, drag: p.injured <= 0, sel: S.ui.selCard === p.id })).join("") || `<span class="muted small">Tous tes joueurs sont sur le terrain.</span>`}</div></div>
+        <div class="cards" style="margin-top:10px">${bench.map((p) => pcard(p, { size: "tiny", click: p.injured <= 0, act: "card", data: { id: p.id, drag: `card:${p.id}` }, sel: S.ui.selCard === p.id })).join("") || `<span class="muted small">Tous tes joueurs sont sur le terrain.</span>`}</div></div>
       ${staffBox(g)}</div></div>
     <div class="actbar">${locked ? `<span class="muted small">🔒 Choix validés : clique sur « Modifier mes choix » (en haut) pour les changer.</span>` : game.phase === "match" ? readyBtn("3 · Valider ma composition", !valid || staffTotal() > Number(g.budget)) : `<span class="muted small">Composition préparée : tu la valideras avant ton prochain match.</span>`} ${valid ? "" : `<span class="bad small"> Il faut 11 joueurs différents sur le terrain.</span>`}</div>`;
 }
@@ -2249,14 +2249,18 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === " " || e.key === "Enter" || e.key === "ArrowRight") { e.preventDefault(); A.vnext(); }
 });
 // Glisser-déposer pour la composition
-$app.addEventListener("dragstart", (e) => { const el = e.target.closest("[data-drag]"); if (el) e.dataTransfer.setData("text/plain", el.dataset.drag); });
+$app.addEventListener("dragstart", (e) => { if (e.target.closest?.("[data-drag]")) e.preventDefault(); }); // le glisser est géré au pointeur (voir plus bas)
 $app.addEventListener("dragover", (e) => { const t = e.target.closest("[data-drop]"); if (t) { e.preventDefault(); if (t.classList.contains("capslot")) t.classList.add("over"); } });
 $app.addEventListener("dragleave", (e) => e.target.closest?.(".capslot")?.classList.remove("over"));
 $app.addEventListener("drop", (e) => {
   const t = e.target.closest("[data-drop]");
   if (!t) return;
   e.preventDefault();
-  const [line, i] = t.dataset.drop.split(":"), src = e.dataTransfer.getData("text/plain").split(":");
+  doDrop(e.dataTransfer.getData("text/plain"), t.dataset.drop);
+});
+// Dépose une carte (« card:id ») ou un joueur placé (« slot:ligne:i ») sur un poste (« ligne:i ») ou sur la case capitaine (« cap:0 »)
+function doDrop(srcStr, dropStr) {
+  const [line, i] = dropStr.split(":"), src = srcStr.split(":");
   if (line === "cap") {
     if (src[0] === "slot") { const id = getSlot(src[1], +src[2]); if (id) S.ui.captain = id; }
     else toast("Le capitaine doit être un joueur du terrain : glisse une carte placée sur le terrain.", true);
@@ -2265,7 +2269,45 @@ $app.addEventListener("drop", (e) => {
   if (src[0] === "card") place(src[1], line, +i);
   else if (src[0] === "slot") { const a = getSlot(src[1], +src[2]), b = getSlot(line, +i); setSlot(src[1], +src[2], b ?? null); setSlot(line, +i, a ?? null); }
   render();
+}
+// Glisser-déposer « au pointeur » (souris et tactile) pour la composition : plus fiable que le glisser natif du navigateur
+const DP = { src: null, el: null, on: false, ghost: null, sx: 0, sy: 0, over: null, sup: false };
+$app.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0 || e.target.closest?.(".lockform")) return;
+  const el = e.target.closest?.("[data-drag]");
+  if (!el) return;
+  DP.src = el.dataset.drag; DP.el = el; DP.sx = e.clientX; DP.sy = e.clientY; DP.on = false;
 });
+document.addEventListener("pointermove", (e) => {
+  if (!DP.src) return;
+  if (!DP.on) {
+    if (Math.hypot(e.clientX - DP.sx, e.clientY - DP.sy) < 6) return;
+    DP.on = true; DRAGGING = true; czHide();
+    const r = DP.el.getBoundingClientRect(), g = DP.el.cloneNode(true);
+    g.removeAttribute("data-act"); g.removeAttribute("data-drag");
+    g.style.cssText = `position:fixed;left:0;top:0;width:${r.width}px;height:${r.height}px;margin:0;pointer-events:none;opacity:.88;z-index:3000;transform-origin:center;box-shadow:0 10px 30px #000a`;
+    g._w = r.width; g._h = r.height; document.body.appendChild(g); DP.ghost = g; DP.el.style.opacity = ".35";
+  }
+  const g = DP.ghost; g.style.transform = `translate(${e.clientX - g._w / 2}px,${e.clientY - g._h / 2}px) scale(1.05)`;
+  const t = document.elementFromPoint(e.clientX, e.clientY)?.closest?.("[data-drop]");
+  if (DP.over !== t) { DP.over?.classList.remove("over"); t?.classList.add("over"); DP.over = t; }
+  e.preventDefault();
+}, { passive: false });
+function dpEnd(e, cancel) {
+  if (!DP.src) return;
+  const was = DP.on, src = DP.src;
+  if (was) {
+    DP.ghost?.remove(); DP.ghost = null; DP.over?.classList.remove("over"); DP.el.style.opacity = "";
+    const t = cancel ? null : document.elementFromPoint(e.clientX, e.clientY)?.closest?.("[data-drop]");
+    DRAGGING = false; DRAG_PEND = false;
+    DP.sup = true; setTimeout(() => (DP.sup = false), 0);
+    if (t) doDrop(src, t.dataset.drop); else render();
+  }
+  DP.src = null; DP.el = null; DP.on = false; DP.over = null;
+}
+document.addEventListener("pointerup", (e) => dpEnd(e, false));
+document.addEventListener("pointercancel", (e) => dpEnd(e, true));
+document.addEventListener("click", (e) => { if (DP.sup) { e.stopPropagation(); e.preventDefault(); } }, true);
 
 // ======================================================================
 //  Routage / session
