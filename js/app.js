@@ -2399,30 +2399,64 @@ new MutationObserver(_fixLater).observe(document.body, { childList: true, subtre
 window.addEventListener("resize", _fixLater);
 
 // Match : glisser un joueur sur un autre pour échanger leurs postes (les liens se recalculent)
-let LDRAG = null, BDRAG = null;
 const TOKSEL = '.livepitch .tok.lt[draggable="true"]';
-$viewer.addEventListener("dragstart", (e) => { const b = e.target.closest?.('.benchc[draggable="true"]'); if (b) { BDRAG = b.dataset.pid; LIVE.sub = null; try { e.dataTransfer.setData("text/plain", "bench"); e.dataTransfer.effectAllowed = "move"; } catch {} document.body.classList.add("benchdrag"); return; } const t = e.target.closest?.('.livepitch .tok.lt[draggable="true"]'); if (!t) return; LDRAG = { line: t.dataset.line, i: +t.dataset.i }; try { e.dataTransfer.setData("text/plain", "lt"); e.dataTransfer.effectAllowed = "move"; } catch {} });
-$viewer.addEventListener("dragover", (e) => { if ((LDRAG || BDRAG) && e.target.closest?.(TOKSEL)) e.preventDefault(); });
-$viewer.addEventListener("drop", (e) => {
-  const t = e.target.closest?.(TOKSEL);
-  if (t && BDRAG) {
-    e.preventDefault(); const sp = BDRAG; BDRAG = null; document.body.classList.remove("benchdrag");
-    const P = liveMine(); if (!liveOk(P) || P.stage === "done") return;
-    if (!myT()) return toast(notTurn(), true);
-    const S2 = P.side[UID()], p = liveSnapById(S2, t.dataset.pid), nb = S.G.pl.find((x) => x.id === sp), line = t.dataset.line, idx = +t.dataset.i;
-    if (S2.out?.[t.dataset.pid] === "red") return toast("Un joueur expulsé ne peut pas être remplacé.", true);
-    if (!subInfo(P, S2).ok) return toast(subInfo(P, S2).left <= 0 ? "Tu as déjà fait entrer tes 5 remplaçants." : "Tu as déjà utilisé tes 3 sessions de remplacements.", true);
-    askConfirm(`Remplacer ${p?.name} par ${nb?.name} ? (${subInfo(P, S2).left} remplaçant(s) · ${subInfo(P, S2).sess} session(s) restante(s))`, "Remplacer").then((ok) => { if (!ok) return; run(async () => { await api({ action: "live_sub", gameId: S.G.game.id, line, index: idx, playerId: sp }); await loadGame(S.G.game.id); }); });
-    return;
-  }
-  if (!t || !LDRAG) return; e.preventDefault();
-  const a = LDRAG, b = { line: t.dataset.line, i: +t.dataset.i }; LDRAG = null;
+// Remplacement par glisser : un remplaçant sur un titulaire du terrain
+function liveBenchDrop(sp, t) {
+  const P = liveMine(); if (!liveOk(P) || P.stage === "done") return;
+  if (!myT()) return toast(notTurn(), true);
+  const S2 = P.side[UID()], p = liveSnapById(S2, t.dataset.pid), nb = S.G.pl.find((x) => x.id === sp), line = t.dataset.line, idx = +t.dataset.i;
+  if (S2.out?.[t.dataset.pid] === "red") return toast("Un joueur expulsé ne peut pas être remplacé.", true);
+  if (!subInfo(P, S2).ok) return toast(subInfo(P, S2).left <= 0 ? "Tu as déjà fait entrer tes 5 remplaçants." : "Tu as déjà utilisé tes 3 sessions de remplacements.", true);
+  askConfirm(`Remplacer ${p?.name} par ${nb?.name} ? (${subInfo(P, S2).left} remplaçant(s) · ${subInfo(P, S2).sess} session(s) restante(s))`, "Remplacer").then((ok) => { if (!ok) return; run(async () => { await api({ action: "live_sub", gameId: S.G.game.id, line, index: idx, playerId: sp }); await loadGame(S.G.game.id); }); });
+}
+// Échange de postes par glisser : un titulaire sur un autre
+function liveSwapDrop(a, t) {
+  const b = { line: t.dataset.line, i: +t.dataset.i };
   if (a.line === b.line && a.i === b.i) return;
   { const P0 = liveMine(), S0 = P0?.side[UID()], L0 = S0?.lineup, at = (l, i) => (l === "gk" ? L0?.gk : L0?.[l]?.[i]); if (S0?.out && (S0.out[at(a.line, a.i)] === "red" || S0.out[at(b.line, b.i)] === "red")) return toast("Un joueur expulsé ne peut pas être déplacé.", true); }
   if (!myT()) return toast(notTurn(), true);
   run(async () => { await api({ action: "live_swap", gameId: S.G.game.id, line: a.line, index: a.i, line2: b.line, index2: b.i }); await loadGame(S.G.game.id); });
+}
+// Glisser « au pointeur » (souris et tactile) pendant le match
+const LP = { kind: null, bench: null, tok: null, el: null, on: false, ghost: null, sx: 0, sy: 0, over: null };
+$viewer.addEventListener("dragstart", (e) => { if (e.target.closest?.('.benchc[draggable="true"], .livepitch .tok.lt[draggable="true"]')) e.preventDefault(); });
+$viewer.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  const b = e.target.closest?.('.benchc[draggable="true"]'), t = !b && e.target.closest?.(TOKSEL);
+  if (!b && !t) return;
+  LP.kind = b ? "bench" : "tok"; LP.el = b || t; LP.on = false; LP.sx = e.clientX; LP.sy = e.clientY;
+  if (b) LP.bench = b.dataset.pid; else LP.tok = { line: t.dataset.line, i: +t.dataset.i };
 });
-$viewer.addEventListener("dragend", () => { LDRAG = null; BDRAG = null; document.body.classList.remove("benchdrag"); });
+document.addEventListener("pointermove", (e) => {
+  if (!LP.kind) return;
+  if (!LP.on) {
+    if (Math.hypot(e.clientX - LP.sx, e.clientY - LP.sy) < 6) return;
+    LP.on = true; DRAGGING = true; czHide();
+    if (LP.kind === "bench") { LIVE.sub = null; document.body.classList.add("benchdrag"); }
+    const r = LP.el.getBoundingClientRect(), g = LP.el.cloneNode(true);
+    g.removeAttribute("data-act"); g.removeAttribute("draggable");
+    g.style.cssText = `position:fixed;left:0;top:0;width:${r.width}px;height:${r.height}px;margin:0;pointer-events:none;opacity:.88;z-index:3000;box-shadow:0 10px 30px #000a`;
+    g._w = r.width; g._h = r.height; document.body.appendChild(g); LP.ghost = g; LP.el.style.opacity = ".35";
+  }
+  const g = LP.ghost; g.style.transform = `translate(${e.clientX - g._w / 2}px,${e.clientY - g._h / 2}px) scale(1.05)`;
+  const t = document.elementFromPoint(e.clientX, e.clientY)?.closest?.(TOKSEL);
+  if (LP.over !== t) { LP.over?.classList.remove("over"); t?.classList.add("over"); LP.over = t; }
+  e.preventDefault();
+}, { passive: false });
+function lpEnd(e, cancel) {
+  if (!LP.kind) return;
+  const was = LP.on, kind = LP.kind, bench = LP.bench, tok = LP.tok;
+  if (was) {
+    LP.ghost?.remove(); LP.ghost = null; LP.over?.classList.remove("over"); LP.el.style.opacity = ""; document.body.classList.remove("benchdrag");
+    const t = cancel ? null : document.elementFromPoint(e.clientX, e.clientY)?.closest?.(TOKSEL);
+    DRAGGING = false; DP.sup = true; setTimeout(() => (DP.sup = false), 0);
+    if (t) { if (kind === "bench") liveBenchDrop(bench, t); else liveSwapDrop(tok, t); }
+    if (DRAG_PEND) { DRAG_PEND = false; render(); }
+  }
+  LP.kind = null; LP.el = null; LP.on = false; LP.over = null;
+}
+document.addEventListener("pointerup", (e) => lpEnd(e, false));
+document.addEventListener("pointercancel", (e) => lpEnd(e, true));
 
 // Effectif : ajustement fin après affichage (mesure réelle de la place disponible)
 const _fitSquad = () => requestAnimationFrame(() => {
