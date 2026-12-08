@@ -1132,7 +1132,7 @@ function miniBoard() {
     <div class="mklegend small"><span class="mkbtn sale">Vente</span><span class="mkbtn oblig">Prêt + oblig.</span><span class="mkbtn option">Prêt + option</span><span class="mkbtn simple">Prêt simple</span></div>
     <div class="mscroll"><div class="mkgrid">${help.map(freeTile).join("")}${items.map(tile).join("") || (help.length ? "" : `<p class="muted">Aucune proposition ouverte à tous pour le moment.</p>`)}</div></div></div></div>`;
   const theirs = view ? pl.filter((p) => p.owner_id === view && !loaned.has(p.id)).sort(sortP) : [];
-  const theirB = view ? pl.filter((p) => p.owner_id === view && loaned.has(p.id)).sort(sortP) : [], theirL = view ? loansOf2.filter((l) => l.owner === view).map((l) => byId(l.pid)).filter(Boolean) : [];
+  const theirB = view ? pl.filter((p) => p.owner_id === view && loaned.has(p.id)).sort(sortP) : [], theirL = view ? (S.G.game.state.loans || []).filter((l) => l.owner === view).map((l) => byId(l.pid)).filter(Boolean) : [];
   const loansOf2 = game.state.loans || [], lentOut = loansOf2.filter((l) => l.owner === UID()).map((l) => byId(l.pid)).filter(Boolean);
   const exSet = new Set((M0.offers || []).filter((o) => o.exile).flatMap((o) => o.give.pids));
   const exTile = (p) => `<div class="mktile loaned lent">${pcard(p, { size: "tiny" })}<span class="loanband">Veut<br>partir</span></div>`;
