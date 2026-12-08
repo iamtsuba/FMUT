@@ -2462,6 +2462,18 @@ function botLivePlan(game: any, pl: any[]): any[] {
           if (bench && eff(bench, line.toUpperCase()) > 0) { seq.push({ action: "live_sub", line, index: i, playerId: bench.id }); break; }
         }
       }
+      // remplacement tactique : un titulaire déjà engagé (grisé) cède sa place à un remplaçant frais, s'il apporte quelque chose à ce poste
+      if (!seq.length && S.subs < (smart ? MAX_SUBS : 2) && (smart || rnd(3) === 0) && canSub(P, uid, pl)) {
+        const inL = new Set<string>(fieldIds(S));
+        let best: any = null;
+        for (const line of ["def", "mid", "att"] as const) S.lineup[line].forEach((id: string, i: number) => {
+          if (!S.spent.includes(id) || S.out?.[id]) return;
+          const bench = roster.filter((p: any) => p.injured <= 0 && !inL.has(p.id) && !S.spent.includes(p.id)).sort((a: any, b: any) => eff(b, line.toUpperCase()) - eff(a, line.toUpperCase()))[0];
+          const e = bench ? eff(bench, line.toUpperCase()) : 0;
+          if (bench && e > 0 && (!best || e > best.e)) best = { line, i, id: bench.id, e };
+        });
+        if (best) seq.push({ action: "live_sub", line: best.line, index: best.i, playerId: best.id });
+      }
       // carte Boost : sur le meilleur joueur encore disponible
       if (S.boost && !S.boost.used && (smart || (tier(game) >= 1 && rnd(3) === 0))) {
         const free = fieldIds(S).filter((id) => !S.spent.includes(id) && !S.out?.[id]).map((id) => byId.get(id)).filter(Boolean).sort((a: any, b: any) => b.rating - a.rating)[0];
