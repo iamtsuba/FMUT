@@ -321,6 +321,14 @@ setInterval(() => {
   if (left <= -0.4 && !mClosing) { mClosing = true; new Promise((r) => setTimeout(r, Math.random() * 700)).then(() => api({ action: "mercato_close", gameId: G.game.id })).catch(() => {}).finally(() => setTimeout(async () => { mClosing = false; if (S.G) await loadGame(S.G.game.id); }, 700)); }
 }, 250);
 setInterval(() => { if (S.chId && !V.open && document.visibilityState === "visible") loadGame(S.chId); }, 20000);
+// Partie solo : on invite régulièrement le moteur à faire jouer les managers IA
+let botBusy = false;
+setInterval(async () => {
+  const G = S.G;
+  if (botBusy || !G || !G.game.settings?.solo || G.game.status !== "active" || document.visibilityState !== "visible" || !/^#\/game\//.test(location.hash)) return;
+  botBusy = true;
+  try { const r = await api({ action: "bot_tick", gameId: G.game.id }); if (r.n > 0 && S.G && S.G.game.id === G.game.id) await loadGame(G.game.id); } catch {} finally { botBusy = false; }
+}, 2500);
 
 // ======================================================================
 //  Vues principales
@@ -441,7 +449,7 @@ function homeView() {
   const joinCode = (location.hash.match(/^#\/join\/(.+)$/) || [])[1] || "";
   const name = esc(S.pseudo || S.session.user.email.split("@")[0]);
   const ht = joinCode ? "join" : S.view.ht || (S.home && !S.home.length ? "create" : "mine");
-  const tabs = [["mine", "🎮 Mes parties"], ["rooms", "🌐 Salons publics"], ["create", "➕ Créer une partie"], ["join", "🔑 Rejoindre avec un code"]];
+  const tabs = [["mine", "🎮 Mes parties"], ["rooms", "🌐 Salons publics"], ["create", "➕ Créer une partie"], ["join", "🔑 Rejoindre avec un code"], ["solo", "🤖 Jouer en solo"]];
   const P = (k, html) => `<div class="hpanel ${ht === k ? "" : "off"}" data-hp="${k}">${html}</div>`;
   return `<div class="card homebox"><div class="tabs">${tabs.map(([k, l]) => `<button data-act="htab" data-k="${k}" class="${ht === k ? "on" : ""}">${l}</button>`).join("")}</div>
     ${P("mine", `
@@ -468,6 +476,22 @@ function homeView() {
         <div class="grid g3"><div><label>Code d'invitation</label><input id="j-code" maxlength="5" value="${esc(joinCode)}" style="text-transform:uppercase"></div>
         <div><label>Nom de ton club</label><input id="j-club" maxlength="28"></div></div>
         <div style="margin-top:10px"><label>Mot de passe (salon privé uniquement)</label><input id="j-pw" maxlength="32" autocomplete="off">
+    `)}
+    ${P("solo", `
+        <h2 style="margin:0 0 4px">🤖 Jouer en solo</h2>
+        <p class="muted small" style="margin-top:0">Tu affrontes 3 managers pilotés par l'IA : <b>Alexandre</b> (Football Champagne), <b>Thomas</b> (Les Manchots Empereurs) et <b>David</b> (Team OG). Ils draftent, s'entraînent, négocient au mini‑mercato et au mercato, enchérissent le dernier jour et jouent leurs matchs comme un vrai manager.</p>
+        <div class="grid g2"><div><label>Niveau de l'IA</label><select id="s-ai">
+          <option value="weak">🟢 Faible — 25 % des règles exploitées</option>
+          <option value="medium" selected>🟡 Moyen — 50 % des règles exploitées</option>
+          <option value="strong">🟠 Fort — 75 % des règles exploitées</option>
+          <option value="legend">🔴 Légendaire — 100 % des règles (très difficile à battre)</option></select></div>
+        <div><label>Nom de ton club (vide = au hasard)</label><input id="s-club" maxlength="28"></div></div>
+        <div class="grid g2" style="margin-top:10px"><div><label>Budget de départ (M€)</label><input id="s-budget" type="number" value="120" min="60" max="300"></div>
+        <div><label>Gloire à atteindre</label><input id="s-target" type="number" value="40" min="20" max="100"></div></div>
+        <div style="margin-top:10px"><label>Mode de jeu</label><select id="s-real"><option value="0">Joueurs fictifs</option><option value="1">Joueurs réels</option></select></div>
+        <div id="s-champ-wrap" style="margin-top:10px;display:none"><label>Championnats (un ou plusieurs)</label><div id="s-champ" class="champlist"><span class="muted small">Chargement…</span></div></div>
+        <p class="muted small">À chaque décision, l'IA applique sa stratégie complète avec une probabilité égale à son niveau (25 / 50 / 75 / 100 %) ; le reste du temps elle joue de façon basique.</p>
+        <p style="margin-top:14px"><button class="primary" data-act="solocreate">Lancer la partie solo</button></p>
     `)}</div>`;
 }
 
@@ -1980,6 +2004,11 @@ const A = {
     const r = await api({ action: "create_game", clubName: val("c-club"), settings: { roomName: val("c-room").trim(), visibility: val("c-vis"), password: val("c-pw"), maxPlayers: +val("c-max"), startBudget: +val("c-budget"), targetGloire: +val("c-target"), realPlayers: val("c-real") === "1", championships: val("c-real") === "1" ? [...document.querySelectorAll("#c-champ input:checked")].map((i) => i.value) : [] } });
     location.hash = "#/game/" + r.gameId;
   }),
+  solocreate: () => run(async () => {
+    const real = val("s-real") === "1";
+    const r = await api({ action: "create_game", clubName: val("s-club"), settings: { solo: true, ai: val("s-ai"), startBudget: +val("s-budget"), targetGloire: +val("s-target"), realPlayers: real, championships: real ? [...document.querySelectorAll("#s-champ input:checked")].map((i) => i.value) : [] } });
+    location.hash = "#/game/" + r.gameId;
+  }),
   refreshrooms: () => loadRooms(),
   joinpub: (el) => { S.view.jp = { code: el.dataset.code, name: el.dataset.name || "" }; render(); },
   copylink: () => { const u = inviteLink(); (navigator.clipboard?.writeText(u) || Promise.reject()).then(() => toast("Lien d'invitation copié ✓"), () => prompt(tr("Copie ce lien :"), u)); },
@@ -2189,8 +2218,9 @@ $app.addEventListener("change", (e) => { if (e.target.dataset.act === "toggle") 
 $app.addEventListener("change", (e) => { if (e.target.id === "lto") { loanSync(); const u = loanUi(); u.to = e.target.value; u.pid = null; render(); } else if (e.target.id === "lkind") { loanSync(); render(); } });
 $app.addEventListener("change", (e) => { if (e.target.id === "mto") { miniSync(); const u = mini(); u.to = e.target.value; u.want.clear(); u.pid = null; if (!u.to) u.dir = "lend"; render(); } });
 $app.addEventListener("change", async (e) => {
-  if (e.target.id !== "c-real") return;
-  const wrap = document.getElementById("c-champ-wrap"), sel = document.getElementById("c-champ");
+  if (e.target.id !== "c-real" && e.target.id !== "s-real") return;
+  const px = e.target.id === "s-real" ? "s" : "c";
+  const wrap = document.getElementById(px + "-champ-wrap"), sel = document.getElementById(px + "-champ");
   const real = e.target.value === "1";
   wrap.style.display = real ? "" : "none";
   if (!real || sel.dataset.loaded) return;
