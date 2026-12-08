@@ -236,7 +236,7 @@ button.danger{background:#5a1620;border-color:#a3303f;color:#ffd7dc}button.dange
 button.hot{border-color:var(--ok);color:#8be0a8;background:#12301f}
 .todoline{display:flex;gap:12px;align-items:center;background:#0f1d44;border:1px solid #3a5bb0;border-left:4px solid var(--gold);border-radius:10px;padding:8px 14px;margin-bottom:14px;font-size:15px}
 .todoline>span{font-size:24px}
-.popback{position:fixed;inset:0;background:#02050dd9;z-index:95;display:flex;align-items:center;justify-content:center;padding:24px}
+.popback{position:fixed;inset:0;background:#02050dd9;z-index:125;display:flex;align-items:center;justify-content:center;padding:24px}
 .pop{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:760px;width:100%;max-height:88vh;overflow:auto;padding:18px 24px}
 .pop .pophead{margin-bottom:8px}.pop .pophead h2{margin:0}
 .pop .rl{padding:4px 0;font-size:15px;border-bottom:1px solid var(--line)}
@@ -1032,3 +1032,7 @@ body.onhome main{height:calc(100vh - 56px);padding:16px 28px;box-sizing:border-b
 #goalnote .gn.gnvar b{color:#ff8a8f}
 #goalnote .gn span{font-size:15px;font-weight:700}
 @keyframes gnin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* Bouton fixe « Règles » : même style que le bouton du chat, à sa gauche */
+#rulesbtn{position:fixed;right:88px;bottom:22px;width:56px;height:56px;border-radius:50%;background:var(--acc);border:2px solid #fff3;font-size:26px;line-height:1;box-shadow:0 8px 24px #0009;cursor:pointer;padding:0;z-index:130}
+#rulesbtn[hidden]{display:none}

@@ -379,6 +379,9 @@ function render() {
   const sp = document.getElementById("setpop");
   const spHtml = !user ? "" : S.pseudo === "" ? pseudoPop() : S.view.jp ? joinPop() : S.view.set ? settingsPop() : "";
   if (sp._h !== spHtml) { sp.innerHTML = spHtml; sp._h = spHtml; if (spHtml && (S.pseudo === "" || S.view.jp)) setTimeout(() => document.getElementById(S.pseudo === "" ? "ps-in" : "jp-club")?.focus(), 0); }
+  let rb = document.getElementById("rulesbtn");
+  if (!rb) { rb = document.createElement("button"); rb.id = "rulesbtn"; rb.title = "Règles du jeu"; rb.textContent = "📖"; rb.dataset.act = "setrules"; document.body.appendChild(rb); }
+  rb.hidden = !(user && /^#\/game\//.test(location.hash) && S.G);
   const tm = document.getElementById("topmid"), inG = /^#\/game\//.test(location.hash) && S.G && S.G.game.phase !== "lobby";
   if (tm) tm.innerHTML = user && inG ? waitBar() : "";
   document.body.classList.toggle("withsteps", !!(user && inG));
@@ -2283,7 +2286,7 @@ const CZ = { cur: null, t: null };
 function czHide() { clearTimeout(CZ.t); CZ.cur = null; document.getElementById("cardzoom")?.remove(); document.querySelectorAll(".zblur").forEach((x) => x.classList.remove("zblur")); }
 document.addEventListener("mouseover", (e) => {
   const c = e.target.closest?.(".pcard");
-  if (!c || c.closest("#cardzoom") || c.closest("#dicefx") || c.closest(".cards.pool") || c.closest(".nozoom") || c.classList.contains("ghost")) { if (CZ.cur) czHide(); return; }
+  if (!c || c.closest("#cardzoom") || c.closest("#dicefx") || (c.closest(".cards.pool") && !c.closest(".mdl")) || c.closest(".nozoom") || c.classList.contains("ghost")) { if (CZ.cur) czHide(); return; }
   if (CZ.cur === c) return;
   czHide(); CZ.cur = c;
   CZ.t = setTimeout(() => {
@@ -2307,7 +2310,12 @@ document.addEventListener("mouseover", (e) => {
       z.className = "pz"; z.style.cssText = `left:${r.left + (r.width - w) / 2}px;top:${r.top + (r.height - h) / 2}px;width:${w}px;height:${h}px;font-size:${Math.min(w * 0.075, h / 18.7)}px`;
       mm.classList.add("zblur");
     }
-    const sc = !tk && !fm && !mm && (S.G?.game.phase === "scouting" || S.G?.game.phase === "deadline" || S.view.tab === "squad") && !c.closest(".pop") && document.querySelector(".lside .clubcard"); // Recrutement : carte agrandie dans la colonne de gauche, à la place des bâtiments
+    const dr = !tk && !fm && !mm && c.closest(".mdl .cards.pool") && document.querySelector(".mdl-right"); // Draft : carte agrandie par-dessus « Mon effectif », sans flouter l'arrière-plan
+    if (dr) {
+      const r = dr.getBoundingClientRect(), top = Math.max(r.top, 8), bot = Math.min(r.bottom, window.innerHeight - 8), w = Math.min(r.width, (bot - top) / 1.4), h = Math.min(w * 1.4, bot - top);
+      z.className = "pz"; z.style.cssText = `left:${r.left + (r.width - w) / 2}px;top:${top + (bot - top - h) / 2}px;width:${w}px;height:${h}px;font-size:${Math.min(w * 0.075, h / 18.7)}px`;
+    }
+    const sc = !tk && !fm && !mm && !dr && (S.G?.game.phase === "scouting" || S.G?.game.phase === "deadline" || S.view.tab === "squad") && !c.closest(".pop") && document.querySelector(".lside .clubcard"); // Recrutement : carte agrandie dans la colonne de gauche, à la place des bâtiments
     if (sc) {
       const cr = sc.getBoundingClientRect(), bc = [...document.querySelectorAll(".lside .bcard")], w = cr.width;
       const top = bc.length ? bc[0].getBoundingClientRect().top : cr.bottom + 10, h = bc.length ? bc[bc.length - 1].getBoundingClientRect().bottom - top : Math.min(w * 1.4, 420);
