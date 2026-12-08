@@ -370,8 +370,13 @@ function goalNote(title, text, up) {
 }
 window.addEventListener("resize", () => placeGoalNote());
 window.__fmutGoalNote = goalNote;
+let DRAGGING = false, DRAG_PEND = false;
+document.addEventListener("dragstart", () => { DRAGGING = true; });
+document.addEventListener("drop", () => { DRAGGING = false; }, true); // avant les gestionnaires de dépôt, qui re-dessinent
+document.addEventListener("dragend", () => { DRAGGING = false; if (DRAG_PEND) { DRAG_PEND = false; render(); } });
 function render() {
   if (S.hold) return;
+  if (DRAGGING) { DRAG_PEND = true; return; } // pas de re-dessin pendant un glisser-déposer (il l'annulerait)
   try { goalWatch(); } catch {}
   setTimeout(placeGoalNote, 0);
   const user = S.session?.user;
@@ -1519,6 +1524,7 @@ function maybeIntro(P) {
 }
 
 function renderLive() {
+  if (DRAGGING) { DRAG_PEND = true; return; }
   const P = liveMine() || liveWatch();
   if (!P) { V.liveHide = false; V.liveCache = ""; if (V.live) { V.live = false; if (!V.open) { $viewer.classList.remove("on"); $viewer.innerHTML = ""; } } return; }
   if (V.open) return;
