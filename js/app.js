@@ -475,7 +475,7 @@ function homeView() {
     ${P("join", `
         <div class="grid g3"><div><label>Code d'invitation</label><input id="j-code" maxlength="5" value="${esc(joinCode)}" style="text-transform:uppercase"></div>
         <div><label>Nom de ton club</label><input id="j-club" maxlength="28"></div></div>
-        <div style="margin-top:10px"><label>Mot de passe (salon privé uniquement)</label><input id="j-pw" maxlength="32" autocomplete="off">
+        <div style="margin-top:10px"><label>Mot de passe (salon privé uniquement)</label><input id="j-pw" maxlength="32" autocomplete="off"></div>
     `)}
     ${P("solo", `
         <h2 style="margin:0 0 4px">🤖 Jouer en solo</h2>
