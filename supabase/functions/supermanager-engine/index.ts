@@ -2124,7 +2124,7 @@ function botProposals(game: any, g: any, gps: any[], pl: any[], M: any, quota: n
       }
     }
     // Vente à tous d'un joueur de banc quand l'effectif déborde ou que la trésorerie est juste
-    if (out.length < quota && (mine.length >= MAX_SQUAD - 1 || budget < rsv)) {
+    if (out.length < quota && (mine.length >= MAX_SQUAD - 2 || budget < rsv) && !(M.offers as any[]).some((o: any) => o.from === uid && !o.to)) {
       const xi = new Set<string>(bestXI(mine)?.ids ?? []);
       const s = mine.filter((p) => !xi.has(p.id) && tradable(p) && !used.has(p.id) && p.position !== "GK" && p.rating >= 4).sort((a, b) => b.rating - a.rating)[0];
       if (s) out.push({ to: null, give: { pids: [s.id], money: 0 }, want: { pids: [], money: Math.ceil(value(s.rating) * 1.1) } });
@@ -2219,6 +2219,7 @@ function botLoanProposals(game: any, g: any, gps: any[], pl: any[], quota: numbe
         if (deal && gain > (best?.gain ?? 0.5)) best = { o, deal, gain };
       }
       if (best) { out.push({ action: "loan_request", dir: "lend", to: best.o.user_id, pid: p.id, kind: best.deal.kind, price: best.deal.price }); used.add(p.id); }
+      else if (tier(game) >= 2 && !reqs.some((r: any) => r.from === uid && r.owner === uid && !r.to)) { out.push({ action: "loan_request", dir: "lend", pid: p.id, kind: "none", price: 0 }); used.add(p.id); } // offre de prêt ouverte à tous
     }
   }
   return out;
@@ -2229,6 +2230,12 @@ function botMiniPlan(game: any, gps: any[], pl: any[], humansReady: boolean): an
   for (const g of gps.filter((x) => isBot(x.user_id))) {
     const uid = g.user_id, key = `${game.id}:${game.season}:${game.phase}:${game.round}:${uid}`, mem = memOf(key);
     useLv(game, uid);
+    // Cadence : toutes les ~2 minutes (réglable via settings.aiCycleMs, 0 = en continu), l'IA consulte le marché, répond aux offres/prêts et en poste de nouveaux.
+    // Elle enchaîne ses actions tant qu'elle en trouve, puis se rendort jusqu'au prochain cycle. Quand les humains ont fini, elle ne se fait plus attendre.
+    const cyc = Number(game.settings?.aiCycleMs ?? 120000), now = Date.now(), wait = cyc > 0 && !humansReady;
+    if (wait && mem.next && now < mem.next) continue;
+    if (cyc > 0 && mem.next && !mem.open) { mem.open = true; mem.proposed = false; mem.loans = false; }
+    const sleep = () => { if (wait) { mem.next = now + Math.round(cyc * (0.8 + 0.4 * Math.random())); mem.open = false; } };
     // 1. répondre aux offres (dirigées vers elle ou ouvertes à tous)
     let acted = false;
     for (const o of M.offers as any[]) {
@@ -2245,7 +2252,8 @@ function botMiniPlan(game: any, gps: any[], pl: any[], humansReady: boolean): an
       if (ev.ok) { acts.push({ bot: uid, bodies: [{ action: "loan_accept", id: r.id }] }); acted = true; break; }
       if (r.to === uid) { acts.push({ bot: uid, bodies: [{ action: "loan_cancel", id: r.id }], note: `${g.club_name} refuse la demande de prêt de ${clubOf(gps, r.from)} (${ev.why}).` }); acted = true; break; }
     }
-    if (acted || g.ready) continue;
+    if (acted) continue;
+    if (g.ready) { sleep(); continue; }
     // 2. coup de pouce (dernier du classement)
     const help: any[] = M.help?.by?.[uid] ?? [];
     if (help.length && sm(game)) {
@@ -2275,6 +2283,7 @@ function botMiniPlan(game: any, gps: any[], pl: any[], humansReady: boolean): an
       if (s && mine.length > BOT_MIN) { acts.push({ bot: uid, bodies: [{ action: "mini_sell", pids: [s.id] }] }); continue; }
     }
     // 5. terminé : seulement quand les humains ont fini (pour pouvoir répondre à leurs dernières offres)
+    sleep();
     if (humansReady) acts.push({ bot: uid, bodies: [{ action: "mini_done" }] });
   }
   return acts;

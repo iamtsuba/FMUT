@@ -140,3 +140,6 @@ Le manager qui ne joue pas la journée regarde le match ; **une fois par match**
 - Technique : les IA sont des comptes techniques (`b07a1e00-…`), leurs coups passent par le même moteur que ceux d'un joueur (`bot_tick`, appelé toutes les 2,5 s par le client) ; elles ne prêtent ni n'empruntent.
 
 - Prêts : les IA demandent, proposent, acceptent et refusent des prêts (même règle que les offres : gain pour elle ET pas plus avantageux pour l'autre), décident des options d'achat en fin de saison. Niveaux : Faible = stratégie basique (pas de cartes Staff/dés/VAR), Moyen +cartes/dés/VAR, Fort +remplacements, Légendaire = recherche plus large et aucun hasard.
+
+### Rythme des IA sur le marché des transferts
+Pendant le Mercato / Mini-Mercato, chaque IA consulte le marché environ toutes les 2 minutes : elle répond aux offres (dirigées ou ouvertes à tous) et aux prêts qui l'intéressent selon l'apport à son onze et ses finances, et poste de nouvelles offres (achats, ventes ouvertes, prêts ouverts). Dès que les humains ont terminé, elles ne se font plus attendre.
