@@ -500,7 +500,7 @@ function homeView() {
         <div><label>Gloire à atteindre</label><input id="s-target" type="number" value="40" min="20" max="100"></div></div>
         <div style="margin-top:10px"><label>Mode de jeu</label><select id="s-real"><option value="0">Joueurs fictifs</option><option value="1">Joueurs réels</option></select></div>
         <div id="s-champ-wrap" style="margin-top:10px;display:none"><label>Championnats (un ou plusieurs)</label><div id="s-champ" class="champlist"><span class="muted small">Chargement…</span></div></div>
-        <p class="muted small">À chaque décision, l'IA applique sa stratégie complète avec une probabilité égale à son niveau (25 / 50 / 75 / 100 %) ; le reste du temps elle joue de façon basique.</p>
+        <p class="muted small">Le niveau ne joue que sur les matchs (composition et jeu en direct : à chaque décision, l'IA applique sa stratégie complète avec une probabilité de 25 / 50 / 75 / 100 %). Partout ailleurs (draft, finances, entraînement, recrutement, offres, prêts, enchères…) les IA jouent toujours au meilleur de leurs moyens.</p>
         <p style="margin-top:14px"><button class="primary" data-act="solocreate">Lancer la partie solo</button></p>
     `)}</div>`;
 }

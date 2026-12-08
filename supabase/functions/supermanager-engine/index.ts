@@ -1902,8 +1902,10 @@ const isBot = (id: string | null | undefined) => !!id && BOTS.some((b) => b.id =
 const botUser = (id: string) => ({ id, email: `${id}@bots.fmut.invalid` });
 const AI_TIER: Record<string, number> = { weak: 0, medium: 1, strong: 2, legend: 3 };
 const useLv = (game: any, uid: string) => { game.__lv = game.settings?.aiLv?.[uid] ?? game.settings?.ai; }; // niveau du manager qui décide (aiLv : surcharge pour les tests)
-const aiP = (game: any) => AI_LEVELS[game.__lv ?? game.settings?.ai] ?? 0.5;
-const tier = (game: any) => AI_TIER[game.__lv ?? game.settings?.ai] ?? 1; // 0 Faible · 1 Moyen · 2 Fort · 3 Légendaire
+// Le niveau de l'IA n'agit que sur les MATCHS (composition et jeu en direct, phase « match ») : partout ailleurs (draft, finances, entraînement, recrutement, mercato, prêts, enchères…) l'IA joue au niveau maximal, comme un humain très à l'aise.
+const lvOf = (game: any) => (game.phase === "match" ? game.__lv ?? game.settings?.ai : "legend");
+const aiP = (game: any) => AI_LEVELS[lvOf(game)] ?? 0.5;
+const tier = (game: any) => AI_TIER[lvOf(game)] ?? 1; // 0 Faible · 1 Moyen · 2 Fort · 3 Légendaire
 const sm = (game: any) => rnd(1000) < aiP(game) * 1000; // décision « intelligente » ?
 const smKey = (game: any, key: string) => hashS(game.id + key) % 1000 < aiP(game) * 1000; // même décision à chaque évaluation
 const BOT_MIN = 13; // effectif plancher des IA pour leurs échanges volontaires (garde de quoi composer un onze malgré les blessés)
