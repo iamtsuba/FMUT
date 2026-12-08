@@ -880,7 +880,14 @@ async function liveSwap(game: any, uid: string, la: string, ia: number, lb: stri
   chk(la, ia); chk(lb, ib);
   const get = (l: string, i: number) => (l === "gk" ? L.gk : L[l][i]), set = (l: string, i: number, v: string) => { if (l === "gk") L.gk = v; else L[l][i] = v; };
   const a = get(la, ia), b = get(lb, ib);
-  if (P.side[uid].out?.[a] === "red" || P.side[uid].out?.[b] === "red") fail("Un joueur expulsé ne peut pas être déplacé.");
+  const sOut = P.side[uid].out ?? {};
+  if (sOut[a] === "red" || sOut[b] === "red") {
+    // Exception : un gardien expulsé laisse sa cage à un gardien (entré à la place d'un joueur de champ) ; l'expulsé passe à l'autre poste
+    const redId = sOut[a] === "red" ? a : b, otherId = redId === a ? b : a, redInGoal = L.gk === redId;
+    const o = (await getPlayers(game.id)).find((x: any) => x.id === otherId);
+    const nat = !!o && (o.position === "GK" || (o.ratings?.GK ?? 0) > 0);
+    if (!(redInGoal && nat && sOut[otherId] !== "red")) fail("Un joueur expulsé ne peut pas être déplacé.");
+  }
   set(la, ia, b); set(lb, ib, a);
   await liveAfter(game);
 }
@@ -2480,6 +2487,24 @@ function botLivePlan(game: any, pl: any[]): any[] {
           const inL = new Set<string>(fieldIds(S));
           const bench = roster.filter((p: any) => p.injured <= 0 && !inL.has(p.id) && !S.spent.includes(p.id)).sort((a: any, b: any) => eff(b, line.toUpperCase()) - eff(a, line.toUpperCase()))[0];
           if (bench && eff(bench, line.toUpperCase()) > 0) { seq.push({ action: "live_sub", line, index: i, playerId: bench.id }); break; }
+        }
+      }
+      // gardien absent (expulsé ou blessé) : il faut un gardien dans la cage
+      if (!seq.length && S.out?.[S.lineup.gk]) {
+        const isGk = (p: any) => p && (p.position === "GK" || (p.ratings?.GK ?? 0) > 0);
+        const fieldGk = (["def", "mid", "att"] as const).flatMap((line) => S.lineup[line].map((id: string, i: number) => ({ line, i, id }))).find((x) => !S.out?.[x.id] && isGk(byId.get(x.id)));
+        if (fieldGk) seq.push({ action: "live_swap", line: "gk", index: 0, line2: fieldGk.line, index2: fieldGk.i }); // un gardien déjà sur le terrain prend la cage
+        else if (canSub(P, uid, pl)) {
+          const inL = new Set<string>(fieldIds(S));
+          const bg = roster.filter((p: any) => p.injured <= 0 && !inL.has(p.id) && !S.spent.includes(p.id) && isGk(p)).sort((a: any, b: any) => eff(b, "GK") - eff(a, "GK"))[0];
+          if (bg) {
+            if (S.out[S.lineup.gk] !== "red") seq.push({ action: "live_sub", line: "gk", index: 0, playerId: bg.id }); // blessé : remplacement direct
+            else { // expulsé (non remplaçable) : le gardien entre à la place du joueur de champ le moins utile, puis prend la cage
+              const cand = (["def", "mid", "att"] as const).flatMap((line) => S.lineup[line].map((id: string, i: number) => ({ line, i, id, r: byId.get(id) }))).filter((x) => x.r && !S.out?.[x.id])
+                .sort((a, b) => (S.spent.includes(b.id) ? 1 : 0) - (S.spent.includes(a.id) ? 1 : 0) || a.r.rating - b.r.rating)[0];
+              if (cand) seq.push({ action: "live_sub", line: cand.line, index: cand.i, playerId: bg.id });
+            }
+          }
         }
       }
       // remplacement tactique : un titulaire déjà engagé (grisé) cède sa place à un remplaçant frais, s'il apporte quelque chose à ce poste

@@ -1348,7 +1348,7 @@ function liveTok(P, S2, p, line, i, n, mirror, mine) {
   const xy = slotXY(line, i, n, VIEW_X, S2.formation), x = mirror ? 100 - xy.x : xy.x;
   const cls = ["tok", "lt", used ? "used" : "", sel ? "sel" : "", can || tgt || spec ? "elig" : "", tgt ? "tgt" : "", p.adj > 0 ? "boosted" : ""].join(" ");
   const pen = p.eff < p.rating ? `<span class="pen">−${p.rating - p.eff}</span>` : p.eff > p.rating ? `<span class="pen up">+${p.eff - p.rating}</span>` : "";
-  return `<div class="${cls}" ${pickable ? `data-act="livepick"` : mine ? `data-act="livecard"` : spec ? `data-act="livespec"` : ""} ${mine && P.stage !== "done" && out !== "red" ? `draggable="true"` : ""} data-pid="${p.id}" data-line="${line}" data-i="${i}" data-side="${mirror ? "b" : "a"}" style="left:${x}%;top:${xy.y}%">${pen}${pcard({ ...p, owner_id: null, injured: 0 }, { size: "nano", slot: { gk: "GK", def: "DEF", mid: "MID", att: "ATT" }[line], eff: p.eff, jersey: lcol(S2.uid || "ghost"), capc: p.cap > 0 })}${p.adj > 0 ? `<span class="bolt" title="Boost +${p.adj}">⚡</span>` : ""}${out ? `<span class="usedtag out">${{ light: "🩹 blessé", serious: "🚑 blessé", red: "🟥 expulsé" }[out]}</span>` : used ? `<span class="usedtag">joué</span>` : ""}${sel ? `<span class="seltag">✓</span>` : ""}</div>`;
+  return `<div class="${cls}" ${pickable ? `data-act="livepick"` : mine ? `data-act="livecard"` : spec ? `data-act="livespec"` : ""} ${mine && P.stage !== "done" && (out !== "red" || line === "gk") ? `draggable="true"` : ""} data-pid="${p.id}" data-line="${line}" data-i="${i}" data-side="${mirror ? "b" : "a"}" style="left:${x}%;top:${xy.y}%">${pen}${pcard({ ...p, owner_id: null, injured: 0 }, { size: "nano", slot: { gk: "GK", def: "DEF", mid: "MID", att: "ATT" }[line], eff: p.eff, jersey: lcol(S2.uid || "ghost"), capc: p.cap > 0 })}${p.adj > 0 ? `<span class="bolt" title="Boost +${p.adj}">⚡</span>` : ""}${out ? `<span class="usedtag out">${{ light: "🩹 blessé", serious: "🚑 blessé", red: "🟥 expulsé" }[out]}</span>` : used ? `<span class="usedtag">joué</span>` : ""}${sel ? `<span class="seltag">✓</span>` : ""}</div>`;
 }
 // Liens d'une équipe : tous les liens de la formation, ceux des joueurs engagés sont mis en valeur
 function liveLinks(S2, mirror, hi) {
@@ -2421,7 +2421,11 @@ function liveBenchDrop(sp, t) {
 function liveSwapDrop(a, t) {
   const b = { line: t.dataset.line, i: +t.dataset.i };
   if (a.line === b.line && a.i === b.i) return;
-  { const P0 = liveMine(), S0 = P0?.side[UID()], L0 = S0?.lineup, at = (l, i) => (l === "gk" ? L0?.gk : L0?.[l]?.[i]); if (S0?.out && (S0.out[at(a.line, a.i)] === "red" || S0.out[at(b.line, b.i)] === "red")) return toast("Un joueur expulsé ne peut pas être déplacé.", true); }
+  { const P0 = liveMine(), S0 = P0?.side[UID()], L0 = S0?.lineup, at = (l, i) => (l === "gk" ? L0?.gk : L0?.[l]?.[i]), ia = at(a.line, a.i), ib = at(b.line, b.i);
+    if (S0?.out && (S0.out[ia] === "red" || S0.out[ib] === "red")) { // seul cas permis : gardien expulsé dans la cage ↔ gardien entré sur le terrain
+      const redId = S0.out[ia] === "red" ? ia : ib, oId = redId === ia ? ib : ia, o = liveSnapById(S0, oId);
+      if (!(L0.gk === redId && S0.out[oId] !== "red" && o && (o.position === "GK" || (o.ratings?.GK ?? 0) > 0))) return toast("Un joueur expulsé ne peut pas être déplacé (sauf un gardien expulsé, remplacé par un gardien).", true);
+    } }
   if (!myT()) return toast(notTurn(), true);
   run(async () => { await api({ action: "live_swap", gameId: S.G.game.id, line: a.line, index: a.i, line2: b.line, index2: b.i }); await loadGame(S.G.game.id); });
 }

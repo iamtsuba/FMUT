@@ -18,6 +18,7 @@ export async function runGame({ levels, base = "medium", seasons = 3, maxIt = 30
   let stuck = 0, sig0 = "", status = "ok";
   for (let i = 0; i < maxIt; i++) {
     if (cycle > 0) globalThis.__now = (globalThis.__now ?? Date.now()) + 3000;
+    await globalThis.__hook?.(g());
     await E.botRun(r.gameId);
     if (g().status !== "active" || g().season > seasons) break;
     const sig = JSON.stringify([g().phase, g().round, g().state.live?.pairs?.map((p) => p.n + p.stage), g().state.mercato?.turn, g().state.draft?.pick, g().state.loanReqs?.length, g().version]);
