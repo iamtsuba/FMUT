@@ -1036,3 +1036,4 @@ body.onhome main{height:calc(100vh - 56px);padding:16px 28px;box-sizing:border-b
 /* Bouton fixe « Règles » : même style que le bouton du chat, à sa gauche */
 #rulesbtn{position:fixed;right:88px;bottom:22px;width:56px;height:56px;border-radius:50%;background:var(--acc);border:2px solid #fff3;font-size:26px;line-height:1;box-shadow:0 8px 24px #0009;cursor:pointer;padding:0;z-index:130}
 #rulesbtn[hidden]{display:none}
+.mdl-right.zblur{filter:blur(4px);transition:filter .12s}

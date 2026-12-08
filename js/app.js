@@ -2312,7 +2312,8 @@ document.addEventListener("mouseover", (e) => {
     }
     const dr = !tk && !fm && !mm && c.closest(".mdl .cards.pool") && document.querySelector(".mdl-right"); // Draft : carte agrandie par-dessus « Mon effectif », sans flouter l'arrière-plan
     if (dr) {
-      const r = dr.getBoundingClientRect(), top = Math.max(r.top, 8), bot = Math.min(r.bottom, window.innerHeight - 8), w = Math.min(r.width, (bot - top) / 1.4), h = Math.min(w * 1.4, bot - top);
+      const r = dr.getBoundingClientRect(), top = Math.max(r.top, 8), bot = Math.min(r.bottom, window.innerHeight - 8), w = Math.min(r.width, (bot - top) / 1.4) * 0.8, h = Math.min(w * 1.4, bot - top);
+      dr.classList.add("zblur");
       z.className = "pz"; z.style.cssText = `left:${r.left + (r.width - w) / 2}px;top:${top + (bot - top - h) / 2}px;width:${w}px;height:${h}px;font-size:${Math.min(w * 0.075, h / 18.7)}px`;
     }
     const sc = !tk && !fm && !mm && !dr && (S.G?.game.phase === "scouting" || S.G?.game.phase === "deadline" || S.view.tab === "squad") && !c.closest(".pop") && document.querySelector(".lside .clubcard"); // Recrutement : carte agrandie dans la colonne de gauche, à la place des bâtiments
