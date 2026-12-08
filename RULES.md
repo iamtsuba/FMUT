@@ -143,3 +143,6 @@ Le manager qui ne joue pas la journée regarde le match ; **une fois par match**
 
 ### Rythme des IA sur le marché des transferts
 Pendant le Mercato / Mini-Mercato, chaque IA consulte le marché environ toutes les 2 minutes : elle répond aux offres (dirigées ou ouvertes à tous) et aux prêts qui l'intéressent selon l'apport à son onze et ses finances, et poste de nouvelles offres (achats, ventes ouvertes, prêts ouverts). Dès que les humains ont terminé, elles ne se font plus attendre.
+
+### Valeur marchande évolutive
+Le prix de base d'un joueur dépend de sa note. Mais dès qu'un joueur est vendu seul contre de l'argent (offre acceptée), remporté aux enchères du Mercato ou acheté à la fin d'un prêt, **le prix payé devient sa nouvelle valeur marchande** (affichée sur sa carte, bornée entre 30 % et 300 % du prix de base). C'est une estimation : on peut proposer moins, et une IA qui juge qu'un joueur ne lui apporte rien (ni onze, ni liens, ni équilibre) accepte de le céder à prix réduit, ou le propose à tous à environ 60 % de sa valeur. La vente rapide au club fantôme (50 %) et le recrutement restent basés sur le prix de base.

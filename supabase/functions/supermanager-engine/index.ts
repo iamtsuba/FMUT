@@ -114,6 +114,15 @@ const VALUE: Record<number, number> = { 1: 2.5, 2: 5, 3: 7.5, 4: 10, 5: 15, 6: 3
 const cl10 = (r: number) => Math.max(1, Math.min(10, Math.round(r)));
 const salary = (r: number) => SALARY[cl10(r)];
 const value = (r: number) => VALUE[cl10(r)];
+// Valeur marchande évolutive d'un joueur : le dernier prix payé entre managers (offre, enchère, option d'achat) devient son estimation.
+// Le prix de base (selon la note) reste utilisé pour la vente rapide, le recrutement et les enchères de départ.
+let MVMAP: Record<string, { v: number; r: number }> = {};
+const pv = (p: any): number => { const m = p?.id ? MVMAP[p.id] : null, b = value(p.rating); return m ? Math.max(1, r2(m.v * b / value(m.r))) : b; };
+function setMv(game: any, p: any, price: number) {
+  const base = value(p.rating);
+  (game.state.mv ??= {})[p.id] = { v: Math.min(base * 3, Math.max(base * 0.3, price)), r: p.rating };
+  MVMAP = game.state.mv;
+}
 const PRIZES = [100, 90, 80, 70, 60, 50, 50, 50]; // prime de fin de saison selon le classement
 const CAPTAIN = [3, 2, 1]; // carte Staff « Capitaine » pour les 3 premiers
 const MIN_SQUAD = 11; // effectif minimum après des ventes forcées
@@ -159,7 +168,7 @@ async function claim(id: string): Promise<any> {
     const { data } = await admin.from(T.games)
       .update({ version: (cur as any).version + 1, updated_at: new Date().toISOString() })
       .eq("id", id).eq("version", (cur as any).version).select().maybeSingle();
-    if (data) return data;
+    if (data) { MVMAP = (data as any).state?.mv ?? {}; return data; }
     await new Promise((r) => setTimeout(r, 120));
   }
   return fail("Une autre action est en cours, réessaie dans un instant.");
@@ -1228,6 +1237,8 @@ async function miniAccept(game: any, uid: string, offerId: string) {
   { const MN = game.phase === "mercato" ? "Mercato" : "Mini-Mercato", gv = o.give.pids.map((id: string) => nameOfPid(pl, id)).filter(Boolean), wt = o.want.pids.map((id: string) => nameOfPid(pl, id)).filter(Boolean);
     const lab = (mine: string[], other: string[], who: string) => `${MN} avec ${who}${mine.length || other.length ? " : " : ""}${mine.length ? "cède " + mine.join(", ") : ""}${mine.length && other.length ? " / " : ""}${other.length ? "reçoit " + other.join(", ") : ""}`;
     await led(game, A, netA, lab(gv, wt, B.club_name)); await led(game, B, -netA, lab(wt, gv, A.club_name)); }
+  { const ps = [...o.give.pids, ...o.want.pids], pm = o.give.pids.length ? o.give.money + o.want.money : o.want.money + o.give.money; // vente sèche d'un seul joueur contre de l'argent : son prix devient sa valeur
+    if (ps.length === 1 && ((o.give.pids.length === 1 && o.give.money === 0 && o.want.money > 0) || (o.want.pids.length === 1 && o.want.money === 0 && o.give.money > 0))) { const p0 = pl.find((x) => x.id === ps[0]); if (p0) setMv(game, p0, pm); } }
   const moved = new Set<string>([...o.give.pids, ...o.want.pids]);
   M.offers = M.offers.filter((x: any) => x.id !== o.id && ![...x.give.pids, ...x.want.pids].some((id: string) => moved.has(id)));
   game.state.loanReqs = (game.state.loanReqs ?? []).filter((x: any) => !moved.has(x.pid));
@@ -1335,6 +1346,7 @@ async function loanEnd(game: any, l: any, buy: boolean, why = "") {
     B.budget = r2(Number(B.budget) - l.price); O.budget = r2(Number(O.budget) + l.price);
     await saveGp(B); await saveGp(O);
     await led(game, B, -l.price, `Option d'achat levée : ${p.name} (${p.rating})`); await led(game, O, l.price, `Vente de ${p.name} (${p.rating}) après prêt`);
+    setMv(game, p, l.price);
     await addLog(game.id, `🤝 Fin de prêt : ${B.club_name} lève l'option et garde ${p.name} (${p.position}, ${p.rating}) pour ${l.price} M€.`, "finance");
     return;
   }
@@ -1783,6 +1795,7 @@ async function mercatoClose(game: any, force: boolean) {
     const fresh = (await getGps(game.id)).find((g) => g.user_id === c.leader)!;
     fresh.budget = Number(fresh.budget) - c.bid;
     await saveGp(fresh); await led(game, fresh, -c.bid, `Dernier jour du Mercato : ${c.name} (${c.rating})`);
+    setMv(game, { id: pid, rating: c.rating }, c.bid);
     line = `Mercato : ${w.club_name} remporte ${c.name} (${c.position}, ${c.rating}) pour ${c.bid} M€.`;
   } else {
     line = `Mercato : personne n'enchérit, ${c.name} (${c.position}, ${c.rating}) repart sans club.`;
@@ -1932,10 +1945,10 @@ function dealGain(roster: any[], out: string[], inn: any[], money: number, smart
   const after = roster.filter((p) => !out.includes(p.id)).concat(inn);
   if (sqBad(after) > sqBad(roster)) return -1e9;
   if (after.length < BOT_MIN || after.length > MAX_SQUAD || !after.some((p) => p.position === "GK")) return -1e9;
-  if (!smart) return inn.reduce((s, p) => s + value(p.rating), 0) - roster.filter((p) => out.includes(p.id)).reduce((s, p) => s + value(p.rating), 0) + money;
+  if (!smart) return inn.reduce((s, p) => s + pv(p), 0) - roster.filter((p) => out.includes(p.id)).reduce((s, p) => s + pv(p), 0) + money;
   const b0 = bestXI(roster), b1 = bestXI(after);
   if (!b1) return -1e9;
-  const bench = (r: any[], b: any) => r.filter((p) => !(b?.ids ?? []).includes(p.id)).reduce((s, p) => s + value(p.rating), 0);
+  const bench = (r: any[], b: any) => r.filter((p) => !(b?.ids ?? []).includes(p.id)).reduce((s, p) => s + pv(p), 0);
   return (b1.score - (b0?.score ?? 0)) * K_PT + 0.35 * (bench(after, b1) - bench(roster, b0)) + money;
 }
 const reserveOf = (pl: any[], uid: string, smart: boolean) => (smart ? r2(Math.max(5, wagesOf(pl, uid) * 0.35)) : 0);
@@ -2103,7 +2116,7 @@ function botProposals(game: any, g: any, gps: any[], pl: any[], M: any, quota: n
     const cands: any[] = [];
     for (const o of others) for (const p of pl.filter((x) => x.owner_id === o.user_id && tradable(x) && x.injured <= 0 && !used.has(x.id))) {
       const g1 = xiScore(mine.concat([p])) - base;
-      if (g1 >= 0.5) cands.push({ p, owner: o, g1, eff: g1 * K_PT - value(p.rating) });
+      if (g1 >= 0.5) cands.push({ p, owner: o, g1, eff: g1 * K_PT - pv(p) });
     }
     cands.sort((a, c) => c.eff - a.eff);
     const tried = new Set<string>();
@@ -2117,10 +2130,10 @@ function botProposals(game: any, g: any, gps: any[], pl: any[], M: any, quota: n
         const xi = new Set<string>(bestXI(mine)?.ids ?? []);
         const s = mine.filter((p) => !xi.has(p.id) && tradable(p) && !used.has(p.id) && p.position !== "GK").sort((a, b) => a.rating - b.rating)[0];
         if (!s) continue;
-        give = [s.id]; offset = value(s.rating);
+        give = [s.id]; offset = pv(s);
       }
       for (const prem of [1, 1.1, 1.2, 1.35, 1.5]) {
-        const price = Math.max(0, Math.ceil(value(c.p.rating) * prem - offset * 0.9));
+        const price = Math.max(0, Math.ceil(pv(c.p) * prem - offset * 0.9));
         if (price > budget - rsv) break;
         const gm = dealGain(mine, give, [c.p], -price, true), gt = dealGain(rO, [c.p.id], mine.filter((x) => give.includes(x.id)), price, true);
         if (gm < 1.5) break;
@@ -2132,18 +2145,19 @@ function botProposals(game: any, g: any, gps: any[], pl: any[], M: any, quota: n
         }
       }
     }
-    // Vente à tous d'un joueur de banc quand l'effectif déborde ou que la trésorerie est juste
-    if (out.length < quota && (mine.length >= MAX_SQUAD - 2 || budget < rsv) && !(M.offers as any[]).some((o: any) => o.from === uid && !o.to)) {
-      const xi = new Set<string>(bestXI(mine)?.ids ?? []);
-      const s = mine.filter((p) => !xi.has(p.id) && tradable(p) && !used.has(p.id) && p.position !== "GK" && p.rating >= 4 && !balWorse(mine, [p.id], [])).sort((a, b) => b.rating - a.rating)[0];
-      if (s) out.push({ to: null, give: { pids: [s.id], money: 0 }, want: { pids: [], money: Math.ceil(value(s.rating) * 1.1) } });
+    // Vente à tous d'un joueur qui ne sert à rien à l'effectif : mieux vaut le céder à prix réduit que le garder ou le brader au club fantôme (50 % du prix de base)
+    if (out.length < quota && (mine.length >= BOT_MIN + 3 || budget < rsv) && !(M.offers as any[]).some((o: any) => o.from === uid && !o.to)) {
+      const xi = new Set<string>(bestXI(mine)?.ids ?? []), b0 = xiScore(mine);
+      const c = mine.filter((p) => !xi.has(p.id) && tradable(p) && !used.has(p.id) && p.position !== "GK" && p.rating >= 3 && !balWorse(mine, [p.id], []))
+        .map((p) => ({ p, loss: b0 - xiScore(mine.filter((x) => x.id !== p.id)) })).sort((a, b) => a.loss - b.loss || pv(b.p) - pv(a.p))[0];
+      if (c) out.push({ to: null, give: { pids: [c.p.id], money: 0 }, want: { pids: [], money: Math.max(1, Math.ceil(pv(c.p) * (c.loss < 0.3 ? 0.6 : 1.1))) } });
     }
   } else {
     // Mode basique : une offre au prix de la carte pour un joueur pris au hasard (sans analyse du onze ni des finances)
     for (let i = 0; i < quota; i++) {
       const o = pickOne(others), p = pickOne(pl.filter((x) => x.owner_id === o.user_id && tradable(x) && !used.has(x.id) && x.rating >= 5));
       if (!p || mine.length >= MAX_SQUAD || balWorse(mine, [], [p])) continue;
-      const price = Math.ceil(value(p.rating) * 1.1);
+      const price = Math.ceil(pv(p) * 1.1);
       if (price > budget) continue;
       out.push({ to: o.user_id, give: { pids: [], money: price }, want: { pids: [p.id], money: 0 } }); used.add(p.id);
     }
@@ -2155,14 +2169,14 @@ function botProposals(game: any, g: any, gps: any[], pl: any[], M: any, quota: n
 const boosted = (p: any, b: number) => ({ ...p, rating: Math.min(10, p.rating + b), ratings: p.ratings ? { ...p.ratings, [p.position]: Math.min(10, (p.ratings[p.position] ?? p.rating) + b) } : p.ratings });
 // Valeur d'un prêt pour le propriétaire (gO) et pour l'emprunteur (gB), en M€. Le joueur gagne +bonus pendant le prêt et le propriétaire le retrouve avec +bonus.
 function loanGains(p: any, kind: string, price: number, rO: any[], rB: any[], bonus: number, smart: boolean) {
-  const pb = boosted(p, bonus), vAfter = value(pb.rating), keep = rO.filter((x) => x.id !== p.id);
-  const retBonus = value(pb.rating) - value(p.rating);
+  const pb = boosted(p, bonus), vAfter = pv(pb), keep = rO.filter((x) => x.id !== p.id);
+  const retBonus = pv(pb) - pv(p);
   if (!smart) { // basique : valeur de marché uniquement
-    return { gB: kind === "oblig" ? vAfter - price : 2, gO: kind === "oblig" ? price - value(p.rating) : kind === "option" ? retBonus * 0.6 + 1 : retBonus };
+    return { gB: kind === "oblig" ? vAfter - price : 2, gO: kind === "oblig" ? price - pv(p) : kind === "option" ? retBonus * 0.6 + 1 : retBonus };
   }
   const gB = (xiScore(rB.concat([pb])) - xiScore(rB)) * K_PT * 0.9 + (kind === "oblig" ? vAfter - price : kind === "option" ? 0.15 * Math.max(0, vAfter - price) : 0);
   const loss = (xiScore(rO) - xiScore(keep)) * K_PT;
-  const gO = kind === "oblig" ? price - value(p.rating) - loss : kind === "option" ? 0.6 * retBonus + 0.4 * Math.max(0, price - value(p.rating)) - loss * 0.9 : retBonus - loss * 0.9;
+  const gO = kind === "oblig" ? price - pv(p) - loss : kind === "option" ? 0.6 * retBonus + 0.4 * Math.max(0, price - pv(p)) - loss * 0.9 : retBonus - loss * 0.9;
   return { gB, gO };
 }
 function loanEval(game: any, r: any, uid: string, gps: any[], pl: any[]) {
@@ -2193,7 +2207,7 @@ function botLoanProposals(game: any, g: any, gps: any[], pl: any[], quota: numbe
   const kinds = (v: number): [string, number][] => [["none", 0], ["option", Math.ceil(v * 1.3)], ["oblig", Math.ceil(v * 1.15)], ["oblig", Math.ceil(v * 1.4)]];
   const rsv = reserveOf(pl, uid, true);
   const tryDeal = (p: any, rO: any[], rB: any[], lend: boolean) => {
-    for (const [kind, price] of kinds(value(boosted(p, bonus).rating))) {
+    for (const [kind, price] of kinds(pv(boosted(p, bonus)))) {
       if (!lend && kind === "oblig" && Number(g.budget) - price < rsv) continue;
       if (lend ? balWorse(rO, [p.id], []) : balWorse(rB, [], [p])) return null;
       const { gB, gO } = loanGains(p, kind, price, rO, rB, bonus, true), gMe = lend ? gO : gB, gThem = lend ? gB : gO;

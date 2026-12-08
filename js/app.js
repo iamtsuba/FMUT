@@ -36,6 +36,8 @@ const VALUE = { 1: 2.5, 2: 5, 3: 7.5, 4: 10, 5: 15, 6: 30, 7: 40, 8: 50, 9: 75, 
 const cl10 = (r) => Math.max(1, Math.min(10, Math.round(r)));
 const salary = (r) => SALARY[cl10(r)];
 const value = (r) => VALUE[cl10(r)];
+// Valeur marchande évolutive : le dernier prix payé entre managers devient l'estimation du joueur (le prix de base sert à la vente rapide)
+const pvF = (p) => { const m = p?.id ? S?.G?.game?.state?.mv?.[p.id] : null, b = value(p.rating); return m ? Math.max(1, Math.round((m.v * b / value(m.r)) * 100) / 100) : b; };
 const M = (x) => String(Math.round(Number(x) * 100) / 100);
 const PRIZES = [100, 90, 80, 70, 60, 50, 50, 50];
 const trainCost = (r) => Math.ceil((r + 1) * 1.5);
@@ -147,7 +149,7 @@ function pcard(p, o = {}) {
     ${!o.ghost && secPos(p) ? `<div class="rate2 sec-${secPos(p)}" title="Note au poste secondaire">${p.ratings[secPos(p)]}</div>` : ""}
     <div class="face">${o.ghost ? "" : `<img class="flag" alt="" src="https://flagcdn.com/w40/${flagOf(p)}.png" onerror="this.style.visibility='hidden'">`}${SIL}${o.ghost ? "" : p.club ? realBadge(p.club) : clubBadge(clubOf(p))}</div>
     <div class="nm">${esc(o.full ? p.name : surname(p.name))}</div>
-    ${o.ghost ? "" : `<div class="fin" title="Valeur marchande · salaire par saison"><span>${HS}${M(value(p.rating))}M</span><span>${BN}${M(salary(p.rating))}M</span></div>`}
+    ${o.ghost ? "" : `<div class="fin" title="Valeur marchande · salaire par saison"><span>${HS}${M(pvF(p))}M</span><span>${BN}${M(salary(p.rating))}M</span></div>`}
     <div class="sub">${o.sub ?? ""}</div>
     ${o.tag ? `<span class="tag">${o.tag}</span>` : ""}
     ${p.injured > 0 ? `<div class="cross">🩹<span style="font-size:13px;margin-left:4px">${p.injured}</span></div>` : ""}
