@@ -380,7 +380,7 @@ function render() {
   const spHtml = !user ? "" : S.pseudo === "" ? pseudoPop() : S.view.jp ? joinPop() : S.view.set ? settingsPop() : "";
   if (sp._h !== spHtml) { sp.innerHTML = spHtml; sp._h = spHtml; if (spHtml && (S.pseudo === "" || S.view.jp)) setTimeout(() => document.getElementById(S.pseudo === "" ? "ps-in" : "jp-club")?.focus(), 0); }
   let rb = document.getElementById("rulesbtn");
-  if (!rb) { rb = document.createElement("button"); rb.id = "rulesbtn"; rb.title = "Règles du jeu"; rb.textContent = "📖"; rb.dataset.act = "setrules"; document.body.appendChild(rb); }
+  if (!rb) { rb = document.createElement("button"); rb.id = "rulesbtn"; rb.title = "Règles du jeu"; rb.textContent = "📖"; rb.dataset.act = "setrules"; rb.addEventListener("click", onClick); document.body.appendChild(rb); }
   rb.hidden = !(user && /^#\/game\//.test(location.hash) && S.G);
   const tm = document.getElementById("topmid"), inG = /^#\/game\//.test(location.hash) && S.G && S.G.game.phase !== "lobby";
   if (tm) tm.innerHTML = user && inG ? waitBar() : "";
