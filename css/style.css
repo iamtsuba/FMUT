@@ -1046,3 +1046,5 @@ body.onhome main{height:calc(100vh - 56px);padding:16px 28px;box-sizing:border-b
 .livepitch .tok.lt.over{outline:3px dashed var(--acc,#4f8cff);outline-offset:3px;border-radius:10px}
 .benchc img,.livepitch .tok img{-webkit-user-drag:none}
 .tok .capb{cursor:grab;touch-action:none;pointer-events:auto}
+/* Capitaine : note avec bonus, noire à contour jaune */
+.pcard.capt .rate{color:#000!important;-webkit-text-stroke:.09em #f5c542;paint-order:stroke fill;text-shadow:none}
