@@ -2245,7 +2245,7 @@ function botMiniPlan(game: any, gps: any[], pl: any[], humansReady: boolean): an
     // Elle enchaîne ses actions tant qu'elle en trouve, puis se rendort jusqu'au prochain cycle. Quand les humains ont fini, elle ne se fait plus attendre.
     const cyc = Number(game.settings?.aiCycleMs ?? 120000), now = Date.now(), wait = cyc > 0 && !humansReady;
     if (wait && mem.next && now < mem.next) continue;
-    if (cyc > 0 && mem.next && !mem.open) { mem.open = true; mem.proposed = false; mem.loans = false; }
+    if (cyc > 0 && mem.next && !mem.open) { mem.open = true; mem.n = (mem.n ?? 0) + 1; const calm = mem.n % 3 !== 0; mem.proposed = calm; mem.loans = calm; } // nouvelles propositions seulement 1 cycle sur 3 (calme)
     const sleep = () => { if (wait) { mem.next = now + Math.round(cyc * (0.8 + 0.4 * Math.random())); mem.open = false; } };
     // 1. répondre aux offres (dirigées vers elle ou ouvertes à tous)
     let acted = false;
@@ -2275,15 +2275,19 @@ function botMiniPlan(game: any, gps: any[], pl: any[], humansReady: boolean): an
     // 3. propositions (une seule fois par phase)
     if (!mem.proposed) {
       mem.proposed = true;
-      const p = aiP(game), quota = Math.max(0, Math.round(4 * p) - (rnd(100) < 40 ? 1 : 0)) - (M.offers as any[]).filter((o: any) => o.from === uid && !o.exile).length;
+      const p = aiP(game), quota = Math.min(cyc > 0 ? 1 : 9, Math.max(0, Math.round(4 * p) - (rnd(100) < 40 ? 1 : 0)) - (M.offers as any[]).filter((o: any) => o.from === uid && !o.exile).length);
       const props = quota > 0 ? botProposals(game, g, gps, pl, M, quota) : [];
-      if (props.length) { acts.push({ bot: uid, bodies: props.map((x) => ({ action: "mini_offer", ...x })) }); continue; }
+      const pend = (u: string) => (M.offers as any[]).filter((o: any) => o.to === u && isBot(o.from)).length + ((game.state.loanReqs ?? []) as any[]).filter((r: any) => r.to === u && isBot(r.from)).length;
+      const okProps = props.filter((x: any) => !x.to || isBot(x.to) || pend(x.to) < 2);
+      if (okProps.length) { acts.push({ bot: uid, bodies: okProps.map((x) => ({ action: "mini_offer", ...x })) }); continue; }
     }
     if (!mem.loans) {
       mem.loans = true;
-      const q = [1, 1, 2, 3][tier(game)] - loanCount(game, uid);
+      const q = Math.min(cyc > 0 ? 1 : 9, [1, 1, 2, 3][tier(game)] - loanCount(game, uid));
       const props = q > 0 && sm(game) ? botLoanProposals(game, g, gps, pl, q) : [];
-      if (props.length) { acts.push({ bot: uid, bodies: props }); continue; }
+      const pendL = (u: string) => (M.offers as any[]).filter((o: any) => o.to === u && isBot(o.from)).length + ((game.state.loanReqs ?? []) as any[]).filter((r: any) => r.to === u && isBot(r.from)).length;
+      const okL = props.filter((x: any) => !x.to || isBot(x.to) || x.dir === "borrow" && isBot(pl.find((p: any) => p.id === x.pid)?.owner_id) || x.dir === "borrow" && pendL(pl.find((p: any) => p.id === x.pid)?.owner_id) < 2 || x.dir === "lend" && pendL(x.to) < 2);
+      if (okL.length) { acts.push({ bot: uid, bodies: okL }); continue; }
     }
     // 4. trésorerie : vend au club fantôme si le budget est sous la réserve (stratégie avancée)
     const rsv = reserveOf(pl, uid, true);
