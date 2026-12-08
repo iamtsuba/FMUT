@@ -2665,6 +2665,7 @@ async function handle(user: any, b: any) {
         championshipLabel: null as string | null,
         visibility: (s.visibility === "private" ? "private" : "public") as string,
         roomName: "" as string,
+        startAt: null as number | null, // salon public : date de début programmée (ms) — la partie ne peut pas être lancée avant
         solo: false as boolean, // partie solo : 1 humain contre 3 managers IA
         ai: null as string | null, // niveau de l'IA : weak | medium | strong | legend
       };
@@ -2673,6 +2674,12 @@ async function handle(user: any, b: any) {
         settings.maxPlayers = 4; settings.visibility = "solo";
       }
       const pseudo = (await myPseudo(user.id)) ?? fail("Choisis d'abord ton pseudo.");
+      if (!settings.solo && settings.visibility === "public" && s.startAt) {
+        const t = Number(s.startAt);
+        if (!Number.isFinite(t) || t < Date.now() - 60000) fail("La date de début doit être dans le futur.");
+        if (t > Date.now() + 90 * 86400000) fail("La date de début ne peut pas dépasser 90 jours.");
+        settings.startAt = Math.round(t);
+      }
       settings.roomName = cleanRoom(s.roomName) || (settings.solo ? `Solo · IA ${AI_LABEL[settings.ai!]}` : `Salon de ${pseudo}`);
       const pw = String(s.password ?? "");
       if (settings.visibility === "private" && (pw.length < 3 || pw.length > 32)) fail("Un salon privé demande un mot de passe de 3 à 32 caractères.");
@@ -2711,7 +2718,7 @@ async function handle(user: any, b: any) {
       for (const g of (data ?? []) as any[]) {
         const gps = await getGps(g.id);
         if (gps.length >= g.settings.maxPlayers || gps.some((x) => x.user_id === user.id)) continue;
-        out.push({ code: g.code, name: g.settings.roomName ?? null, host: gps.find((x) => x.user_id === g.host_id)?.display_name ?? "?", n: gps.length, max: g.settings.maxPlayers, budget: g.settings.startBudget, target: g.settings.targetGloire, real: !!g.settings.realPlayers, champ: g.settings.championshipLabel ?? null });
+        out.push({ code: g.code, name: g.settings.roomName ?? null, host: gps.find((x) => x.user_id === g.host_id)?.display_name ?? "?", n: gps.length, max: g.settings.maxPlayers, budget: g.settings.startBudget, target: g.settings.targetGloire, real: !!g.settings.realPlayers, champ: g.settings.championshipLabel ?? null, startAt: g.settings.startAt ?? null });
       }
       return { rooms: out };
     }
@@ -2765,6 +2772,7 @@ async function handle(user: any, b: any) {
       if (game.status !== "lobby") fail("La partie a déjà commencé.");
       const gps = await getGps(gameId);
       if (gps.length < 2) fail("Il faut au moins 2 joueurs.");
+      if (game.settings?.startAt && Date.now() < game.settings.startAt) fail(`La partie ne peut pas démarrer avant le ${new Date(game.settings.startAt).toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" })}.`);
       await launchGame(game);
       return { ok: true };
     }

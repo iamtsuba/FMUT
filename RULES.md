@@ -146,3 +146,6 @@ Pendant le Mercato / Mini-Mercato, chaque IA consulte le marché environ toutes 
 
 ### Valeur marchande évolutive
 Le prix de base d'un joueur dépend de sa note. Mais dès qu'un joueur est vendu seul contre de l'argent (offre acceptée), remporté aux enchères du Mercato ou acheté à la fin d'un prêt, **le prix payé devient sa nouvelle valeur marchande** (affichée sur sa carte, bornée entre 30 % et 300 % du prix de base). C'est une estimation : on peut proposer moins, et une IA qui juge qu'un joueur ne lui apporte rien (ni onze, ni liens, ni équilibre) accepte de le céder à prix réduit, ou le propose à tous à environ 60 % de sa valeur. La vente rapide au club fantôme (50 %) et le recrutement restent basés sur le prix de base.
+
+### Date de début d'un salon public
+À la création d'un salon public, l'hôte peut programmer une **date de début** (facultative, au plus 90 jours). Elle apparaît dans la liste des salons et dans le salon ; l'hôte ne peut pas lancer la partie avant cette date (le bouton s'active dès qu'elle est atteinte).

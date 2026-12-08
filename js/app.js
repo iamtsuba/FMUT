@@ -323,6 +323,8 @@ setInterval(() => {
   if (left <= -0.4 && !mClosing) { mClosing = true; new Promise((r) => setTimeout(r, Math.random() * 700)).then(() => api({ action: "mercato_close", gameId: G.game.id })).catch(() => {}).finally(() => setTimeout(async () => { mClosing = false; if (S.G) await loadGame(S.G.game.id); }, 700)); }
 }, 250);
 setInterval(() => { if (S.chId && !V.open && document.visibilityState === "visible") loadGame(S.chId); }, 20000);
+// Salon avec date de début : le bouton « Lancer » s'active dès que la date est atteinte
+setInterval(() => { const g = S.G?.game; if (g && g.status === "lobby" && g.settings?.startAt && Date.now() >= g.settings.startAt && S._startShown !== g.id) { S._startShown = g.id; render(); } }, 5000);
 // Partie solo : on invite régulièrement le moteur à faire jouer les managers IA
 let botBusy = false;
 setInterval(async () => {
@@ -468,7 +470,7 @@ function homeView() {
     `)}
     ${P("rooms", `
       <div class="row sp" style="margin-bottom:8px"><h2 style="margin:0">🌐 Salons publics</h2><button data-act="refreshrooms">↻ Actualiser</button></div>
-        ${S.rooms === null || S.rooms === undefined ? `<p class="muted">Chargement…</p>` : S.rooms.length ? S.rooms.map((r) => `<div class="presetrow roomrow"><div class="grow"><b>${esc(r.name || r.host)}</b> <span class="muted small">· 👑 ${esc(r.host)} · ${r.n}/${r.max} managers · ${r.budget} M€ · gloire ${r.target} · ${r.real ? "joueurs réels" + (r.champ ? " (" + esc(r.champ) + ")" : "") : "fictifs"}</span></div><button class="ok" data-act="joinpub" data-code="${esc(r.code)}" data-name="${esc(r.name || r.host)}">Rejoindre</button></div>`).join("") : `<p class="muted small">Aucun salon public en attente. Crée le tien !</p>`}
+        ${S.rooms === null || S.rooms === undefined ? `<p class="muted">Chargement…</p>` : S.rooms.length ? S.rooms.map((r) => `<div class="presetrow roomrow"><div class="grow"><b>${esc(r.name || r.host)}</b> <span class="muted small">· 👑 ${esc(r.host)} · ${r.n}/${r.max} managers · ${r.budget} M€ · gloire ${r.target} · ${r.real ? "joueurs réels" + (r.champ ? " (" + esc(r.champ) + ")" : "") : "fictifs"}${r.startAt ? " · 🕒 début " + fmtStart(r.startAt) : ""}</span></div><button class="ok" data-act="joinpub" data-code="${esc(r.code)}" data-name="${esc(r.name || r.host)}">Rejoindre</button></div>`).join("") : `<p class="muted small">Aucun salon public en attente. Crée le tien !</p>`}
         <p class="muted small">Clique sur « Rejoindre » : on te demandera le nom de ton club.</p>
     `)}
     ${P("create", `
@@ -477,7 +479,8 @@ function homeView() {
         <div><label>Budget de départ (M€)</label><input id="c-budget" type="number" value="120" min="60" max="300"></div>
         <div><label>Gloire à atteindre</label><input id="c-target" type="number" value="40" min="20" max="100"></div></div>
         <div class="grid g2" style="margin-top:10px"><div><label>Salon</label><select id="c-vis"><option value="public">🌐 Public (visible dans la liste)</option><option value="private">🔒 Privé (mot de passe)</option></select></div>
-        <div id="c-pw-wrap" style="display:none"><label>Mot de passe du salon</label><input id="c-pw" maxlength="32" autocomplete="off"></div></div>
+        <div id="c-pw-wrap" style="display:none"><label>Mot de passe du salon</label><input id="c-pw" maxlength="32" autocomplete="off"></div>
+        <div id="c-start-wrap"><label>Début de la partie (facultatif)</label><input id="c-start" type="datetime-local"><div class="muted small">La partie ne pourra pas être lancée avant cette date.</div></div></div>
         <div style="margin-top:10px"><label>Mode de jeu</label><select id="c-real"><option value="0">Joueurs fictifs</option><option value="1">Joueurs réels</option></select></div>
         <div id="c-champ-wrap" style="margin-top:10px;display:none"><label>Championnats (un ou plusieurs)</label><div id="c-champ" class="champlist"><span class="muted small">Chargement…</span></div></div>
         <p style="margin-top:14px"><button class="primary" data-act="create">Créer le salon</button></p>
@@ -743,12 +746,14 @@ function posFilter() {
   return `<div class="chips">${["ALL", ...POS_ORDER].map((p) => `<span class="chip ${S.view.filter === p ? "on" : ""}" data-act="filter" data-f="${p}">${p === "ALL" ? "Tous" : POS_LABEL[p]}</span>`).join("")}</div>`;
 }
 
+const fmtStart = (t) => new Date(t).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
 const inviteLink = () => `${location.origin}${location.pathname}#/join/${S.G.game.code}`;
 async function loadRooms() { try { S.rooms = (await api({ action: "list_public" })).rooms; } catch { S.rooms = []; } if (!S.G) render(); }
 function lobbyPanel() {
   const { game, gps } = S.G, host = game.host_id === UID();
   return `<div class="card center"><p class="muted">Code d'invitation</p><div class="code">${esc(game.code)}</div>
     <p class="pill">${game.settings.visibility === "private" ? "🔒 Salon privé" : "🌐 Salon public"}</p>
+    ${game.settings.startAt ? `<p class="${Date.now() < game.settings.startAt ? "muted" : "ok"} small">🕒 Début de la partie : <b>${fmtStart(game.settings.startAt)}</b>${Date.now() < game.settings.startAt ? " — la partie ne peut pas être lancée avant." : ""}</p>` : ""}
     <p class="muted small" style="word-break:break-all">${esc(inviteLink())}</p>
     <div class="row" style="justify-content:center"><button class="ok" data-act="copylink">📋 Copier le lien d'invitation</button><button data-act="sharelink">📤 Partager</button></div>
     ${game.settings.visibility === "private" ? `<p class="muted small">Le mot de passe est demandé à l'arrivée : communique-le séparément.</p>` : ""}</div>
@@ -756,7 +761,7 @@ function lobbyPanel() {
       <table>${gps.map((g) => `<tr><td><span class="dot" style="background:${esc(g.color)}"></span><b>${esc(g.club_name)}</b></td><td>${esc(g.display_name)}</td><td>${g.user_id === game.host_id ? "👑 hôte" : ""}</td></tr>`).join("")}</table>
       ${game.settings.roomName ? `<p class="small"><b>🏷 ${esc(game.settings.roomName)}</b></p>` : ""}<p class="muted small">Budget de départ : ${game.settings.startBudget} M€ · gloire à atteindre : ${game.settings.targetGloire} · joueurs ${game.settings.realPlayers ? "réels" + (game.settings.championshipLabel ? " (" + esc(game.settings.championshipLabel) + ")" : "") : "fictifs"}.</p>
       ${host ? "" : `<div class="row"><span class="muted">En attente du lancement par l'hôte…</span><button data-act="leave">Quitter</button></div>`}</div>
-    ${host ? `<div class="actbar"><button class="ok" data-act="start" ${gps.length < 2 ? "disabled" : ""}>Lancer la partie</button></div>` : ""}`;
+    ${host ? `<div class="actbar"><button class="ok" data-act="start" ${gps.length < 2 || (game.settings.startAt && Date.now() < game.settings.startAt) ? "disabled" : ""}>${game.settings.startAt && Date.now() < game.settings.startAt ? "🕒 Lancement possible le " + fmtStart(game.settings.startAt) : "Lancer la partie"}</button></div>` : ""}`;
 }
 
 const jLabel = (uid) => { const o = S.G.game.state.seasonOrder || S.G.game.state.draft?.order || S.G.game.state.order?.final; const k = o ? o.indexOf(uid) : -1; return k >= 0 ? `J${k + 1}` : ""; };
@@ -2013,7 +2018,7 @@ const A = {
   setrules: () => { S.view.set = false; if (S.G && /^#\/game\//.test(location.hash)) S.view.popup = "rules"; else S.view.lpr = true; render(); },
   logout: async () => { S.view.set = false; try { await sb.auth.signOut(); } catch {} S.session = null; S.pseudo = undefined; S.G = null; S.chId = null; location.hash = "#/"; route(); },
   create: () => run(async () => {
-    const r = await api({ action: "create_game", clubName: val("c-club"), settings: { roomName: val("c-room").trim(), visibility: val("c-vis"), password: val("c-pw"), maxPlayers: +val("c-max"), startBudget: +val("c-budget"), targetGloire: +val("c-target"), realPlayers: val("c-real") === "1", championships: val("c-real") === "1" ? [...document.querySelectorAll("#c-champ input:checked")].map((i) => i.value) : [] } });
+    const r = await api({ action: "create_game", clubName: val("c-club"), settings: { roomName: val("c-room").trim(), visibility: val("c-vis"), password: val("c-pw"), startAt: val("c-vis") === "public" && val("c-start") ? new Date(val("c-start")).getTime() : null, maxPlayers: +val("c-max"), startBudget: +val("c-budget"), targetGloire: +val("c-target"), realPlayers: val("c-real") === "1", championships: val("c-real") === "1" ? [...document.querySelectorAll("#c-champ input:checked")].map((i) => i.value) : [] } });
     location.hash = "#/game/" + r.gameId;
   }),
   solocreate: () => run(async () => {
@@ -2241,7 +2246,7 @@ $app.addEventListener("change", async (e) => {
   sel.innerHTML = data.map((c, i) => `<label class="champopt"><input type="checkbox" value="${esc(c.id)}"${i === 0 ? " checked" : ""}> ${esc(c.label)}</label>`).join("");
   sel.dataset.loaded = "1";
 });
-$app.addEventListener("change", (e) => { if (e.target.id === "c-vis") { const w = document.getElementById("c-pw-wrap"); if (w) w.style.display = e.target.value === "private" ? "" : "none"; } });
+$app.addEventListener("change", (e) => { if (e.target.id === "c-vis") { const w = document.getElementById("c-pw-wrap"); if (w) w.style.display = e.target.value === "private" ? "" : "none"; const sw = document.getElementById("c-start-wrap"); if (sw) sw.style.display = e.target.value === "private" ? "none" : ""; } });
 $app.addEventListener("input", (e) => { if (e.target.id === "bid") S.ui.bid = +e.target.value || 0; if (e.target.id === "presetName") S.ui.presetName = e.target.value; });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && e.target.id === "ps-in") { A.savepseudo(); return; }
