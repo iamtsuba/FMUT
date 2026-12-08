@@ -928,7 +928,7 @@ async function cancelAttack(game: any, P: any, of: string, id: string, nm: strin
   if (last && last.turn === P.n + 1) { S.used.pop(); delete last.turn; S.staff.push(last); }
   P.cur = null; P.stage = "attack"; P.turn = of; P.attacker = of;
   const text = `🚫 Attaque annulée ! ${nm} (${S.name}) ${kind === "red" ? "est expulsé" : "se blesse"} en pleine action. ${S.name} peut relancer une attaque.`;
-  pushEvent(game, of, "🚫 Attaque annulée", []);
+  pushEvent(game, of, "🚫 Attaque annulée", [], [P.ids.a, P.ids.b]);
   game.state.diceLog[game.state.diceLog.length - 1].notice = { text };
   await addLog(game.id, text, "match");
 }
@@ -995,7 +995,7 @@ async function liveDie(game: any, uid: string, which: number) {
       if (fieldIds(S).some((id) => S.spent.includes(id) && !S.out?.[id])) { pend.push({ by: uid, of: uid, kind: "return" }); txt = "un joueur grisé revient : choisis-le"; } else txt = "personne à faire revenir";
     }
   }
-  pushEvent(game, uid, `🎲 ${S.name} lance son dé ${which}`, [{ label: txt, dice: [{ f: 6, v }] }]);
+  pushEvent(game, uid, `🎲 ${S.name} lance son dé ${which}`, [{ label: txt, dice: [{ f: 6, v }] }], [P.ids.a, P.ids.b]); // visible seulement par les deux équipes du match
   await addLog(game.id, `🎲 ${S.name} (dé ${which}) : ${v} → ${txt}.`, "match");
   await liveAfter(game);
 }
@@ -1008,7 +1008,7 @@ async function liveVar(game: any, uid: string) {
   if (!t || !t.goal || t.def !== uid || t.var) fail("La VAR s'utilise sur le dernier but encaissé, tant qu'aucun nouveau tour n'a été joué.");
   t.goal = false; t.var = true; P.goals[keyOf(P, t.att)] -= 1;
   S.staff = S.staff.filter((c: Staff) => c.k !== "var");
-  pushEvent(game, uid, "📺 VAR", []);
+  pushEvent(game, uid, "📺 VAR", [], livePair(game, uid) ? [livePair(game, uid).ids.a, livePair(game, uid).ids.b] : null);
   const L = game.state.diceLog; L[L.length - 1].varfx = { text: "BUT ANNULÉ", who: S.name };
   await addLog(game.id, `📺 VAR ! ${S.name} fait annuler le but encaissé : BUT ANNULÉ.`, "match");
   await liveAfter(game);
@@ -1028,7 +1028,7 @@ async function liveSpec(game: any, uid: string, k: number, pid: string) {
   P.adj[pid] = (P.adj[pid] ?? 0) + 1; P.spec[uid] = pid;
   if (!isGhost(owner)) (game.state.specPen ??= {})[pid] = true;
   const text = `👀 ${clubOf(gps, uid)} (spectateur) offre +1 à ${p?.name ?? "un joueur"} (${P.side[owner].name}) pour la fin du match. Il aura −1 à son prochain match.`;
-  pushEvent(game, uid, "👀 Bonus du spectateur", []);
+  pushEvent(game, uid, "👀 Bonus du spectateur", [], [P.ids.a, P.ids.b, uid]);
   game.state.diceLog[game.state.diceLog.length - 1].notice = { text };
   await addLog(game.id, text, "match");
   await liveAfter(game);
@@ -2423,8 +2423,12 @@ function botChoose(game: any, P: any, uid: string, role: "att" | "def", pl: any[
 }
 function botLivePlan(game: any, pl: any[]): any[] {
   const acts: any[] = [], pairs = game.state.live?.pairs ?? [];
+  // Partie solo : le match entre deux IA avance au rythme du match de l'humain (jamais plus loin que lui)
+  const prog = (P: any) => P.turns.length * 2 + (P.stage === "defense" ? 1 : 0);
+  const hpair = game.settings?.solo ? pairs.find((P: any) => P.stage !== "done" && [P.ids.a, P.ids.b].some((u: string) => !isBot(u) && !isGhost(u))) : null;
   pairs.forEach((P: any, pi: number) => {
     if (P.stage === "done") return;
+    if (hpair && P !== hpair && ![P.ids.a, P.ids.b].some((u: string) => !isBot(u) && !isGhost(u)) && prog(P) > prog(hpair)) return;
     for (const uid of [P.ids.a, P.ids.b]) {
       if (!isBot(uid)) continue;
       useLv(game, uid);
