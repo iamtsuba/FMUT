@@ -54,7 +54,7 @@ const CARDS = [
   { name: "Brouillard épais", mods: { att: -1, mid: -1 } },
   { name: "Tribune en feu", mods: { mid: 2 } },
   { name: "Mur infranchissable", mods: { def: 2 } },
-  { name: "Gaffe du gardien", mods: { def: -2 } },
+  { name: "Gaffe du gardien", mods: { def: -2 }, trig: "gk" }, // se déclenche d'office dès que le gardien est engagé en défense
   { name: "Éclair tactique", mods: { mid: 1, att: 1, def: 1 } },
   { name: "Jambes lourdes", mods: { mid: -1, att: -1, def: -1 } },
   { name: "Match tranquille", mods: {} },
@@ -666,7 +666,7 @@ async function startLive(game: any, chsIn?: Record<string, any>) {
   const gps = await getGps(game.id), pl = await getPlayers(game.id);
   const mk = (uid: string | null, name: string, formation: string, tactic: string, lineup: any, captain: any, staff: Staff[]) => {
     const card = pickOne(CARDS);
-    return { uid, name, sim: !uid, formation, tactic, lineup, captain, card: { name: card.name, mods: card.mods }, gcArm: false, gcUsed: false, staff, playing: null, used: [] as any[], spent: [] as string[], subs: 0, subSess: [] as string[], boost: null as any, pow: null as any, snap: null as any };
+    return { uid, name, sim: !uid, formation, tactic, lineup, captain, card: { name: card.name, mods: card.mods, trig: (card as any).trig ?? null }, gcArm: false, gcUsed: false, staff, playing: null, used: [] as any[], spent: [] as string[], subs: 0, subSess: [] as string[], boost: null as any, pow: null as any, snap: null as any };
   };
   const real = async (uid: string) => {
     const g = gps.find((x) => x.user_id === uid)!, c = chs![uid] ?? {}, roster = pl.filter((p) => p.owner_id === uid);
@@ -772,8 +772,11 @@ function engage(game: any, P: any, uid: string, ids: string[], role: "att" | "de
   const after = new Set<string>([...S.spent, ...uniq]);
   const anyLeft = [S.lineup.gk, ...S.lineup.def, ...S.lineup.mid, ...S.lineup.att].some((id: string) => !after.has(id) && !S.out?.[id]);
   const lastAction = !anyLeft && !canSub(P, uid, pl);
-  const gcOn = !!uniq.length && !S.gcUsed && (!!S.gcArm || lastAction);
-  const card = gcOn ? (gcMods[role] ?? 0) + (uniq.some((id) => line[id] === "MID") ? gcMods.mid ?? 0 : 0) : 0;
+  const gcTrig = S.card?.trig === "gk" && role === "def" && uniq.includes(S.lineup.gk); // « Gaffe du gardien » : dès que le gardien défend
+  const gcRaw = (gcMods[role] ?? 0) + (uniq.some((id) => line[id] === "MID") ? gcMods.mid ?? 0 : 0);
+  // imposée sur la dernière action seulement si elle y change quelque chose
+  const gcOn = !!uniq.length && !S.gcUsed && (!!S.gcArm || gcTrig || (lastAction && gcRaw !== 0));
+  const card = gcOn ? gcRaw : 0;
   const staff = uniq.length ? (S.playing?.mods?.[role] ?? 0) + (S.playing?.reroll ?? 0) : 0;
   return { ids: uniq, parts, sum, links, linkSum, tactic, card, gcOn, gcForced: gcOn && !S.gcArm, staff, total: Math.max(0, round1(sum + linkSum + tactic + card + staff)), tie: !!S.playing?.tie, last: lastChance || undefined };
 }

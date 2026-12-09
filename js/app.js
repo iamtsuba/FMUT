@@ -1374,11 +1374,13 @@ function gcValue(S2, role, ids) {
   const m = S2.card?.mods || {}, midIn = (ids || []).some((id) => (S2.lineup?.mid || []).includes(id));
   return (m[role] ?? 0) + (midIn ? m.mid ?? 0 : 0);
 }
+// « Gaffe du gardien » se déclenche d'office dès que le gardien est engagé en défense
+const gcTrig = (S2, role, ids) => S2.card?.trig === "gk" && role === "def" && (ids || []).includes(S2.lineup?.gk);
 function liveEst(P, S2, role) {
   const sum = LIVE.sel.reduce((s, id) => s + (liveSnapById(S2, id)?.eff ?? 0), 0);
   const links = liveSelLinks(S2, LIVE.sel), lk = links.reduce((s, l) => s + l.v, 0);
   const tac = LIVE.sel.length ? TACTICS[S2.tactic].mod[role] : 0;
-  const card = LIVE.sel.length && !S2.gcUsed && S2.gcArm ? gcValue(S2, role, LIVE.sel) : 0;
+  const card = LIVE.sel.length && !S2.gcUsed && (S2.gcArm || gcTrig(S2, role, LIVE.sel)) ? gcValue(S2, role, LIVE.sel) : 0;
   const st = LIVE.sel.length ? (S2.playing?.mods?.[role] ?? 0) + (S2.playing?.reroll ?? 0) : 0;
   return { sum, links, lk, tac, card, st, total: Math.max(0, Math.round((sum + lk + tac + card + st) * 10) / 10) };
 }
@@ -1505,7 +1507,9 @@ function liveCtl(P) {
     const eff2 = Object.entries(S2.card.mods).map(([k, x]) => `${sign(x)} ${{ att: "att", mid: "mil", def: "déf" }[k] || k}`).join(" · ");
     parts.push(S2.gcUsed
       ? `<div class="lsec muted small">🎴 Game Changer « ${esc(S2.card.name)} » déjà joué.</div>`
-      : `<div class="lsec"><button class="lchip boostbtn ${S2.gcArm ? "on" : ""}" data-act="livegc">🎴 Game Changer — ${esc(S2.card.name)} <small>${esc(eff2)}</small> ${S2.gcArm ? `— joué sur cette action (${sign(v)})` : "(à jouer quand tu veux)"}</button><div class="small muted">Si tu ne le joues pas, il s'applique d'office à ta dernière action du match.</div></div>`);
+      : S2.card.trig === "gk"
+        ? `<div class="lsec"><div class="lchip boostbtn ${gcTrig(S2, role, LIVE.sel) ? "on" : ""}" style="cursor:default">🎴 Game Changer — ${esc(S2.card.name)} <small>${esc(eff2)}</small></div><div class="small muted">Automatique : il se déclenche dès que tu engages ton gardien en défense.</div></div>`
+        : `<div class="lsec"><button class="lchip boostbtn ${S2.gcArm ? "on" : ""}" data-act="livegc">🎴 Game Changer — ${esc(S2.card.name)} <small>${esc(eff2)}</small> ${S2.gcArm ? `— joué sur cette action (${sign(v)})` : "(à jouer quand tu veux)"}</button><div class="small muted">Si tu ne le joues pas, il s'applique d'office à ta dernière action du match.</div></div>`);
   }
   // Staff
   if (S2.staff.some((c) => c.k !== "var")) parts.push(`<div class="lsec"><div class="small muted">Cartes Staff (jouée sur ta prochaine attaque ou défense) :</div>${S2.staff.filter((c) => c.k !== "var").map((c) => `<button class="lchip ${S2.playing?.k === c.k ? "on" : ""}" data-act="livestaff" data-k="${c.k}">🧢 ${esc(c.name)} <small>${esc(c.text)}</small></button>`).join("")}</div>`);
