@@ -413,13 +413,15 @@ function goalNote(title, text, up) {
 }
 window.addEventListener("resize", () => placeGoalNote());
 window.__fmutGoalNote = goalNote;
-let DRAGGING = false, DRAG_PEND = false;
-document.addEventListener("dragstart", () => { DRAGGING = true; });
-document.addEventListener("drop", () => { DRAGGING = false; }, true); // avant les gestionnaires de dépôt, qui re-dessinent
-document.addEventListener("dragend", () => { DRAGGING = false; if (DRAG_PEND) { DRAG_PEND = false; render(); } });
+let DRAGGING = false, DRAG_PEND = false, NDRAG = false;
+document.addEventListener("dragstart", () => { NDRAG = true; DRAGGING = true; });
+document.addEventListener("drop", () => { NDRAG = false; DRAGGING = false; }, true); // avant les gestionnaires de dépôt, qui re-dessinent
+document.addEventListener("dragend", () => { NDRAG = false; DRAGGING = false; if (DRAG_PEND) { DRAG_PEND = false; render(); } });
+// Un glisser réellement en cours (filet de sécurité : si un relâchement se perd, l'affichage ne reste pas figé)
+const dragBusy = () => NDRAG || !!DP?.on || !!LP?.on;
 function render() {
   if (S.hold) return;
-  if (DRAGGING) { DRAG_PEND = true; return; } // pas de re-dessin pendant un glisser-déposer (il l'annulerait)
+  if (dragBusy()) { DRAG_PEND = true; return; } // pas de re-dessin pendant un glisser-déposer (il l'annulerait)
   try { goalWatch(); } catch {}
   setTimeout(placeGoalNote, 0);
   const user = S.session?.user;
@@ -1616,7 +1618,7 @@ function maybeIntro(P) {
 }
 
 function renderLive() {
-  if (DRAGGING) { DRAG_PEND = true; return; }
+  if (dragBusy()) { DRAG_PEND = true; return; }
   const P = liveMine() || liveWatch();
   if (!P) { V.liveHide = false; V.liveCache = ""; if (V.live) { V.live = false; if (!V.open) { $viewer.classList.remove("on"); $viewer.innerHTML = ""; } } return; }
   if (V.open) return;
@@ -2393,9 +2395,11 @@ function dpEnd(e, cancel) {
   if (was) {
     DP.ghost?.remove(); DP.ghost = null; DP.over?.classList.remove("over"); DP.el.style.opacity = "";
     const t = cancel ? null : document.elementFromPoint(e.clientX, e.clientY)?.closest?.("[data-drop]");
+    // relâché sur sa propre case : ce n'était pas un déplacement mais un clic — on le laisse passer
+    const same = !!t && src === `slot:${t.dataset.drop}`;
     DRAGGING = false; DRAG_PEND = false;
-    DP.sup = true; setTimeout(() => (DP.sup = false), 0);
-    if (t) doDrop(src, t.dataset.drop); else render();
+    if (t && !same) { DP.sup = true; setTimeout(() => (DP.sup = false), 0); doDrop(src, t.dataset.drop); }
+    else if (!t) render();
   }
   DP.src = null; DP.el = null; DP.on = false; DP.over = null;
 }
@@ -2548,9 +2552,14 @@ function lpEnd(e, cancel) {
   if (was) {
     LP.ghost?.remove(); LP.ghost = null; LP.over?.classList.remove("over"); LP.el.style.opacity = ""; document.body.classList.remove("benchdrag");
     const t = cancel ? null : document.elementFromPoint(e.clientX, e.clientY)?.closest?.(TOKSEL);
-    DRAGGING = false; DP.sup = true; setTimeout(() => (DP.sup = false), 0);
-    if (t) { if (kind === "bench") liveBenchDrop(bench, t); else liveSwapDrop(tok, t); }
-    if (DRAG_PEND) { DRAG_PEND = false; render(); }
+    // relâché sur le joueur de départ : c'est un clic (sélection), pas un échange
+    const same = kind === "tok" && !!t && t.dataset.line === tok.line && +t.dataset.i === tok.i;
+    DRAGGING = false;
+    if (t && !same) {
+      DP.sup = true; setTimeout(() => (DP.sup = false), 0);
+      if (kind === "bench") liveBenchDrop(bench, t); else liveSwapDrop(tok, t);
+    }
+    if (DRAG_PEND) { DRAG_PEND = false; if (same) setTimeout(render, 0); else render(); }
   }
   LP.kind = null; LP.el = null; LP.on = false; LP.over = null;
 }
