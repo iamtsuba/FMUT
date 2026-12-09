@@ -2356,10 +2356,11 @@ document.addEventListener("mouseover", (e) => {
       const w = r?.width || 240, left = r ? r.left : tk.dataset.side === "b" ? window.innerWidth - w - 12 : 12, h = Math.min(w * 1.4, window.innerHeight * 0.62);
       z.className = "pz"; z.style.cssText = `left:${left}px;top:${window.innerHeight - h - 12}px;width:${w}px;height:${h}px;font-size:${Math.min(w * 0.075, h / 18.7)}px`;
     }
-    const fm = !tk && c.closest(".fm3 .fm-m, .fm3 .fm-r") && document.querySelector(".fm3 .fm-r"); // composition : carte agrandie dans la colonne de droite, sous les remplaçants et le Staff
+    const fm = !tk && c.closest(".fm3 .fm-m, .fm3 .fm-r") && document.querySelector(".fm3 .fm-l > .card"); // composition : carte agrandie à la place du bloc « Tactique » (colonne de gauche)
     if (fm) {
-      const r = fm.getBoundingClientRect(), last = fm.lastElementChild?.getBoundingClientRect(), w = r.width, top = Math.max(r.top, (last?.bottom ?? r.top) + 12), h = Math.max(Math.min(w * 1.4, window.innerHeight - top - 8), Math.min(w * 1.4, window.innerHeight * 0.55));
-      z.className = "pz"; z.style.cssText = `left:${r.left}px;top:${Math.min(top, window.innerHeight - h - 8)}px;width:${w}px;height:${h}px;font-size:${Math.min(w * 0.075, h / 18.7)}px`;
+      const r = fm.getBoundingClientRect(), w = Math.min(r.width, r.height / 1.4), h = w * 1.4;
+      fm.classList.add("zblur");
+      z.className = "pz"; z.style.cssText = `left:${r.left + (r.width - w) / 2}px;top:${r.top + (r.height - h) / 2}px;width:${w}px;height:${h}px;font-size:${Math.min(w * 0.075, h / 18.7)}px`;
     }
     const mm = !tk && !fm && c.closest(".minipop") && document.querySelector(".minipop .minigrid3 .mcol"); // Mini-Mercato : carte agrandie dans la colonne de gauche, à la place des bâtiments
     if (mm) { // Mini-Mercato : carte agrandie dans la colonne de gauche (marché), 
