@@ -2432,7 +2432,7 @@ document.addEventListener("mouseover", (e) => {
       z.className = "pz"; z.style.cssText = `left:${r.left + (r.width - w) / 2}px;top:${r.top + (r.height - h) / 2}px;width:${w}px;height:${h}px;font-size:${Math.min(w * 0.075, h / 18.7)}px`;
       mm.classList.add("zblur");
     }
-    const dr = !tk && !fm && !mm && c.closest(".mdl .cards.pool") && document.querySelector(".mdl-right"); // Draft : carte agrandie par-dessus « Mon effectif », sans flouter l'arrière-plan
+    const dr = !tk && !fm && !mm && c.closest(".mdl") && document.querySelector(".mdl-right"); // Draft : carte agrandie par-dessus « Mon effectif » (pool comme effectif déjà constitué), sans flouter l'arrière-plan
     if (dr) {
       const r = dr.getBoundingClientRect(), top = Math.max(r.top, 8), bot = Math.min(r.bottom, window.innerHeight - 8), w = Math.min(r.width, (bot - top) / 1.4) * 0.8, h = Math.min(w * 1.4, bot - top);
       dr.classList.add("zblur");
