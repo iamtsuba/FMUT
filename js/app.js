@@ -125,11 +125,50 @@ async function loadClubs() {
   const { data } = await sb.from("supermanager_real_clubs").select("*");
   if (data) { data.forEach((c) => { REAL_CLUBS[c.club_id] = c; }); REAL_CLUBS.__ok = true; }
 }
+// Écussons générés : chaque club a une combinaison forme × motif unique (jamais deux fonds identiques), aux couleurs du club.
+const CREST_SHAPES = [
+  `<circle cx="20" cy="20" r="18"/>`,
+  `<path d="M6 4H34V20C34 30 27 36 20 39C13 36 6 30 6 20Z"/>`,
+  `<path d="M20 2L36 11V29L20 38L4 29V11Z"/>`,
+  `<rect x="4" y="4" width="32" height="32" rx="8"/>`,
+  `<path d="M20 2L38 20L20 38L2 20Z"/>`,
+  `<ellipse cx="20" cy="20" rx="18" ry="14"/>`,
+  `<path d="M4 4H36V27L20 38L4 27Z"/>`,
+  `<path d="M13 3H27L37 13V27L27 37H13L3 27V13Z"/>`,
+];
+const CREST_PATTERNS = [
+  (c) => `<circle cx="20" cy="20" r="13.5" fill="none" stroke="${c}" stroke-width="3"/>`,
+  (c) => `<polygon points="0,0 40,0 0,40" fill="${c}"/>`,
+  (c) => `<rect x="20" y="0" width="20" height="40" fill="${c}"/>`,
+  (c) => `<rect x="0" y="14" width="40" height="12" fill="${c}"/>`,
+  (c) => `<rect x="9" y="0" width="7" height="40" fill="${c}"/><rect x="24" y="0" width="7" height="40" fill="${c}"/>`,
+  (c) => `<polygon points="0,22 20,8 40,22 40,32 20,18 0,32" fill="${c}"/>`,
+  (c) => `<rect x="0" y="0" width="20" height="20" fill="${c}"/><rect x="20" y="20" width="20" height="20" fill="${c}"/>`,
+  (c) => `<rect x="16" y="0" width="8" height="40" fill="${c}"/><rect x="0" y="16" width="40" height="8" fill="${c}"/>`,
+];
+// Attribution déterministe : on évite d'abord de réutiliser une forme ou un motif parmi les clubs de mêmes couleurs, puis toute combinaison déjà prise.
+function assignCrests() {
+  const ids = Object.keys(REAL_CLUBS).filter((k) => k !== "__ok").sort(), used = new Set(), byCol = {};
+  ids.forEach((id) => {
+    const c = REAL_CLUBS[id], key = [c.color1, c.color2].sort().join("|"), mates = (byCol[key] ||= []);
+    let best = null;
+    for (let sh = 0; sh < CREST_SHAPES.length; sh++) for (let pt = 0; pt < CREST_PATTERNS.length; pt++) {
+      if (used.has(sh * 10 + pt)) continue;
+      const conf = mates.reduce((n, m) => n + (m.sh === sh ? 2 : 0) + (m.pt === pt ? 2 : 0), 0) + (used.size < 64 ? 0 : 0);
+      const tie = (sh * 7 + pt * 3 + id.length) % 11; // départage stable
+      if (!best || conf < best.conf || (conf === best.conf && tie < best.tie)) best = { sh, pt, conf, tie };
+    }
+    const pick = best || { sh: 0, pt: 0 };
+    used.add(pick.sh * 10 + pick.pt); mates.push(pick); c._crest = pick;
+  });
+}
 const realBadge = (name) => {
   const c = REAL_CLUBS[name];
   if (c?.logo_url) return `<img class="club logo" alt="" title="${esc(name)}" src="${esc(c.logo_url)}">`;
   if (!c) return `<span class="club" title="${esc(name)}">${esc(String(name).split(/[\s-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase())}</span>`;
-  return `<span class="club crest" style="background:linear-gradient(135deg,${esc(c.color1)} 55%,${esc(c.color2)} 55%)" title="${esc(name)}">${esc(c.short)}</span>`;
+  if (!c._crest) assignCrests();
+  const { sh, pt } = c._crest || { sh: 0, pt: 0 }, id = "cr" + sh, t = String(c.short || ""), fs = t.length <= 2 ? 15 : t.length === 3 ? 12.5 : t.length === 4 ? 10.5 : 8.5;
+  return `<svg class="club crest" viewBox="0 0 40 40" role="img" aria-label="${esc(name)}"><title>${esc(name)}</title><defs><clipPath id="${id}">${CREST_SHAPES[sh]}</clipPath></defs><g clip-path="url(#${id})"><rect width="40" height="40" fill="${esc(c.color1)}"/>${CREST_PATTERNS[pt](esc(c.color2))}</g><g fill="none" stroke="#0008" stroke-width="1.6">${CREST_SHAPES[sh]}</g><text x="20" y="${20 + fs * 0.36}" text-anchor="middle" font-size="${fs}" font-weight="800" font-family="system-ui,sans-serif" fill="#fff" stroke="#0b1020" stroke-width="2.2" paint-order="stroke" stroke-linejoin="round">${esc(t)}</text></svg>`;
 };
 const flagOf = (p) => countryOf(p);
 const FCLUBS = [["Valmont", "#c8102e"], ["Brumaire", "#1d4ed8"], ["Kerdal", "#f59e0b"], ["Aurelia", "#16a34a"], ["Montclair", "#7c3aed"], ["Solaris", "#ea580c"], ["Port-Sainte", "#0891b2"], ["Haute-Roche", "#475569"], ["Ostrava Nova", "#be185d"], ["Belmare", "#0f766e"]];
