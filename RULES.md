@@ -66,18 +66,18 @@ Avant chaque match, chaque manager choisit **en secret** :
 | Équilibré | +1 | 0 | 0 |
 | Contrôle | +2 | −1 | −1 |
 
-Chaque manager tire aussi une **carte événement** (bonus ou malus sur une ligne : « Coup de génie », « Gaffe du gardien », etc.).
+Chaque manager tire aussi une carte **Game Changer** (bonus ou malus sur une ligne : « Coup de génie », « Gaffe du gardien », etc.).
 
 ### Le match : duel des milieux, puis attaques et défenses (sans dés)
 
 Une fois que tous les managers ont validé, les matchs se jouent **en direct, tour par tour**.
 
-1. **Duel des milieux (automatique)** : chaque camp additionne les notes de ses milieux, plus **+1 par lien orange** (même pays OU même club) et **+2 par lien vert** (même pays ET même club) entre deux milieux, plus la tactique et la carte événement « milieu ». Le plus haut total gagne (égalité : liens, puis notes sans lien, puis dé). Une animation montre les cartes, les liens et les totaux.
+1. **Duel des milieux (automatique)** : chaque camp additionne les notes de ses milieux, plus **+1 par lien orange** (même pays OU même club) et **+2 par lien vert** (même pays ET même club) entre deux milieux, plus la tactique et le Game Changer « milieu ». Le plus haut total gagne (égalité : liens, puis notes sans lien, puis dé). Une animation montre les cartes, les liens et les totaux.
 2. **Carte Boost** : le vainqueur du milieu tire une carte Boost : **+1 (60 %), +2 (30 %), +3 (9 %), +4 (1 %)**. Il peut la poser **à tout moment du match** sur un de ses joueurs : sa note est augmentée de la valeur de la carte pour tout le match (⚡ en haut à droite de sa carte).
 3. **Tours de jeu** : le vainqueur du milieu attaque en premier. Un tour = une attaque d'un camp contre une défense de l'autre :
    - **Attaque** : l'attaquant choisit **1 à 3 joueurs non utilisés**, uniquement des **milieux et attaquants** (MIL/ATT).
    - **Défense** : le défenseur voit le total d'attaque, puis choisit **1 à 3 joueurs non utilisés** parmi **gardien, défenseurs et milieux**. Les attaquants ne défendent jamais. **Minimum de défenseurs** : attaque à 2 joueurs → au moins 1 défenseur ; attaque à 3 joueurs → au moins 2 (dans la limite des joueurs disponibles).
-   - **Résolution** : **but si l'attaque est strictement supérieure à la défense** ; à égalité, la défense l'emporte. Total = somme des notes effectives des joueurs engagés + **liens** entre eux + bonus de tactique (attaque ou défense) + carte événement (une fois par rôle) + carte Staff jouée.
+   - **Résolution** : **but si l'attaque est strictement supérieure à la défense** ; à égalité, la défense l'emporte. Total = somme des notes effectives des joueurs engagés + **liens** entre eux + bonus de tactique (attaque ou défense) + Game Changer (une fois par rôle) + carte Staff jouée.
    - **Après le tour** : tous les joueurs engagés sont **utilisés** (grisés) et ne rejouent plus, sauf s'ils sont remplacés par un joueur du banc (**5 remplaçants max par match, en 3 sessions maximum** (une session = une phase d’attaque ou de défense), un joueur déjà utilisé ne peut pas revenir). Le défenseur devient l'attaquant du tour suivant (qu'il y ait eu but ou non).
    - **Liens** : si deux joueurs engagés sont reliés sur le terrain (traits de la formation), ils ajoutent **+1** (même pays OU même club, trait orange) ou **+2** (même pays ET même club, trait vert) au total.
    - **Formation en cours de match** : tu peux changer de système **une seule fois par match** (puces « Système »), avec les 11 joueurs déjà sur le terrain. Tu peux aussi **glisser-déposer un joueur sur un autre** pour échanger leurs postes ; les liens et les totaux sont recalculés immédiatement.

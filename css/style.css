@@ -1045,3 +1045,23 @@ body.onhome main{height:calc(100vh - 56px);padding:16px 28px;box-sizing:border-b
 .pcard .face .club.crest{font-size:1em;letter-spacing:normal;text-shadow:none;padding:0;margin:0;border:0;border-radius:0;background:none;overflow:visible;box-sizing:border-box;filter:drop-shadow(0 0 .6px #000) drop-shadow(0 0 .6px #000)}
 .pcard .face .club.crest .cr-in{display:block;width:100%;height:100%}
 .pcard .face .club.crest svg{display:block;width:100%;height:100%;max-width:none;margin:0}
+
+/* ---------- Cartes « Game Changer » : révélation après le duel des milieux ---------- */
+.gcbox{width:min(980px,96vw);margin:0 auto;text-align:center;height:100vh;max-height:100vh;box-sizing:border-box;padding:8px 0;display:flex;flex-direction:column;justify-content:center;gap:0}
+.gcsub{color:var(--mut);font-size:clamp(12px,2vh,15px);max-width:640px;margin:6px auto 0;line-height:1.35}
+.gcwrap{display:flex;align-items:center;justify-content:center;gap:clamp(14px,5vw,56px);margin-top:clamp(10px,3.5vh,30px);perspective:1100px}
+.gcside{display:flex;flex-direction:column;align-items:center;gap:8px}
+.gcwho{font-weight:800;font-size:clamp(13px,2.2vh,17px);display:flex;align-items:center;gap:6px}
+.gctag{background:var(--gold);color:#201a00;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.06em}
+.gcard{position:relative;width:clamp(140px,21vh,200px);height:clamp(196px,29.5vh,280px);transform-style:preserve-3d;animation:bflip .9s forwards;animation-delay:var(--fd);transform:rotateY(180deg)}
+.gcard>div{position:absolute;inset:0;border-radius:16px;backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px;box-sizing:border-box;border:3px solid #fff8}
+.gcard-back{transform:rotateY(180deg);background:repeating-linear-gradient(45deg,#1a2a66,#1a2a66 8px,#22358a 8px,#22358a 16px);font-size:clamp(38px,7vh,62px)}
+.gcard-front{background:linear-gradient(160deg,#4a5168,#737c96);color:#fff}
+.gcard.good .gcard-front{background:linear-gradient(160deg,#17703a,#35c06a);box-shadow:0 0 30px #35c06a88}
+.gcard.bad .gcard-front{background:linear-gradient(160deg,#8e1b1b,#e0484d);box-shadow:0 0 30px #e0484d88}
+.gcard-front small{letter-spacing:.2em;font-size:11px;opacity:.85}
+.gcard-front b{font-size:clamp(15px,2.5vh,20px);line-height:1.15}
+.gcard-front .gceff{font-size:clamp(12px,2vh,15px);font-weight:700;background:#0003;border-radius:8px;padding:3px 10px}
+.gcvs{font-size:clamp(16px,2.6vh,22px);font-weight:900;color:var(--mut)}
+@media (max-width:700px){.gcwrap{gap:10px}.gcard{width:39vw;height:55vw}.gcsub{font-size:12px}}
+.gcbox .mdgo{margin:clamp(14px,3.5vh,30px) 0 0}

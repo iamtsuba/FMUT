@@ -56,7 +56,7 @@ const GUIDE = {
   invest: { ico: "🏗️", title: "Intersaison · étape 4/6 — Investissements", what: "Améliore les infrastructures de ton club. Ce sont des gains durables : 2 bâtiments au maximum parmi Stade, Entraînement et Recruteurs, ou bien le Coaching seul.", todo: "Coche au maximum 2 bâtiments à améliorer, ou choisis le Coaching (choix définitif qui bloque les autres), puis valide.", more: ["Coût : 20 M€ (niveau 1), 35 M€ (niveau 2), 50 M€ (niveau 3).", "Stade : +15 M€ de revenus par saison et par niveau (0, 15, 30, 45). Entraînement : plus de joueurs entraînés. Recruteurs : plus de tirages de joueurs.", "Coaching : sans niveau et sans coût d'amélioration. Le choisir est définitif et bloque Stade, Entraînement et Recruteurs pour cette intersaison. On te propose alors 2 cartes Staff : tu peux en acheter 0 ou 1 ; elle reste à toi tant que tu ne l'as pas jouée.", "Niveau maximum des autres bâtiments : 3."] },
   mercato: { ico: "🤝", title: "Intersaison · étape 5/6 — Mercato : acheter, vendre, échanger, prêter", what: "Avant le dernier jour du mercato, les managers se vendent des joueurs à prix fixe, s'échangent des joueurs (avec ou sans argent) et se prêtent des joueurs : un joueur prêté gagne +2 à sa note pendant le prêt.", todo: "Clique sur « Entrer dans le Mercato » pour faire et recevoir des offres, puis sur « Terminer le Mercato » quand tu as fini.", more: [] },
   deadline: { ico: "⚡", title: "Intersaison · étape 6/6 — Dernier jour du mercato", what: "Chaque manager choisit à son tour un poste : un joueur (note de 1 à 10) est alors mis aux enchères en direct pendant 30 secondes. Celui qui propose le plus l'emporte et le paie.", todo: "Quand c'est ton tour, choisis un poste. Sur chaque enchère, tu peux surenchérir tant que le chrono tourne. Le bouton « Pas intéressé » te retire de l'enchère : si tous les managers (sauf celui qui mène) passent, elle se termine aussitôt.", more: ["Chaque manager joue un tour, dans l'ordre Joueur 1, 2, 3… puis le Joueur 1 rejoue : lui seul a 2 tours.", "Dans les 10 dernières secondes, chaque nouvelle enchère remet le chrono à 10 secondes, jusqu'à ce qu'il y ait un gagnant.", "Tu ne peux pas enchérir au-delà de ton budget, ni mener deux fois de suite contre toi-même.", "À chaque nouvelle saison, l'ordre tourne : le Joueur 1 devient le dernier, le Joueur 2 devient Joueur 1, etc.", "Si personne n'enchérit, le joueur repart sans club."] },
-  match: { ico: "⚽", title: "La saison : prépare ton match", what: "Choisis ta formation, place tes 11 joueurs sur le terrain et choisis ta tactique. Tout est secret jusqu'au coup de sifflet, puis le match se joue en direct, tour par tour, en trois confrontations.", todo: "1) Choisis une formation. 2) Clique un joueur puis un emplacement (ou glisse-dépose). 3) Choisis une tactique. 4) Valide.", more: ["Trois confrontations : milieu contre milieu, ton attaque contre leur défense, leur attaque contre ta défense. L'équipe à domicile lance ses dés en premier.","Avant de lancer tes dés : 1 changement de système (modifiable ou annulable tant que tu n'as pas lancé tes dés) et 2 remplacements max par match (glisser-déposer ; réorganiser les titulaires est gratuit), et une carte Staff (si tu en as achetée).","Le vainqueur du milieu choisit qui lance en premier au duel suivant.", "Dans chacune : puissance de la ligne + bonus de tactique + bonus de carte + 2 dés. Le plus haut total marque un but.", "Un joueur hors de son poste perd 2 points de note (3 dans les buts).", "Victoire = 3 points, nul = 1, défaite = 0. Une saison = des matchs aller (chacun affronte chaque autre manager), un Mini-Mercato, puis les matchs retour.", "Le manager qui ne joue pas une journée (nombre impair de joueurs) assiste au match en spectateur : une fois par match, il peut cliquer sur un titulaire pour lui donner +1. Ce joueur aura −1 à son prochain match.", "Les blessures et expulsions n'existent que par les dés du match (dé 1 et dé 2) : aucune blessure au hasard après un match."] },
+  match: { ico: "⚽", title: "La saison : prépare ton match", what: "Choisis ta formation, place tes 11 joueurs sur le terrain et choisis ta tactique. Tout est secret jusqu'au coup de sifflet, puis le match se joue en direct, tour par tour, en trois confrontations.", todo: "1) Choisis une formation. 2) Clique un joueur puis un emplacement (ou glisse-dépose). 3) Choisis une tactique. 4) Valide.", more: ["Trois confrontations : milieu contre milieu, ton attaque contre leur défense, leur attaque contre ta défense. L'équipe à domicile lance ses dés en premier.","Avant de lancer tes dés : 1 changement de système (modifiable ou annulable tant que tu n'as pas lancé tes dés) et 2 remplacements max par match (glisser-déposer ; réorganiser les titulaires est gratuit), et une carte Staff (si tu en as achetée).","Le vainqueur du milieu choisit qui lance en premier au duel suivant.", "Dans chacune : puissance de la ligne + bonus de tactique + bonus de Game Changer + 2 dés. Le plus haut total marque un but.", "Un joueur hors de son poste perd 2 points de note (3 dans les buts).", "Victoire = 3 points, nul = 1, défaite = 0. Une saison = des matchs aller (chacun affronte chaque autre manager), un Mini-Mercato, puis les matchs retour.", "Le manager qui ne joue pas une journée (nombre impair de joueurs) assiste au match en spectateur : une fois par match, il peut cliquer sur un titulaire pour lui donner +1. Ce joueur aura −1 à son prochain match.", "Les blessures et expulsions n'existent que par les dés du match (dé 1 et dé 2) : aucune blessure au hasard après un match."] },
   mini: { ico: "🤝", title: "Mini-Mercato : acheter, vendre, échanger, prêter", what: "Les matchs aller sont terminés. Avant les matchs retour, les managers se vendent des joueurs, s'échangent des joueurs et de l'argent, ou se prêtent des joueurs pour la saison (+1 à la note pendant le prêt et +1 au retour).", todo: "Clique sur « Entrer dans le Mini Mercato », fais tes offres et réponds à celles qu'on te fait, puis clique sur « Terminer le Mini Mercato ».", more: ["Dans la fenêtre du Mini-Mercato : à gauche le marché des transferts (propositions ouvertes à tous : vert = vente, orange = prêt avec obligation d'achat, jaune = prêt avec option d'achat, bleu clair = prêt simple ; un clic sur le bouton de prix achète ou emprunte).", "Au centre : en haut tes joueurs, en bas les équipes adverses (choisis un manager pour voir son effectif). Clique sur tes joueurs et/ou ceux d'un adversaire : l'offre à droite s'adapte (vente, achat, prêt avec option, prêt avec obligation, prêt simple, ou échange si tu choisis des joueurs des deux côtés).", "À droite : ton offre (type, destinataire, montants), puis les offres reçues (accepter, refuser) et faites (annuler).", "Après un accord, il doit rester à chaque club entre 11 et 22 joueurs dont au moins un gardien, et personne ne peut être dans le rouge.", "Un joueur prêté ne peut être ni vendu ni échangé. Les matchs retour commencent quand tous les managers ont terminé."] },
   finished: { ico: "🏆", title: "Partie terminée", what: "Un manager a atteint la gloire cible.", todo: "Tu peux revoir tous les matchs dans l'onglet Résultats.", more: [] },
 };
@@ -1296,7 +1296,7 @@ function matchEditor(locked = false) {
   const bench = list.filter((p) => !placed.has(p.id));
   const tactic = `<div class="card"><h2>Tactique <span class="muted small">(secrète jusqu'au coup de sifflet)</span></h2>
       <div class="tiles">${Object.entries(TACTICS).map(([k, t]) => `<div class="tile ${k === S.ui.tactic ? "on" : ""}" data-act="tactic" data-k="${k}"><div class="ti">${t.ico}</div><b>${t.name}</b><span class="muted small">${t.fx}</span></div>`).join("")}</div>
-      <p class="muted small" style="margin-top:6px">🎴 Au coup d'envoi, carte événement tirée au hasard.</p></div>`;
+      <p class="muted small" style="margin-top:6px">🎴 Au coup d'envoi, une carte Game Changer tirée au hasard.</p></div>`;
   const capP = capB ? get(S.ui.captain) : null;
   const capCard = capB ? `<div class="card capslot" data-drop="cap:0"><div class="caph">🎖️ Capitaine <span class="pill ok">+${capB}</span></div>${capP ? `<div class="capp"><b>${esc(surname(capP.name))}</b><span>${capP.position} · ${capP.rating} → <b class="gold">${capP.rating + capB}</b></span></div>` : `<div class="capp muted">—</div>`}<div class="muted small">Glisse ici un joueur du terrain pour le nommer capitaine.</div></div>` : "";
   return header + `<div class="fm3">
@@ -1433,7 +1433,7 @@ function livePanel(P, id, meId) {
   const row = (n, v) => `<tr><td>${n}</td><td class="n">${e ? v : "—"}</td></tr>`;
   const MODLAB = { att: "attaque", mid: "milieu", def: "défense" };
   const cardEff = S2.card ? Object.entries(S2.card.mods || {}).map(([k, v]) => `${sign(v)} en ${MODLAB[k] || k}`).join(", ") : "";
-  const cardLab = `Carte 🎴${S2.card ? `<br><span class="muted" style="font-weight:400">${esc(S2.card.name)}${cardEff ? ` · ${esc(cardEff)}` : " · sans effet"}</span>` : ""}`;
+  const cardLab = `Game Changer 🎴${S2.card ? `<br><span class="muted" style="font-weight:400">${esc(S2.card.name)}${cardEff ? ` · ${esc(cardEff)}` : " · sans effet"}</span>` : ""}`;
   const role = P.stage === "attack" ? "🗡️ Attaque" : P.stage === "defense" ? (P.attacker === id ? "🗡️ Attaque" : "🛡️ Défense") : "";
   const bo = S2.boost ? `<div class="small" style="margin-top:6px">${S2.boost.used ? `⚡ Boost +${S2.boost.value} posé` : `⚡ Boost +${S2.boost.value} en main`}</div>` : "";
   return `<div class="lpan ${acting ? "turn" : ""}" style="border-color:${acting ? "var(--ok)" : esc(lcol(id))}"><h4>${esc(S2.name)} <span class="lbg">${P.goals[k]}</span></h4>
@@ -1466,13 +1466,13 @@ function liveCtl(P) {
   if (role === "att") {
     const e = liveEst(P, S2, "att"), n = liveElig(S2, "att", P).length, lastc = liveLast(P, S2);
     parts.push(n ? `<p>${lastc ? `<b>⏱️ Dernier corner, dernière chance !</b> L'adversaire n'a plus personne pour défendre : clique sur 1 à 3 de tes joueurs restants (gardien, défenseurs) pour monter marquer.` : `<b>À toi d'attaquer !</b> Clique sur 1 à 3 de tes joueurs (milieux ou attaquants).`}</p>
-      <p class="small">Sélection : <b>${LIVE.sel.length}/3</b> · notes ${e.sum} · liens ${sign(e.lk)} · tactique ${sign(e.tac)} · carte ${sign(e.card)} · Staff ${sign(e.st)} → total <b class="gold">${e.total}</b></p>
+      <p class="small">Sélection : <b>${LIVE.sel.length}/3</b> · notes ${e.sum} · liens ${sign(e.lk)} · tactique ${sign(e.tac)} · Game Changer ${sign(e.card)} · Staff ${sign(e.st)} → total <b class="gold">${e.total}</b></p>
       <button class="ok" data-act="liveattack" ${LIVE.sel.length ? "" : "disabled"}>🗡️ Lancer l'attaque</button>`
       : `<p><b>Tu n'as plus d'attaquant disponible.</b> Fais entrer un remplaçant, ou passe la main.</p><button data-act="livepass">Passer la main</button>`);
   } else if (role === "def") {
     const e = liveEst(P, S2, "def"), n = liveElig(S2, "def").length;
     parts.push(n ? `<p><b>À toi de défendre !</b> Attaque adverse : <b class="gold">${P.cur.atk.total}</b>. Clique sur ${Math.min(Math.max(1, P.cur.atk.ids.length - 1), n)} à 3 de tes joueurs (gardien, défenseurs ou milieux) : <b>${P.cur.atk.ids.length} attaquant(s) → au moins ${Math.min(Math.max(1, P.cur.atk.ids.length - 1), n)} défenseur(s)</b>.</p>
-      <p class="small">Sélection : <b>${LIVE.sel.length}/3</b> · notes ${e.sum} · liens ${sign(e.lk)} · tactique ${sign(e.tac)} · carte ${sign(e.card)} · Staff ${sign(e.st)} → total <b class="${e.total > P.cur.atk.total ? "ok" : "bad"}">${e.total}</b> ${e.total > P.cur.atk.total ? "(but encaissé)" : "(arrêt)"}</p>
+      <p class="small">Sélection : <b>${LIVE.sel.length}/3</b> · notes ${e.sum} · liens ${sign(e.lk)} · tactique ${sign(e.tac)} · Game Changer ${sign(e.card)} · Staff ${sign(e.st)} → total <b class="${e.total > P.cur.atk.total ? "ok" : "bad"}">${e.total}</b> ${e.total > P.cur.atk.total ? "(but encaissé)" : "(arrêt)"}</p>
       <button class="ok" data-act="livedefend" ${LIVE.sel.length >= Math.min(Math.max(1, P.cur.atk.ids.length - 1), n) ? "" : "disabled"}>🛡️ Défendre</button>`
       : `<p><b>Plus aucun défenseur disponible.</b> Fais entrer un remplaçant, ou laisse passer l'attaque.</p><button data-act="livedefend">Laisser passer</button>`);
   } else parts.push(`<p class="muted">⏳ ${esc(P.side[P.turn].name)} est en train de jouer. Tu peux seulement lancer tes dés : remplacements, changements de poste ou de système, carte Boost et Staff attendent ton tour.</p>`);
@@ -1541,8 +1541,25 @@ function midSide(P, key, base, linkStart) {
   const tEnd = linkStart + m.links.length * 0.55 + 0.5;
   return { html: `<div class="mdside ${win ? "win" : ""}" style="--tc:${esc(col)};--wd:${tEnd + 1.2}s"><div class="mdname"><b>${esc(S2.name)}</b> <span class="muted small">${esc(S2.formation)}</span></div>
     <div class="mdrow"><svg class="mdlinks" viewBox="0 0 100 40" preserveAspectRatio="none">${links.map((l) => l.svg).join("")}</svg>${links.map((l) => l.chip).join("")}<div class="mdcards">${cards}</div></div>
-    <div class="mdcalc fxin" style="--d:${tEnd}s"><span>Notes <b>${m.base}</b></span><span class="o">Liens <b>+${m.bonus}</b></span><span>Tactique <b>${sign(m.tactic)}</b></span><span>Carte 🎴 <b>${sign(m.card)}</b></span></div>
+    <div class="mdcalc fxin" style="--d:${tEnd}s"><span>Notes <b>${m.base}</b></span><span class="o">Liens <b>+${m.bonus}</b></span><span>Tactique <b>${sign(m.tactic)}</b></span><span>Game Changer <b>${sign(m.card)}</b></span></div>
     <div class="mdtot fxin" style="--d:${tEnd + 0.7}s">${m.total}</div></div>`, tEnd };
+}
+// ---- Révélation des cartes Game Changer (juste après le duel des milieux) ----
+const GC_LAB = { att: "attaque", mid: "milieu", def: "défense" };
+const gcEff = (c) => Object.entries(c?.mods || {}).map(([k, v]) => `${sign(v)} en ${GC_LAB[k] || k}`).join(" · ") || "aucun effet";
+const gcTone = (c) => { const s = Object.values(c?.mods || {}).reduce((a, b) => a + b, 0); return s > 0 ? "good" : s < 0 ? "bad" : ""; };
+function gcSide(P, key, meId, delay) {
+  const id = P.ids[key], S2 = P.side[id], c = S2.card;
+  return `<div class="gcside"><div class="gcwho" style="color:${esc(lcol(id))}">${esc(S2.name)}${id === meId ? `<span class="gctag">toi</span>` : ""}</div>
+    <div class="gcard ${gcTone(c)}" style="--fd:${delay}s"><div class="gcard-back">🎴</div>
+      <div class="gcard-front"><small>GAME CHANGER</small><b>${esc(c?.name || "—")}</b><span class="gceff">${esc(gcEff(c))}</span></div></div></div>`;
+}
+function gcStageHtml(P) {
+  const me = UID();
+  return `<div class="gcbox"><div class="mdtitle">🎴 Les cartes Game Changer</div>
+    <p class="gcsub">Une carte est tirée au hasard pour chaque équipe au coup d'envoi. Son bonus « milieu » comptait déjà dans le duel ; ses bonus d'attaque et de défense s'appliquent <b>une fois chacun</b> dans le match.</p>
+    <div class="gcwrap">${gcSide(P, "a", me, 0.5)}<div class="gcvs fxin" style="--d:1.1s">VS</div>${gcSide(P, "b", me, 1.1)}</div>
+    <div class="mdgo fxin" style="--d:2.1s"><button class="ok">Coup d'envoi ➜</button></div></div>`;
 }
 function showMidDuel(P) {
   return new Promise((resolve) => {
@@ -1557,10 +1574,15 @@ function showMidDuel(P) {
       <div class="boostc-note fxin" style="--d:${tEnd + 3.2}s">${esc(wS.name)} pourra l'utiliser sur un joueur à tout moment du match.</div></div>
       </div><div class="mdgo fxin" style="--d:${tEnd + 3.4}s"><button class="ok">Coup d'envoi ➜</button></div></div>`;
     document.body.appendChild(el);
-    let done = false;
+    let done = false, stage = 1;
     const close = () => { if (done) return; done = true; el.classList.add("out"); setTimeout(() => { el.remove(); resolve(); }, 250); };
-    el.querySelector(".mdgo button").addEventListener("click", close);
-    el.addEventListener("click", (e) => { if (e.target === el) close(); });
+    const next = () => { // étape 1 : duel des milieux → étape 2 : les deux cartes Game Changer
+      if (stage === 2) return close();
+      stage = 2; el.innerHTML = gcStageHtml(P);
+      el.querySelector(".mdgo button").addEventListener("click", close);
+    };
+    el.querySelector(".mdgo button").addEventListener("click", next);
+    el.addEventListener("click", (e) => { if (e.target === el) next(); });
   });
 }
 const midKey = (P) => `sm_mid_${S.G.game.id}_${S.G.game.season}_${S.G.game.round}_${P.ids.a}`;
@@ -1614,7 +1636,7 @@ async function playGoalStep() {
   GS.last = { key, id: G.game.id, season: G.game.season, round: G.game.round, a: P.ids.a };
   if (GS[key] === undefined) { GS[key] = P.turns.length; DS[key] = P.turns.length; AS[key] = P.turns.length + (P.cur ? 1 : 0); return false; }
   AS[key] ??= GS[key]; DS[key] ??= GS[key];
-  const brk = (e) => `notes ${e.sum} · liens ${sign(e.linkSum || 0)} · tactique ${sign(e.tactic)} · carte ${sign(e.card)} · Staff ${sign(e.staff)}`;
+  const brk = (e) => `notes ${e.sum} · liens ${sign(e.linkSum || 0)} · tactique ${sign(e.tactic)} · Game Changer ${sign(e.card)} · Staff ${sign(e.staff)}`;
   for (;;) {
     const total = P.turns.length + (P.cur ? 1 : 0);
     if (AS[key] <= GS[key] && AS[key] < total) {
@@ -1717,7 +1739,7 @@ function openSummary(m) {
   $viewer.innerHTML = `<div class="mv"><div class="row sp" style="margin-bottom:8px"><b>⚽ Journée ${m.round} · Saison ${m.season}</b><button class="ghost" data-act="vclose">✕ Fermer</button></div>
     <div class="score"><div class="tm"><div><div class="nm">${esc(me.name)}</div></div></div><div class="big"><span class="goal">${gl} – ${gr}</span></div><div class="tm r"><div><div class="nm">${esc(op.name)}</div></div></div></div>
     <div class="card"><h2>${res}</h2><p>Tu gagnes <b>${me.points} point(s)</b> au classement de la saison.</p>
-      ${md ? `<h3>⚔️ Duel des milieux</h3><p>${esc(A.name)} <b>${md.a.total}</b> (notes ${md.a.base}, liens +${md.a.bonus}, tactique ${sign(md.a.tactic)}, carte ${sign(md.a.card)}) — ${esc(B.name)} <b>${md.b.total}</b> (notes ${md.b.base}, liens +${md.b.bonus}, tactique ${sign(md.b.tactic)}, carte ${sign(md.b.card)}).<br>${nmOf(win === A.uid ? "a" : "b")} attaque en premier.${A.boost ? ` ⚡ Boost +${A.boost.value} pour ${esc(A.name)}.` : ""}${B.boost ? ` ⚡ Boost +${B.boost.value} pour ${esc(B.name)}.` : ""}</p>` : ""}
+      ${md ? `<h3>⚔️ Duel des milieux</h3><p>${esc(A.name)} <b>${md.a.total}</b> (notes ${md.a.base}, liens +${md.a.bonus}, tactique ${sign(md.a.tactic)}, Game Changer ${sign(md.a.card)}) — ${esc(B.name)} <b>${md.b.total}</b> (notes ${md.b.base}, liens +${md.b.bonus}, tactique ${sign(md.b.tactic)}, Game Changer ${sign(md.b.card)}).<br>${nmOf(win === A.uid ? "a" : "b")} attaque en premier.${A.boost ? ` ⚡ Boost +${A.boost.value} pour ${esc(A.name)}.` : ""}${B.boost ? ` ⚡ Boost +${B.boost.value} pour ${esc(B.name)}.` : ""}</p>` : ""}
       <h3>Tours de jeu</h3><table class="calc"><tr><td>#</td><td>Attaque</td><td>Défense</td><td class="right">Résultat</td></tr>${turns || `<tr><td colspan="4" class="muted">Aucun tour joué.</td></tr>`}</table>
       ${inj(me)}${inj(op)}
       ${others.length ? `<h3 style="margin-top:14px">Autres matchs de la journée</h3>${others.map((x) => `<div>${esc(clubName(x.home_id))} <b>${x.goals_home} – ${x.goals_away}</b> ${esc(clubName(x.away_id, true))}</div>`).join("")}` : ""}</div></div>`;
@@ -1855,7 +1877,7 @@ function renderViewer() {
     panel = `<div class="vs"><div class="vsbox"><h3>${nm(v.L)}</h3>${pw(v.L)}</div><div class="vsbox"><h3>${nm(v.R)}</h3>${pw(v.R)}</div></div>
       <p class="muted small" style="margin-top:10px">La puissance d'une ligne est l'addition des notes de ses joueurs (la défense compte aussi ton gardien).</p>`;
   } else if (st === 1) {
-    narr = `<div class="stp">Étape 2 / 9 · Tactiques et cartes</div><h2>Tactiques et cartes événement dévoilées</h2><p>Chaque manager avait choisi sa tactique en secret, et une carte événement a été tirée au hasard pour chacun. Ces bonus et malus s'ajoutent aux trois confrontations.</p>`;
+    narr = `<div class="stp">Étape 2 / 9 · Tactiques et Game Changer</div><h2>Tactiques et cartes Game Changer dévoilées</h2><p>Chaque manager avait choisi sa tactique en secret, et une carte Game Changer a été tirée au hasard pour chacun. Ces bonus et malus s'ajoutent aux trois confrontations.</p>`;
     const box = (S2) => { const t = TACTICS[S2.tactic]; return `<div class="vsbox flip"><h3>${nm(S2)}</h3><p><span style="font-size:26px">${t.ico}</span> <b>${t.name}</b><br><span class="muted small">${t.fx}</span></p>
       <p>${(S2.staff || []).length ? `🧢 ${S2.staff.map((c) => `<b>${esc(c.name)}</b> <span class="muted small">(${esc(c.role)} : ${esc(c.text)})</span>`).join("<br>🧢 ")}` : `<span class="muted small">Aucune carte Staff</span>`}</p>
       <p>${S2.card ? `🎴 <b>${esc(S2.card.name)}</b><br><span class="muted small">${Object.entries(S2.card.mods).map(([k, x]) => `${sign(x)} ${LINE_NAME[k]}`).join(", ") || "aucun effet"}</span>` : `<span class="muted">Pas de carte (équipe fantôme)</span>`}</p></div>`; };
@@ -1863,9 +1885,9 @@ function renderViewer() {
   } else if (st >= 2 && st <= 7) {
     const t = v.thirds[stageThird], label = t.att === null ? "Milieu contre milieu" : `Attaque de ${esc(t.att === "L" ? v.L.name : v.R.name)} contre défense de ${esc(t.att === "L" ? v.R.name : v.L.name)}`;
     const why = t.att === null ? "Les deux milieux se disputent le ballon. La tactique « Contrôle » et la carte « Tribune en feu » y comptent beaucoup." : "Une équipe attaque, l'autre défend. Ce sont l'attaque (notes des attaquants) contre la défense (défenseurs + gardien). Un but est marqué si l'attaquant l'emporte… ou si le défenseur contre-attaque en gagnant : chaque confrontation gagnée donne un but à son vainqueur.";
-    narr = `<div class="stp">Étape ${st + 1} / 9 · Confrontation ${stageThird + 1} sur 3</div><h2>${label}</h2><p>${why}</p><p class="muted small">Chaque camp additionne : <b>puissance de la ligne + bonus de tactique + bonus de carte + 2 dés</b>. Le plus haut total gagne la confrontation et marque un but (égalité : pas de but).</p>`;
+    narr = `<div class="stp">Étape ${st + 1} / 9 · Confrontation ${stageThird + 1} sur 3</div><h2>${label}</h2><p>${why}</p><p class="muted small">Chaque camp additionne : <b>puissance de la ligne + bonus de tactique + bonus de Game Changer + 2 dés</b>. Le plus haut total gagne la confrontation et marque un but (égalité : pas de but).</p>`;
     const rows = (x, S2, line) => `<table class="calc"><tr><td>Puissance ${LINE_NAME[line]}</td><td class="n">${x.power}</td></tr>
-      <tr><td>Tactique ${TACTICS[S2.tactic].ico}</td><td class="n">${sign(x.tactic)}</td></tr><tr><td>Carte 🎴</td><td class="n">${sign(x.card)}</td></tr>${x.staff ? `<tr><td>Staff 🧢</td><td class="n">${sign(x.staff)}</td></tr>` : ""}
+      <tr><td>Tactique ${TACTICS[S2.tactic].ico}</td><td class="n">${sign(x.tactic)}</td></tr><tr><td>Game Changer 🎴</td><td class="n">${sign(x.card)}</td></tr>${x.staff ? `<tr><td>Staff 🧢</td><td class="n">${sign(x.staff)}</td></tr>` : ""}
       <tr><td>2 dés 🎲${x.reroll ? ` <span class="small muted">(relancés, avant : ${x.reroll.old})</span>` : ""}</td><td class="n">${isResult && !V.rolling ? x.roll : "?"}</td></tr><tr class="tot"><td>TOTAL</td><td class="n">${isResult && !V.rolling ? x.total : "…"}</td></tr></table>`;
     const done = isResult && !V.rolling;
     const dd = (x) => x.dice || [Math.ceil(x.roll / 2), Math.floor(x.roll / 2)];

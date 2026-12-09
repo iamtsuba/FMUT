@@ -44,7 +44,7 @@ const imgLinks = () => svg(560, 150, [["Même pays OU même club", C.or, "+1", "
 
 const imgDuel = () => svg(560, 190, box(10, 10, 255, 130, C.card, C.blue) + box(295, 10, 255, 130, C.card, C.red) +
   T(137, 34, "Équipe A", { c: C.blue, w: 800 }) + T(422, 34, "Équipe B", { c: C.red, w: 800 }) +
-  [["Notes des milieux", "13", "16"], ["Liens", "+1", "+2"], ["Tactique", "+1", "+1"], ["Carte événement", "+2", "−1"]].map((r, i) => T(24, 58 + i * 20, r[0], { a: "start", s: 12, c: C.mut }) + T(250, 58 + i * 20, r[1], { a: "end", w: 700 }) + T(309, 58 + i * 20, r[0], { a: "start", s: 12, c: C.mut }) + T(536, 58 + i * 20, r[2], { a: "end", w: 700 })).join("") +
+  [["Notes des milieux", "13", "16"], ["Liens", "+1", "+2"], ["Tactique", "+1", "+1"], ["Game Changer", "+2", "−1"]].map((r, i) => T(24, 58 + i * 20, r[0], { a: "start", s: 12, c: C.mut }) + T(250, 58 + i * 20, r[1], { a: "end", w: 700 }) + T(309, 58 + i * 20, r[0], { a: "start", s: 12, c: C.mut }) + T(536, 58 + i * 20, r[2], { a: "end", w: 700 })).join("") +
   T(137, 134, "TOTAL 17", { w: 900, s: 16 }) + T(422, 134, "TOTAL 18 ✔", { w: 900, s: 16, c: C.gold }) +
   T(280, 168, "B gagne le duel : il attaque en premier et reçoit une carte Boost.", { s: 13 }), "Le duel des milieux : on additionne, le plus haut total gagne.");
 
@@ -141,14 +141,14 @@ export const RULES_SECTIONS = [
     <li>ton <b>capitaine</b>, si tu as une carte Capitaine (voir « Fin de saison »).</li></ul>
     <table class="rtab"><tr><th>Tactique</th><th>Milieu</th><th>Quand tu attaques</th><th>Quand tu défends</th></tr>
     <tr><td>Offensif</td><td>0</td><td>+2</td><td>−2</td></tr><tr><td>Défensif</td><td>0</td><td>−2</td><td>+2</td></tr><tr><td>Équilibré</td><td>+1</td><td>0</td><td>0</td></tr><tr><td>Contrôle</td><td>+2</td><td>−1</td><td>−1</td></tr></table>
-    <p>Chaque manager tire aussi une <b>carte événement</b> au hasard, qui donne un bonus ou un malus : <i>Coup de génie</i> (+2 attaque), <i>Brouillard épais</i> (−1 attaque, −1 milieu), <i>Tribune en feu</i> (+2 milieu), <i>Mur infranchissable</i> (+2 défense), <i>Gaffe du gardien</i> (−2 défense), <i>Éclair tactique</i> (+1 partout), <i>Jambes lourdes</i> (−1 partout), <i>Match tranquille</i> (rien). Le bonus de milieu compte dans le duel ; le bonus d'attaque et celui de défense comptent <b>une seule fois chacun</b> pendant le match.</p>` },
+    <p>Chaque manager tire aussi une carte <b>Game Changer</b> au hasard, qui donne un bonus ou un malus : <i>Coup de génie</i> (+2 attaque), <i>Brouillard épais</i> (−1 attaque, −1 milieu), <i>Tribune en feu</i> (+2 milieu), <i>Mur infranchissable</i> (+2 défense), <i>Gaffe du gardien</i> (−2 défense), <i>Éclair tactique</i> (+1 partout), <i>Jambes lourdes</i> (−1 partout), <i>Match tranquille</i> (rien). Le bonus de milieu compte dans le duel ; le bonus d'attaque et celui de défense comptent <b>une seule fois chacun</b> pendant le match.</p>` },
   { id: "liens", ico: "🔗", title: "Les liens entre joueurs", html: `${imgLinks()}
     <p>Sur le terrain, des traits relient les joueurs voisins de ta formation. Quand <b>deux joueurs reliés jouent ensemble</b> (dans le duel des milieux, ou dans la même attaque ou la même défense), ils ajoutent des points à ton total :</p>
     <ul><li><b>+1</b> (trait orange) s'ils ont le <b>même pays OU le même club</b> ;</li><li><b>+2</b> (trait vert) s'ils ont le <b>même pays ET le même club</b> ;</li><li>rien s'ils n'ont aucun point commun.</li></ul>
     <p>Les liens se recalculent tout de suite quand tu changes de formation ou que tu déplaces un joueur. Pense à placer côte à côte des joueurs qui se connaissent !</p>` },
   { id: "duel", ico: "⚔️", title: "Le match, étape 1 : le duel des milieux", html: `${imgDuel()}
     <p>Quand tous les managers ont validé, les matchs se jouent <b>en direct, tour par tour</b>. Chaque match commence par un duel automatique :</p>
-    <p><b>Total d'une équipe = notes de ses milieux + liens entre milieux + bonus de tactique « milieu » + carte événement « milieu »</b>. Le plus haut total gagne.</p>
+    <p><b>Total d'une équipe = notes de ses milieux + liens entre milieux + bonus de tactique « milieu » + Game Changer « milieu »</b>. Le plus haut total gagne.</p>
     <p>En cas d'égalité parfaite : l'équipe avec <b>le plus de liens</b> gagne ; si les liens sont égaux, celle qui a la <b>meilleure somme de notes sans les liens</b> ; si c'est encore égal, <b>un dé</b> départage (on relance jusqu'à une différence).</p>
     <p>Le vainqueur <b>attaque en premier</b> et reçoit une <b>carte Boost</b> (voir plus bas).</p>` },
   { id: "boost", ico: "⚡", title: "La carte Boost", html: `
@@ -159,7 +159,7 @@ export const RULES_SECTIONS = [
     <ul><li><b>Attaque</b> : l'attaquant choisit <b>1 à 3 joueurs</b> non utilisés, uniquement des <b>milieux et des attaquants</b>.</li>
     <li><b>Défense</b> : le défenseur voit le total de l'attaque, puis choisit <b>1 à 3 joueurs</b> non utilisés parmi le <b>gardien, les défenseurs et les milieux</b>. Les attaquants ne défendent jamais.</li>
     <li><b>Minimum de défenseurs</b> : face à une attaque à <b>2 joueurs</b>, il faut au moins <b>1 défenseur</b> ; face à une attaque à <b>3 joueurs</b>, au moins <b>2 défenseurs</b> (si tu n'en as plus assez de disponibles, tu envoies tous ceux qui restent).</li>
-    <li><b>Total</b> = somme des notes des joueurs engagés + liens entre eux + bonus de tactique (attaque ou défense) + carte événement (une fois par rôle) + carte Staff jouée.</li>
+    <li><b>Total</b> = somme des notes des joueurs engagés + liens entre eux + bonus de tactique (attaque ou défense) + Game Changer (une fois par rôle) + carte Staff jouée.</li>
     <li><b>But</b> si le total d'attaque est <b>strictement supérieur</b> à celui de la défense. À égalité, la défense l'emporte.</li>
     <li>Après le tour, les joueurs engagés sont <b>utilisés</b> (grisés) : ils ne rejouent plus, sauf s'ils sont remplacés par un joueur du banc. Le <b>défenseur devient l'attaquant</b> du tour suivant, qu'il y ait eu but ou non.</li>
     <li>Une animation montre chaque attaque, chaque défense (cartes et liens) et chaque but.</li></ul>
