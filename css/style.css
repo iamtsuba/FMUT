@@ -1065,3 +1065,8 @@ body.onhome main{height:calc(100vh - 56px);padding:16px 28px;box-sizing:border-b
 .gcvs{font-size:clamp(16px,2.6vh,22px);font-weight:900;color:var(--mut)}
 @media (max-width:700px){.gcwrap{gap:10px}.gcard{width:39vw;height:55vw}.gcsub{font-size:12px}}
 .gcbox .mdgo{margin:clamp(14px,3.5vh,30px) 0 0}
+/* Carton rouge : vrai carton dessiné sur la carte (la blessure garde le pansement) */
+.pcard.inj.susp{filter:grayscale(.35) brightness(.92)}
+.pcard .cross.susp{background:#2a0505d9}
+.pcard .cross .rcard{display:inline-block;width:.55em;height:.8em;background:linear-gradient(155deg,#ff5b4f,#d41017);border-radius:.08em;box-shadow:0 .06em .14em #000c,inset 0 0 0 .025em #ffffff55;transform:rotate(-14deg)}
+.pcard .cross .crn{font-size:13px;margin-left:6px;font-weight:900;color:#fff;text-shadow:0 1px 3px #000}

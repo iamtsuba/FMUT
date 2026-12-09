@@ -183,7 +183,7 @@ function pcard(p, o = {}) {
   const r = (o.eff ?? p.rating) + (o.cap || 0); // brassard de capitaine : le bonus s'ajoute à la note affichée
   const attrs = Object.entries(o.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(" ");
   const ofs = o.slot && o.slot !== p.position && p.ratings?.[o.slot] > 0; // joué à son poste secondaire : fond du poste occupé, contour du poste principal
-  return `<div class="pcard ${o.size || ""} ${tier(p.rating)} pos-${ofs ? o.slot : p.position} ${ofs ? "bd-" + p.position : ""} ${o.click ? "click" : ""} ${o.sel ? "sel" : ""} ${o.dim ? "dim" : ""} ${p.injured > 0 ? "inj" : ""} ${o.ghost ? "ghost" : ""} ${o.cap || o.capc ? "capt" : ""}" ${o.act ? `data-act="${o.act}"` : ""} ${attrs} data-main="${p.rating}" ${o.drag ? 'draggable="true"' : ""}>
+  return `<div class="pcard ${o.size || ""} ${tier(p.rating)} pos-${ofs ? o.slot : p.position} ${ofs ? "bd-" + p.position : ""} ${o.click ? "click" : ""} ${o.sel ? "sel" : ""} ${o.dim ? "dim" : ""} ${p.injured > 0 ? "inj" : ""} ${p.injured > 0 && p.suspended ? "susp" : ""} ${o.ghost ? "ghost" : ""} ${o.cap || o.capc ? "capt" : ""}" ${o.act ? `data-act="${o.act}"` : ""} ${attrs} data-main="${p.rating}" ${o.drag ? 'draggable="true"' : ""}>
     <div class="top1"><div class="rate">${o.ghost ? "?" : r}</div><span class="pp">${p.position}</span></div>
     ${!o.ghost && secPos(p) ? `<div class="rate2 sec-${secPos(p)}" title="Note au poste secondaire">${p.ratings[secPos(p)]}</div>` : ""}
     <div class="face">${o.ghost ? "" : `<img class="flag" alt="" src="https://flagcdn.com/w40/${flagOf(p)}.png" onerror="this.style.visibility='hidden'">`}${SIL}${o.ghost ? "" : p.club ? realBadge(p.club) : clubBadge(clubOf(p))}</div>
@@ -191,7 +191,7 @@ function pcard(p, o = {}) {
     ${o.ghost ? "" : `<div class="fin" title="Valeur marchande · salaire par saison"><span>${HS}${M(pvF(p))}M</span><span>${BN}${M(salary(p.rating))}M</span></div>`}
     <div class="sub">${o.sub ?? ""}</div>
     ${o.tag ? `<span class="tag">${o.tag}</span>` : ""}
-    ${p.injured > 0 ? `<div class="cross">🩹<span style="font-size:13px;margin-left:4px">${p.injured}</span></div>` : ""}
+    ${p.injured > 0 ? `<div class="cross${p.suspended ? " susp" : ""}" title="${p.suspended ? "Suspendu (carton rouge)" : "Blessé"}">${p.suspended ? `<span class="rcard"></span>` : "🩹"}<span class="crn">${p.injured}</span></div>` : ""}
   </div>`;
 }
 function pitchLines() {
@@ -1305,7 +1305,7 @@ function matchEditor(locked = false) {
       <div class="help">Formation : défenseurs-milieux-attaquants. Clique sur un emplacement puis sur un remplaçant (ou glisse-dépose). Clique sur deux joueurs placés pour les échanger. Hors de son poste : pénalité.</div>
       <div class="pitch" style="margin:10px 0">${pitchLines()}${linksSvg({ gk: get(L.gk), def: L.def.map(get), mid: L.mid.map(get), att: L.att.map(get) }, S.ui.formation, EDIT_X, false, "E")}${toks}</div>
       <div class="linebar">${["def", "mid", "att"].map((k) => `<div class="bar"><div class="muted small">Puissance ${LINE_NAME[k]}</div><div class="v">${pw[k].toFixed(1)}</div><div class="t"><i style="width:${Math.min(100, (pw[k] / maxP) * 100)}%"></i></div></div>`).join("")}</div>
-      ${injured.length ? `<p class="bad small">🩹 Indisponibles : ${injured.map((p) => `${esc(p.name)} (${p.injured} match)`).join(", ")}</p>` : ""}</div></div>
+      ${injured.length ? `<p class="bad small">${injured.some((p) => !p.suspended) ? `🩹 Blessés : ${injured.filter((p) => !p.suspended).map((p) => `${esc(p.name)} (${p.injured} match)`).join(", ")}` : ""}${injured.some((p) => p.suspended) ? `${injured.some((p) => !p.suspended) ? "<br>" : ""}🟥 Suspendus : ${injured.filter((p) => p.suspended).map((p) => `${esc(p.name)} (${p.injured} match)`).join(", ")}` : ""}</p>` : ""}</div></div>
     <div class="fm-r"><div class="card bench"><h3>Remplaçants (${bench.length})</h3>
         <div class="cards" style="margin-top:10px">${bench.map((p) => pcard(p, { size: "tiny", click: p.injured <= 0, act: "card", data: { id: p.id, drag: `card:${p.id}` }, sel: S.ui.selCard === p.id })).join("") || `<span class="muted small">Tous tes joueurs sont sur le terrain.</span>`}</div></div>
       ${staffBox(g)}</div></div>

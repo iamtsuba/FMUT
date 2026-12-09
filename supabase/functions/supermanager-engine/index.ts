@@ -485,7 +485,7 @@ async function startSeason(game: any) {
   game.state.schedule = sch.schedule; game.state.half = sch.half; game.state.penalties = {};
   game.round = 1;
   for (const g of gps) { g.season_pts = 0; g.season_gf = 0; g.season_ga = 0; g.ready = false; await saveGp(g); }
-  await must(admin.from(T.pl).update({ injured: 0 }).eq("game_id", game.id));
+  await must(admin.from(T.pl).update({ injured: 0, suspended: false }).eq("game_id", game.id));
   game.phase = "match";
   await saveGame(game);
   await restReady(game);
@@ -549,7 +549,7 @@ async function endSeason(game: any) {
   game.state.seasonOrder = [...so.slice(1), so[0]];
   await addLog(game.id, `Nouvel ordre : ${game.state.seasonOrder.map((u: string, i: number) => `Joueur ${i + 1} = ${clubOf(gps, u)}`).join(" · ")}`, "phase");
   game.season += 1; game.round = 0;
-  await must(admin.from(T.pl).update({ injured: 0 }).eq("game_id", game.id));
+  await must(admin.from(T.pl).update({ injured: 0, suspended: false }).eq("game_id", game.id));
   game.phase = "finance"; game.round = 0;
   await startFinance(game);
   await enterPhase(game, "finance");
@@ -1466,7 +1466,10 @@ async function finishLive(game: any) {
         if (kind === "light") continue;
         const cur = pl.find((p) => p.id === pid), inj = Math.max(kind === "serious" ? 99 : 1, injuredNow.includes(pid) ? (cur?.injured ?? 0) : 0);
         if (!injuredNow.includes(pid)) injuredNow.push(pid);
-        await must(admin.from(T.pl).update({ injured: inj }).eq("id", pid));
+        // carton rouge = suspension (🟥 sur la carte), blessure = 🩹
+        const susp = kind === "red" ? true : cur?.suspended && inj === (cur?.injured ?? 0) ? true : false;
+        if (cur) { cur.injured = inj; cur.suspended = susp; }
+        await must(admin.from(T.pl).update({ injured: inj, suspended: susp }).eq("id", pid));
       }
     }
     const side = (S: any, uid: string | null, i: number) => ({
@@ -1481,7 +1484,10 @@ async function finishLive(game: any) {
     await addLog(game.id, `Journée ${game.round} : ${A.name} ${ga}-${gb} ${B.name}`, "match");
   }
   game.state.live = null;
-  for (const p of pl) if (p.injured > 0 && !p.banned && !injuredNow.includes(p.id)) await must(admin.from(T.pl).update({ injured: p.injured - 1 }).eq("id", p.id));
+  for (const p of pl) if (p.injured > 0 && !p.banned && !injuredNow.includes(p.id)) {
+    const n = p.injured - 1;
+    await must(admin.from(T.pl).update({ injured: n, suspended: n > 0 ? !!p.suspended : false }).eq("id", p.id));
+  }
   for (const g of gps) { g.ready = false; await saveGp(g); }
   game.round += 1;
   if (game.round > (game.state.schedule?.length ?? ROUNDS_PER_SEASON)) { await endSeason(game); return; }
