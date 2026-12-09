@@ -427,7 +427,7 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .pcard .nm{order:1;font-weight:700;font-size:1.15em;text-align:center;text-transform:none;letter-spacing:0;border:0;padding:6px 4px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pcard .rate{order:2;font-size:4em;font-weight:700;line-height:1;text-align:center;text-shadow:none;margin-top:2px}
 .pcard .face{order:3;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative;padding-bottom:1.2em}
-.pcard .face svg{height:100%;width:auto;max-width:80%;filter:none}
+.pcard .face > svg{height:100%;width:auto;max-width:80%;filter:none}
 .pcard .flag{position:absolute;left:50%;bottom:.1em;transform:translateX(-50%);width:2.3em;height:2.3em;border-radius:50%;object-fit:cover;border:2px solid #111;background:#fff}
 .pcard .sub{order:4;font-size:.8em;text-align:center;min-height:0;padding:0 3px 2px;color:var(--ac)}
 .pcard .fin{order:5;display:flex;justify-content:space-around;align-items:center;gap:4px;background:var(--ac);color:#fff;font-weight:700;font-size:.95em;line-height:1;padding:.5em .3em;opacity:1;margin:0}
@@ -441,7 +441,7 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .mdl .cards.pool .pcard .sub{display:block}
 .fm3 .pitch .pcard.tiny{width:68px;height:94px;font-size:7.5px}
 .pcard .face{padding:0 0 0;overflow:hidden}
-.pcard .face svg{height:112%;max-width:90%;margin-top:.4em}
+.pcard .face > svg{height:112%;max-width:90%;margin-top:.4em}
 .pcard .flag{bottom:.2em}
 .pcard .nm{padding-left:1.6em;padding-right:1.6em}
 .pcard .fin{font-size:.9em}
@@ -458,7 +458,7 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .pcard .rate{font-weight:800}
 .pcard .fin{font-weight:700}
 .pcard .face{gap:.5em;padding:0 .4em;overflow:visible}
-.pcard .face svg{height:100%;width:auto;max-width:48%;margin:0;flex:none}
+.pcard .face > svg{height:100%;width:auto;max-width:48%;margin:0;flex:none}
 .pcard .flag,.pcard .club{position:static;transform:none;flex:none;width:2.5em;height:2.5em;border-radius:50%;border:2px solid #111;background:#fff;object-fit:cover}
 .pcard .club{display:inline-flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:.8em;line-height:1;}
 .pcard.tiny .flag,.pcard.tiny .club{width:2.2em;height:2.2em;border-width:1px}.pcard.tiny .club{font-size:.65em}
@@ -470,7 +470,7 @@ button.bigdice{font-size:22px;padding:16px 34px}
 #cardzoom .pcard.big .flag,#cardzoom .pcard.big .club{display:inline-flex}
 .pcard .club{background:#6b7490}
 .pcard .face{gap:.3em;padding:0 .35em}
-.pcard .face svg{max-width:42%}
+.pcard .face > svg{max-width:42%}
 .pcard .flag,.pcard .club{width:2.15em;height:2.15em}
 .pcard.tiny .flag,.pcard.tiny .club{width:2em;height:2em}
 
@@ -490,9 +490,9 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .cards.stack{min-height:136px}
 .mdl-right .pcard .flag,.mdl-right .pcard .club{width:2.9em;height:2.9em;border:2px solid #fff;box-shadow:0 0 0 1px #000a}
 .mdl-right .pcard img.club.logo{width:2.9em;height:2.9em}
-.mdl-right .pcard .face svg{max-width:34%}
+.mdl-right .pcard .face > svg{max-width:34%}
 /* Mon effectif : uniquement nom, note, pays et club */
-.mdl-right .pcard .face svg,.mdl-right .pcard .fin,.mdl-right .pcard .sub,.mdl-right .pcard .pp,.mdl-right .pcard .tag{display:none!important}
+.mdl-right .pcard .face > svg,.mdl-right .pcard .fin,.mdl-right .pcard .sub,.mdl-right .pcard .pp,.mdl-right .pcard .tag{display:none!important}
 .mdl-right .pcard .face{gap:.5em;justify-content:center;align-items:center;padding:0 0 .3em}
 .mdl-right .pcard .flag,.mdl-right .pcard .club{width:3.3em;height:3.3em}
 .mdl-right .pcard img.club.logo{width:3.3em;height:3.3em}
@@ -504,7 +504,7 @@ button.bigdice{font-size:22px;padding:16px 34px}
 /* Formation : grandes cartes (nom, note, pays, club), espacées en quinconce */
 .fm3 .pitch{--ch:clamp(64px,calc((100vh - 330px)/6.4),108px);--cw:calc(var(--ch) * .72)}
 .fm3 .pitch .tok .pcard.tiny,.fm3 .pitch .tok .slotempty{width:var(--cw)!important;height:var(--ch)!important;font-size:calc(var(--ch) / 12)}
-.fm3 .pitch .tok .pcard.tiny .face svg,.fm3 .pitch .tok .pcard.tiny .fin,.fm3 .pitch .tok .pcard.tiny .sub{display:none!important}
+.fm3 .pitch .tok .pcard.tiny .face > svg,.fm3 .pitch .tok .pcard.tiny .fin,.fm3 .pitch .tok .pcard.tiny .sub{display:none!important}
 .fm3 .pitch .tok .pcard.tiny .face{gap:.35em;justify-content:center}
 .fm3 .pitch .tok .pcard.tiny .flag,.fm3 .pitch .tok .pcard.tiny .club,.fm3 .pitch .tok .pcard.tiny img.club.logo{width:2.9em;height:2.9em}
 .pitch svg.links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -525,7 +525,7 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .lcs{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;flex:1}
 .lc{position:relative;--ch:clamp(84px,9vw,118px);--cw:calc(var(--ch)*.72);border-radius:10px;transition:transform .15s,filter .2s,opacity .2s}
 .lc .pcard.tiny{width:var(--cw)!important;height:var(--ch)!important;font-size:calc(var(--ch)/12);padding:0!important}
-.lc .pcard.tiny .face svg,.lc .pcard.tiny .fin,.lc .pcard.tiny .sub{display:none!important}
+.lc .pcard.tiny .face > svg,.lc .pcard.tiny .fin,.lc .pcard.tiny .sub{display:none!important}
 .lc .pcard.tiny .face{gap:.35em;justify-content:center}
 .lc .pcard.tiny .flag,.lc .pcard.tiny .club,.lc .pcard.tiny img.club.logo{width:2.9em;height:2.9em}
 .lc.elig{cursor:pointer}.lc.elig:hover{transform:translateY(-4px)}
@@ -653,7 +653,7 @@ button.bigdice{font-size:22px;padding:16px 34px}
 #cardzoom.pz{position:fixed;inset:auto;background:none;display:block;z-index:500;pointer-events:none}
 #cardzoom.pz .pcard.big{width:100%;height:100%;font-size:inherit;box-shadow:0 8px 30px #000a}
 /* Cartes du terrain : pays et club à la place de la silhouette */
-.mv.live .livepitch .tok .pcard.nano .face svg{display:none!important}
+.mv.live .livepitch .tok .pcard.nano .face > svg{display:none!important}
 .mv.live .livepitch .tok .pcard.nano .face{gap:.35em;justify-content:center}
 .mv.live .livepitch .tok .pcard.nano .flag,.mv.live .livepitch .tok .pcard.nano .club,.mv.live .livepitch .tok .pcard.nano img.club.logo{display:inline-block!important;width:2.9em;height:2.9em}
 
@@ -1044,5 +1044,4 @@ body.onhome main{height:calc(100vh - 56px);padding:16px 28px;box-sizing:border-b
 /* Écussons de clubs : exactement le gabarit du drapeau (la police réduite de .club ne doit pas les rétrécir) */
 .pcard .face .club.crest{font-size:1em;letter-spacing:normal;text-shadow:none;padding:0;margin:0;border:0;border-radius:0;background:none;overflow:visible;box-sizing:border-box;filter:drop-shadow(0 0 .6px #000) drop-shadow(0 0 .6px #000)}
 .pcard .face .club.crest .cr-in{display:block;width:100%;height:100%}
-/* le SVG de l'écusson n'est pas la silhouette du joueur : ni masqué, ni redimensionné par les règles de .face svg */
-.pcard .face .club.crest svg,.fm3 .pitch .tok .pcard.tiny .face .club.crest svg,.mdl-right .pcard .face .club.crest svg{display:block!important;width:100%;height:100%;max-width:none;margin:0}
+.pcard .face .club.crest svg{display:block;width:100%;height:100%;max-width:none;margin:0}
