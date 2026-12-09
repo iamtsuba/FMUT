@@ -1070,3 +1070,8 @@ body.onhome main{height:calc(100vh - 56px);padding:16px 28px;box-sizing:border-b
 .pcard .cross.susp{background:#2a0505d9}
 .pcard .cross .rcard{display:inline-block;width:.55em;height:.8em;background:linear-gradient(155deg,#ff5b4f,#d41017);border-radius:.08em;box-shadow:0 .06em .14em #000c,inset 0 0 0 .025em #ffffff55;transform:rotate(-14deg)}
 .pcard .cross .crn{font-size:13px;margin-left:6px;font-weight:900;color:#fff;text-shadow:0 1px 3px #000}
+/* La note reste à la couleur du poste principal du joueur, même quand il occupe un autre poste */
+.pcard .rate.rt-GK{color:#141414}
+.pcard .rate.rt-DEF{color:#e0262f}
+.pcard .rate.rt-MID{color:#d99a00}
+.pcard .rate.rt-ATT{color:#1fa653}
