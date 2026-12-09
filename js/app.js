@@ -1433,7 +1433,9 @@ function livePanel(P, id, meId) {
   const row = (n, v) => `<tr><td>${n}</td><td class="n">${e ? v : "—"}</td></tr>`;
   const MODLAB = { att: "attaque", mid: "milieu", def: "défense" };
   const cardEff = S2.card ? Object.entries(S2.card.mods || {}).map(([k, v]) => `${sign(v)} en ${MODLAB[k] || k}`).join(", ") : "";
-  const cardLab = `Game Changer 🎴${S2.card ? `<br><span class="muted" style="font-weight:400">${esc(S2.card.name)}${cardEff ? ` · ${esc(cardEff)}` : " · sans effet"}</span>` : ""}`;
+  const cRole = P.stage === "attack" ? "att" : P.attacker === id ? "att" : "def"; // rôle de ce camp dans la confrontation en cours
+  const cUsed = !!S2.cardDone?.[cRole] && !!Object.keys(S2.card?.mods || {}).length;
+  const cardLab = `Game Changer 🎴${S2.card ? `<br><span class="muted" style="font-weight:400">${esc(S2.card.name)}${cardEff ? ` · ${esc(cardEff)}` : " · sans effet"}${cUsed ? ` · <b class="muted">déjà jouée ${cRole === "att" ? "en attaque" : "en défense"}</b>` : ""}</span>` : ""}`;
   const role = P.stage === "attack" ? "🗡️ Attaque" : P.stage === "defense" ? (P.attacker === id ? "🗡️ Attaque" : "🛡️ Défense") : "";
   const bo = S2.boost ? `<div class="small" style="margin-top:6px">${S2.boost.used ? `⚡ Boost +${S2.boost.value} posé` : `⚡ Boost +${S2.boost.value} en main`}</div>` : "";
   return `<div class="lpan ${acting ? "turn" : ""}" style="border-color:${acting ? "var(--ok)" : esc(lcol(id))}"><h4>${esc(S2.name)} <span class="lbg">${P.goals[k]}</span></h4>
