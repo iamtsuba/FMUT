@@ -2392,16 +2392,21 @@ document.addEventListener("pointermove", (e) => {
 function dpEnd(e, cancel) {
   if (!DP.src) return;
   const was = DP.on, src = DP.src;
+  let drop = null;
   if (was) {
     DP.ghost?.remove(); DP.ghost = null; DP.over?.classList.remove("over"); DP.el.style.opacity = "";
     const t = cancel ? null : document.elementFromPoint(e.clientX, e.clientY)?.closest?.("[data-drop]");
     // relâché sur sa propre case : ce n'était pas un déplacement mais un clic — on le laisse passer
     const same = !!t && src === `slot:${t.dataset.drop}`;
-    DRAGGING = false; DRAG_PEND = false;
-    if (t && !same) { DP.sup = true; setTimeout(() => (DP.sup = false), 0); doDrop(src, t.dataset.drop); }
-    else if (!t) render();
+    if (t && !same) { drop = t.dataset.drop; DP.sup = true; setTimeout(() => (DP.sup = false), 0); }
   }
+  // l'état de glisser doit être remis à zéro AVANT le dépôt, sinon le re-dessin qu'il déclenche est ignoré
   DP.src = null; DP.el = null; DP.on = false; DP.over = null;
+  if (was) {
+    DRAGGING = false;
+    if (drop) { DRAG_PEND = false; doDrop(src, drop); }
+    else if (DRAG_PEND) { DRAG_PEND = false; setTimeout(render, 0); } // pas de dépôt : on laisse d'abord passer le clic
+  }
 }
 document.addEventListener("pointerup", (e) => dpEnd(e, false));
 document.addEventListener("pointercancel", (e) => dpEnd(e, true));
@@ -2549,19 +2554,21 @@ document.addEventListener("pointermove", (e) => {
 function lpEnd(e, cancel) {
   if (!LP.kind) return;
   const was = LP.on, kind = LP.kind, bench = LP.bench, tok = LP.tok;
+  let target = null, same = false;
   if (was) {
     LP.ghost?.remove(); LP.ghost = null; LP.over?.classList.remove("over"); LP.el.style.opacity = ""; document.body.classList.remove("benchdrag");
     const t = cancel ? null : document.elementFromPoint(e.clientX, e.clientY)?.closest?.(TOKSEL);
     // relâché sur le joueur de départ : c'est un clic (sélection), pas un échange
-    const same = kind === "tok" && !!t && t.dataset.line === tok.line && +t.dataset.i === tok.i;
-    DRAGGING = false;
-    if (t && !same) {
-      DP.sup = true; setTimeout(() => (DP.sup = false), 0);
-      if (kind === "bench") liveBenchDrop(bench, t); else liveSwapDrop(tok, t);
-    }
-    if (DRAG_PEND) { DRAG_PEND = false; if (same) setTimeout(render, 0); else render(); }
+    same = kind === "tok" && !!t && t.dataset.line === tok.line && +t.dataset.i === tok.i;
+    if (t && !same) { target = t; DP.sup = true; setTimeout(() => (DP.sup = false), 0); }
   }
+  // l'état de glisser doit être remis à zéro AVANT le dépôt, sinon le re-dessin qu'il déclenche est ignoré
   LP.kind = null; LP.el = null; LP.on = false; LP.over = null;
+  if (was) {
+    DRAGGING = false;
+    if (target) { if (kind === "bench") liveBenchDrop(bench, target); else liveSwapDrop(tok, target); }
+    if (DRAG_PEND) { DRAG_PEND = false; if (target) render(); else setTimeout(render, 0); } // sans dépôt, on laisse d'abord passer le clic
+  }
 }
 document.addEventListener("pointerup", (e) => lpEnd(e, false));
 document.addEventListener("pointercancel", (e) => lpEnd(e, true));
