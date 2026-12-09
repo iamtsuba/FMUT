@@ -1049,7 +1049,10 @@ body.onhome main{height:calc(100vh - 56px);padding:16px 28px;box-sizing:border-b
 /* Capitaine : note avec bonus, noire à contour jaune */
 .pcard.capt .rate{color:#000!important;-webkit-text-stroke:.09em #f5c542;paint-order:stroke fill;text-shadow:none}
 .fm3 .fm-l>.card.zblur{filter:blur(4px);transition:filter .12s}
-.club.crest{display:inline-block!important;padding:0!important;border:none!important;border-radius:0!important;background:none!important;font-size:inherit;filter:drop-shadow(0 0 .7px #000) drop-shadow(0 0 .7px #000);flex:none}
-.club.crest .cr-in{display:block;width:100%;height:100%}
-.club.crest svg{display:block;width:100%;height:100%}
-.pcard.nano .club.crest{display:none!important}
+/* Écussons de clubs (CSS clip-path) : tailles explicites, indépendantes des règles génériques .club / .face svg */
+.pcard .face .club.crest{display:block;position:static;flex:none;box-sizing:border-box;width:3em;height:3em;font-size:1em;padding:0;margin:0;border:0;border-radius:0;background:none;text-shadow:none;letter-spacing:0;filter:drop-shadow(0 0 .6px #000) drop-shadow(0 0 .6px #000)}
+.pcard.tiny .face .club.crest{width:2.9em;height:2.9em;font-size:1em}
+.pcard .face .club.crest .cr-in{display:block;width:100%;height:100%}
+.pcard .face .club.crest svg{display:block;width:100%;height:100%;max-width:none;margin:0}
+.pcard.nano .face .club.crest{display:none}
+#cardzoom .pcard.big .face .club.crest{display:block;width:4.2em;height:4.2em}
