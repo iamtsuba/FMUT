@@ -126,15 +126,15 @@ async function loadClubs() {
   if (data) { data.forEach((c) => { REAL_CLUBS[c.club_id] = c; }); REAL_CLUBS.__ok = true; }
 }
 // Écussons générés : chaque club a une combinaison forme × motif unique (jamais deux fonds identiques), aux couleurs du club.
-const CREST_SHAPES = [
-  `<circle cx="20" cy="20" r="18"/>`,
-  `<path d="M6 4H34V20C34 30 27 36 20 39C13 36 6 30 6 20Z"/>`,
-  `<path d="M20 2L36 11V29L20 38L4 29V11Z"/>`,
-  `<rect x="4" y="4" width="32" height="32" rx="8"/>`,
-  `<path d="M20 2L38 20L20 38L2 20Z"/>`,
-  `<ellipse cx="20" cy="20" rx="18" ry="14"/>`,
-  `<path d="M4 4H36V27L20 38L4 27Z"/>`,
-  `<path d="M13 3H27L37 13V27L27 37H13L3 27V13Z"/>`,
+const CREST_SHAPES = [ // formes en CSS clip-path (aucun identifiant SVG : les clones de cartes et les cartes masquées ne cassent rien)
+  "circle(45% at 50% 50%)",
+  "polygon(15% 10%,85% 10%,85% 50%,82% 64%,74% 76%,63% 86%,50% 98%,37% 86%,26% 76%,18% 64%,15% 50%)",
+  "polygon(50% 5%,90% 27.5%,90% 72.5%,50% 95%,10% 72.5%,10% 27.5%)",
+  "inset(10% round 20%)",
+  "polygon(50% 5%,95% 50%,50% 95%,5% 50%)",
+  "ellipse(45% 35% at 50% 50%)",
+  "polygon(10% 10%,90% 10%,90% 67.5%,50% 95%,10% 67.5%)",
+  "polygon(32.5% 7.5%,67.5% 7.5%,92.5% 32.5%,92.5% 67.5%,67.5% 92.5%,32.5% 92.5%,7.5% 67.5%,7.5% 32.5%)",
 ];
 const CREST_PATTERNS = [
   (c) => `<circle cx="20" cy="20" r="13.5" fill="none" stroke="${c}" stroke-width="3"/>`,
@@ -167,8 +167,8 @@ const realBadge = (name) => {
   if (c?.logo_url) return `<img class="club logo" alt="" title="${esc(name)}" src="${esc(c.logo_url)}">`;
   if (!c) return `<span class="club" title="${esc(name)}">${esc(String(name).split(/[\s-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase())}</span>`;
   if (!c._crest) assignCrests();
-  const { sh, pt } = c._crest || { sh: 0, pt: 0 }, id = "cr" + sh, t = String(c.short || ""), fs = t.length <= 2 ? 15 : t.length === 3 ? 12.5 : t.length === 4 ? 10.5 : 8.5;
-  return `<svg class="club crest" viewBox="0 0 40 40" role="img" aria-label="${esc(name)}"><title>${esc(name)}</title><defs><clipPath id="${id}">${CREST_SHAPES[sh]}</clipPath></defs><g clip-path="url(#${id})"><rect width="40" height="40" fill="${esc(c.color1)}"/>${CREST_PATTERNS[pt](esc(c.color2))}</g><g fill="none" stroke="#0008" stroke-width="1.6">${CREST_SHAPES[sh]}</g><text x="20" y="${20 + fs * 0.36}" text-anchor="middle" font-size="${fs}" font-weight="800" font-family="system-ui,sans-serif" fill="#fff" stroke="#0b1020" stroke-width="2.2" paint-order="stroke" stroke-linejoin="round">${esc(t)}</text></svg>`;
+  const { sh, pt } = c._crest || { sh: 0, pt: 0 }, t = String(c.short || ""), fs = t.length <= 2 ? 15 : t.length === 3 ? 12.5 : t.length === 4 ? 10.5 : 8.5;
+  return `<span class="club crest" title="${esc(name)}"><span class="cr-in" style="clip-path:${CREST_SHAPES[sh]}"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" fill="${esc(c.color1)}"/>${CREST_PATTERNS[pt](esc(c.color2))}<text x="20" y="${20 + fs * 0.36}" text-anchor="middle" font-size="${fs}" font-weight="800" font-family="system-ui,sans-serif" fill="#fff" stroke="#0b1020" stroke-width="2.2" paint-order="stroke" stroke-linejoin="round">${esc(t)}</text></svg></span></span>`;
 };
 const flagOf = (p) => countryOf(p);
 const FCLUBS = [["Valmont", "#c8102e"], ["Brumaire", "#1d4ed8"], ["Kerdal", "#f59e0b"], ["Aurelia", "#16a34a"], ["Montclair", "#7c3aed"], ["Solaris", "#ea580c"], ["Port-Sainte", "#0891b2"], ["Haute-Roche", "#475569"], ["Ostrava Nova", "#be185d"], ["Belmare", "#0f766e"]];
