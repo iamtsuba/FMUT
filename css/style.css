@@ -502,7 +502,7 @@ button.bigdice{font-size:22px;padding:16px 34px}
 #cardzoom .pcard.big .rate2{display:block;order:2;font-size:2.2em;font-weight:800;line-height:1;text-align:center;margin-top:-.1em}
 .rate2.sec-GK{color:#141414}.rate2.sec-DEF{color:#e0262f}.rate2.sec-MID{color:#d99a00}.rate2.sec-ATT{color:#1fa653}
 /* Formation : grandes cartes (nom, note, pays, club), espacées en quinconce */
-.fm3 .pitch{--ch:clamp(64px,calc((100vh - 330px)/6.4),108px);--cw:calc(var(--ch) * .72)}
+.fm3 .pitch{--ch:clamp(70px,calc((100vh - 330px)/5.9),118px);--cw:calc(var(--ch) * .72)}
 .fm3 .pitch .tok .pcard.tiny,.fm3 .pitch .tok .slotempty{width:var(--cw)!important;height:var(--ch)!important;font-size:calc(var(--ch) / 12)}
 .fm3 .pitch .tok .pcard.tiny .face > svg,.fm3 .pitch .tok .pcard.tiny .fin,.fm3 .pitch .tok .pcard.tiny .sub{display:none!important}
 .fm3 .pitch .tok .pcard.tiny .face{gap:.35em;justify-content:center}
@@ -677,7 +677,7 @@ button.bigdice{font-size:22px;padding:16px 34px}
 @keyframes vwh{from{transform:rotate(-12deg)}to{transform:rotate(12deg) scale(1.15)}}
 /* Composition : tout tient dans l'écran (le bouton Valider reste visible sans défiler) */
 .fm3 .pitch{height:clamp(260px,calc(100vh - 430px),720px)}
-.fm3 .pitch{--ch:clamp(52px,calc((100vh - 430px)/6),108px)}
+.fm3 .pitch{--ch:clamp(56px,calc((100vh - 430px)/5.6),118px)}
 
 /* Match : bandeau de phase au-dessus du terrain, remplaçants sous le terrain */
 .mv.live .lbench{flex:none;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:4px 10px}
