@@ -83,7 +83,7 @@ Une fois que tous les managers ont validé, les matchs se jouent **en direct, to
    - **Liens** : si deux joueurs engagés sont reliés sur le terrain (traits de la formation), ils ajoutent **+1** (même pays OU même club, trait orange) ou **+2** (même pays ET même club, trait vert) au total.
    - **Formation en cours de match** : tu peux changer de système **une seule fois par match** (puces « Système »), avec les 11 joueurs déjà sur le terrain. Tu peux aussi **glisser-déposer un joueur sur un autre** pour échanger leurs postes ; les liens et les totaux sont recalculés immédiatement.
    - **Dés du match** (facultatifs, chaque dé une seule fois par manager) :
-     - **Dé 1** (à tout moment) : 1 = blessure légère (un joueur adverse de ton choix est écarté pour ce match) · 2 = blessure grave (joueur adverse écarté toute la saison) **et** carton rouge pour toi (l'adversaire choisit un de tes joueurs, absent ce match et le suivant) · 3, 4, 5 = rien · 6 = carton rouge (l'adversaire choisit un de tes joueurs, absent ce match et le suivant).
+     - **Dé 1** (à tout moment) : 1 = blessure légère (un joueur adverse de ton choix est écarté pour ce match) · 2 = blessure grave (joueur adverse écarté toute la saison **et −1 à sa note**, avec une animation de la carte) **et** carton rouge pour toi (l'adversaire choisit un de tes joueurs, absent ce match et le suivant) · 3, 4, 5 = rien · 6 = carton rouge (l'adversaire choisit un de tes joueurs, absent ce match et le suivant).
      - **Dé 2** (seulement après que l’adversaire a joué son dé 1) : 1 = +1 à chaque joueur de ton équipe · 3 = carte **VAR** (annule un but encaissé, à jouer sur le dernier but encaissé tant qu'aucun nouveau tour n'est joué, animation « BUT ANNULÉ ») · 6 = un de tes joueurs grisés revient · 2, 4, 5 = rien.
      - Les joueurs écartés sont grisés ; seul un remplaçant du banc peut les relayer.
 5. **Fin du match** : quand plus personne ne peut attaquer ni remplacer : il ne reste à chaque manager que le gardien ou des défenseurs sans poste secondaire (milieu/attaquant), et plus de remplacement possible. Un défenseur avec un poste secondaire peut encore être déplacé pour attaquer. Un camp sans attaquant disponible passe la main. L'équipe fantôme (nombre impair de managers) joue seule. Carton rouge et blessure ne se posent que sur un joueur actif du terrain (jamais sur un remplaçant ni un joueur grisé) ; s’il n’y en a plus, l’effet attend l’entrée d’un remplaçant.
@@ -94,7 +94,7 @@ Victoire = 3 points, nul = 1, défaite = 0. Départage : différence de buts, pu
 
 ### Blessures
 
-Les blessures et les expulsions n'existent **que par les dés du match** (dé 1 : blessure légère = ce match, blessure grave = toute la saison, carton rouge = ce match et le suivant). Il n'y a **aucune blessure aléatoire** en fin de match. Les cartes Staff « Kinésithérapeute » et « Médecin du sport » ont été supprimées.
+Les blessures et les expulsions n'existent **que par les dés du match** (dé 1 : blessure légère = ce match, blessure grave = toute la saison **et −1 à la note du joueur**, carton rouge = ce match et le suivant). Il n'y a **aucune blessure aléatoire** en fin de match. Les cartes Staff « Kinésithérapeute » et « Médecin du sport » ont été supprimées.
 
 ## Notes pour les développeurs
 

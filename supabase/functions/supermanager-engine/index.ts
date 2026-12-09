@@ -950,6 +950,27 @@ async function pendDo(game: any, P: any, pl: any[], by: string, of: string, kind
   if (P.stage === "defense" && atk && P.attacker === of && atk.ids.includes(id)) await cancelAttack(game, P, of, id, nm, kind, atk);
   const t = kind === "light" ? "🩹 blessure légère" : kind === "serious" ? "🚑 blessure grave (absent toute la saison)" : "🟥 carton rouge (absent ce match et le suivant)";
   await addLog(game.id, `${t} : ${nm} (${S.name}) quitte la partie.`, "match");
+  // Blessure grave : le joueur perd 1 point de note (animation côté client)
+  if (kind === "serious" && !isGhost(of)) {
+    const p = pl.find((x: any) => x.id === id);
+    if (p) {
+      const before = p.rating, after = Math.max(1, before - 1);
+      if (after !== before) {
+        p.rating = after;
+        const upd: any = { rating: after };
+        if (p.ratings) { p.ratings = { ...p.ratings, [p.position]: after }; upd.ratings = p.ratings; }
+        await must(admin.from(T.pl).update(upd).eq("id", p.id));
+        await addLog(game.id, `🚑 ${nm} sort gravement blessé : sa note passe de ${before} à ${after}.`, "match");
+        pushEvent(game, of, "🚑 Blessure grave", [], [P.ids.a, P.ids.b]);
+        game.state.diceLog[game.state.diceLog.length - 1].card = {
+          name: p.name, position: p.position, before, after,
+          title: "🚑 Blessure grave", fxText: "▼ −1",
+          note: `${p.name} (${S.name}) est absent jusqu'à la fin de la saison : sa note passe de <b>${before}</b> à <b>${after}</b>.`,
+          worked: true, paid: 0, full: 0,
+        };
+      }
+    }
+  }
   const ev = P.ev ??= []; ev.push({ at: Date.now(), text: `${t} : ${nm} (${S.name})` }); if (ev.length > 8) ev.shift();
 }
 // Un attaquant engagé est blessé ou expulsé avant la défense : l'attaque est annulée (les autres attaquants redeviennent disponibles).

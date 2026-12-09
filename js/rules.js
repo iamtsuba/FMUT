@@ -172,7 +172,7 @@ export const RULES_SECTIONS = [
     <p>Chaque manager dispose de <b>2 dés par match</b>. Il n'est jamais obligé de les lancer. Les dés sont la <b>seule source de blessures et d'expulsions</b> du jeu.</p>
     <table class="rtab"><tr><th>Dé 1 (à tout moment)</th><th>Effet</th></tr>
     <tr><td>1</td><td>🩹 <b>Blessure légère</b> : tu choisis un joueur adverse, il est écarté pour ce match seulement.</td></tr>
-    <tr><td>2</td><td>🚑 <b>Blessure grave</b> : tu choisis un joueur adverse, absent <b>toute la saison</b>. Mais ça entraîne un <b>carton rouge pour toi</b> : l'adversaire choisit un de tes joueurs, absent ce match et le suivant.</td></tr>
+    <tr><td>2</td><td>🚑 <b>Blessure grave</b> : tu choisis un joueur adverse, absent <b>toute la saison</b>, et sa note <b>baisse de 1</b> définitivement (une animation montre la carte et la note qui tombe). Mais ça entraîne un <b>carton rouge pour toi</b> : l'adversaire choisit un de tes joueurs, absent ce match et le suivant.</td></tr>
     <tr><td>3, 4, 5</td><td>Il ne se passe rien.</td></tr>
     <tr><td>6</td><td>🟥 <b>Carton rouge</b> : l'adversaire choisit un de tes joueurs, absent ce match et le suivant.</td></tr></table>
     <table class="rtab"><tr><th>Dé 2 (après le dé 1 de l’adversaire)</th><th>Effet</th></tr>
@@ -181,7 +181,7 @@ export const RULES_SECTIONS = [
     <tr><td>3</td><td>📺 <b>Carte VAR</b> (dans ton Staff, valable pour ce match) : elle <b>annule un but encaissé</b>. À jouer sur le dernier but encaissé, tant qu'aucun nouveau tour n'a été joué (même si la main est déjà passée à l'adversaire). Animation « BUT ANNULÉ ».</td></tr>
     <tr><td>6</td><td>Un de tes joueurs grisés <b>revient sur le terrain</b> : tu le choisis.</td></tr></table>
     <p>Un joueur écarté est grisé et marqué (🩹 / 🚑 / 🟥) ; seul un remplaçant peut prendre sa place. Quand un dé demande un choix à l'adversaire, le match attend sa décision.</p>
-    <p><b>Absences</b> : blessure légère = ce match ; carton rouge = ce match et le suivant ; blessure grave = jusqu'à la fin de la saison. Un joueur absent ne peut pas être aligné. Il n'existe aucune autre blessure dans le jeu.</p>` },
+    <p><b>Absences</b> : blessure légère = ce match ; carton rouge = ce match et le suivant ; blessure grave = jusqu'à la fin de la saison, avec −1 à la note du joueur. Un joueur absent ne peut pas être aligné. Il n'existe aucune autre blessure dans le jeu.</p>` },
   { id: "staff", ico: "🧢", title: "Les cartes Staff", html: `
     <p>Une carte Staff s'achète via le <b>Coaching</b> (voir « Investissements »). Elle t'appartient jusqu'à ce que tu la joues. Pendant un match, <b>avant d'attaquer ou de défendre</b>, tu peux la jouer : elle ajoute son bonus (ou son malus) à ce tour-là, puis elle est consommée. Une seule carte par tour.</p>
     ${staffTable()}` },
