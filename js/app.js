@@ -1369,10 +1369,16 @@ function liveSelLinks(S2, ids) {
   }
   return out;
 }
+// Game Changer : bonus du rôle joué + bonus « milieu » si au moins un milieu est engagé
+function gcValue(S2, role, ids) {
+  const m = S2.card?.mods || {}, midIn = (ids || []).some((id) => (S2.lineup?.mid || []).includes(id));
+  return (m[role] ?? 0) + (midIn ? m.mid ?? 0 : 0);
+}
 function liveEst(P, S2, role) {
   const sum = LIVE.sel.reduce((s, id) => s + (liveSnapById(S2, id)?.eff ?? 0), 0);
   const links = liveSelLinks(S2, LIVE.sel), lk = links.reduce((s, l) => s + l.v, 0);
-  const tac = LIVE.sel.length ? TACTICS[S2.tactic].mod[role] : 0, card = LIVE.sel.length && !S2.cardDone[role] ? S2.card?.mods?.[role] ?? 0 : 0;
+  const tac = LIVE.sel.length ? TACTICS[S2.tactic].mod[role] : 0;
+  const card = LIVE.sel.length && !S2.gcUsed && S2.gcArm ? gcValue(S2, role, LIVE.sel) : 0;
   const st = LIVE.sel.length ? (S2.playing?.mods?.[role] ?? 0) + (S2.playing?.reroll ?? 0) : 0;
   return { sum, links, lk, tac, card, st, total: Math.max(0, Math.round((sum + lk + tac + card + st) * 10) / 10) };
 }
@@ -1432,10 +1438,11 @@ function livePanel(P, id, meId) {
   else if (acting) lab = "⏳ en train de jouer…";
   const row = (n, v) => `<tr><td>${n}</td><td class="n">${e ? v : "—"}</td></tr>`;
   const MODLAB = { att: "attaque", mid: "milieu", def: "défense" };
+  // chaque bonus de la carte se consomme une fois : vert tant qu'il reste à venir, rouge une fois joué
+  // (le bonus « milieu » est joué au duel des milieux, donc déjà consommé dès le coup d'envoi)
   const cardEff = S2.card ? Object.entries(S2.card.mods || {}).map(([k, v]) => `${sign(v)} en ${MODLAB[k] || k}`).join(", ") : "";
-  const cRole = P.stage === "attack" ? "att" : P.attacker === id ? "att" : "def"; // rôle de ce camp dans la confrontation en cours
-  const cUsed = !!S2.cardDone?.[cRole] && !!Object.keys(S2.card?.mods || {}).length;
-  const cardLab = `Game Changer 🎴${S2.card ? `<br><span class="muted" style="font-weight:400">${esc(S2.card.name)}${cardEff ? ` · ${esc(cardEff)}` : " · sans effet"}${cUsed ? ` · <b class="muted">déjà jouée ${cRole === "att" ? "en attaque" : "en défense"}</b>` : ""}</span>` : ""}`;
+  const cardCls = S2.gcUsed ? "bad" : "ok"; // vert : encore en main · rouge : déjà jouée
+  const cardLab = `Game Changer 🎴${S2.card ? `<br><span style="font-weight:400" class="${cardCls}" title="${S2.gcUsed ? "Carte déjà jouée" : "Carte encore en main"}">${esc(S2.card.name)}${cardEff ? ` · ${cardEff}` : " · sans effet"}${S2.gcUsed ? " · jouée" : ""}</span>` : ""}`;
   const role = P.stage === "attack" ? "🗡️ Attaque" : P.stage === "defense" ? (P.attacker === id ? "🗡️ Attaque" : "🛡️ Défense") : "";
   const bo = S2.boost ? `<div class="small" style="margin-top:6px">${S2.boost.used ? `⚡ Boost +${S2.boost.value} posé` : `⚡ Boost +${S2.boost.value} en main`}</div>` : "";
   return `<div class="lpan ${acting ? "turn" : ""}" style="border-color:${acting ? "var(--ok)" : esc(lcol(id))}"><h4>${esc(S2.name)} <span class="lbg">${P.goals[k]}</span></h4>
@@ -1492,6 +1499,14 @@ function liveCtl(P) {
   // Carte Boost
   if (S2.boost && !S2.boost.used) parts.push(`<div class="lsec"><button class="lchip boostbtn ${LIVE.boost ? "on" : ""}" data-act="liveboostmode">⚡ Carte Boost +${S2.boost.value} ${LIVE.boost ? "— clique sur un de tes joueurs" : "(à poser sur un joueur)"}</button></div>`);
   else if (S2.boost) parts.push(`<div class="lsec muted small">⚡ Boost +${S2.boost.value} posé sur ${esc(liveSnapById(S2, S2.boost.target)?.name || "un joueur")}.</div>`);
+  // Game Changer : jouable une fois dans le match, sur la confrontation de son choix
+  if (S2.card && Object.keys(S2.card.mods || {}).length) {
+    const role = P.stage === "attack" ? "att" : "def", v = gcValue(S2, role, LIVE.sel);
+    const eff2 = Object.entries(S2.card.mods).map(([k, x]) => `${sign(x)} ${{ att: "att", mid: "mil", def: "déf" }[k] || k}`).join(" · ");
+    parts.push(S2.gcUsed
+      ? `<div class="lsec muted small">🎴 Game Changer « ${esc(S2.card.name)} » déjà joué.</div>`
+      : `<div class="lsec"><button class="lchip boostbtn ${S2.gcArm ? "on" : ""}" data-act="livegc">🎴 Game Changer — ${esc(S2.card.name)} <small>${esc(eff2)}</small> ${S2.gcArm ? `— joué sur cette action (${sign(v)})` : "(à jouer quand tu veux)"}</button><div class="small muted">Si tu ne le joues pas, il s'applique d'office à ta dernière action du match.</div></div>`);
+  }
   // Staff
   if (S2.staff.some((c) => c.k !== "var")) parts.push(`<div class="lsec"><div class="small muted">Cartes Staff (jouée sur ta prochaine attaque ou défense) :</div>${S2.staff.filter((c) => c.k !== "var").map((c) => `<button class="lchip ${S2.playing?.k === c.k ? "on" : ""}" data-act="livestaff" data-k="${c.k}">🧢 ${esc(c.name)} <small>${esc(c.text)}</small></button>`).join("")}</div>`);
   let ctl = parts.join("");
@@ -1543,7 +1558,7 @@ function midSide(P, key, base, linkStart) {
   const tEnd = linkStart + m.links.length * 0.55 + 0.5;
   return { html: `<div class="mdside ${win ? "win" : ""}" style="--tc:${esc(col)};--wd:${tEnd + 1.2}s"><div class="mdname"><b>${esc(S2.name)}</b> <span class="muted small">${esc(S2.formation)}</span></div>
     <div class="mdrow"><svg class="mdlinks" viewBox="0 0 100 40" preserveAspectRatio="none">${links.map((l) => l.svg).join("")}</svg>${links.map((l) => l.chip).join("")}<div class="mdcards">${cards}</div></div>
-    <div class="mdcalc fxin" style="--d:${tEnd}s"><span>Notes <b>${m.base}</b></span><span class="o">Liens <b>+${m.bonus}</b></span><span>Tactique <b>${sign(m.tactic)}</b></span><span>Game Changer <b>${sign(m.card)}</b></span></div>
+    <div class="mdcalc fxin" style="--d:${tEnd}s"><span>Notes <b>${m.base}</b></span><span class="o">Liens <b>+${m.bonus}</b></span><span>Tactique <b>${sign(m.tactic)}</b></span></div>
     <div class="mdtot fxin" style="--d:${tEnd + 0.7}s">${m.total}</div></div>`, tEnd };
 }
 // ---- Révélation des cartes Game Changer (juste après le duel des milieux) ----
@@ -1559,7 +1574,7 @@ function gcSide(P, key, meId, delay) {
 function gcStageHtml(P) {
   const me = UID();
   return `<div class="gcbox"><div class="mdtitle">🎴 Les cartes Game Changer</div>
-    <p class="gcsub">Une carte est tirée au hasard pour chaque équipe au coup d'envoi. Son bonus « milieu » comptait déjà dans le duel ; ses bonus d'attaque et de défense s'appliquent <b>une fois chacun</b> dans le match.</p>
+    <p class="gcsub">Une carte est tirée au hasard pour chaque équipe. Tu la joues <b>une fois dans le match</b>, sur l'attaque ou la défense de ton choix : tu gagnes le bonus du rôle joué, plus le bonus « milieu » si tu engages un milieu. Non jouée, elle s'applique d'office à ta dernière action.</p>
     <div class="gcwrap">${gcSide(P, "a", me, 0.5)}<div class="gcvs fxin" style="--d:1.1s">VS</div>${gcSide(P, "b", me, 1.1)}</div>
     <div class="mdgo fxin" style="--d:2.1s"><button class="ok">Coup d'envoi ➜</button></div></div>`;
 }
@@ -1741,7 +1756,7 @@ function openSummary(m) {
   $viewer.innerHTML = `<div class="mv"><div class="row sp" style="margin-bottom:8px"><b>⚽ Journée ${m.round} · Saison ${m.season}</b><button class="ghost" data-act="vclose">✕ Fermer</button></div>
     <div class="score"><div class="tm"><div><div class="nm">${esc(me.name)}</div></div></div><div class="big"><span class="goal">${gl} – ${gr}</span></div><div class="tm r"><div><div class="nm">${esc(op.name)}</div></div></div></div>
     <div class="card"><h2>${res}</h2><p>Tu gagnes <b>${me.points} point(s)</b> au classement de la saison.</p>
-      ${md ? `<h3>⚔️ Duel des milieux</h3><p>${esc(A.name)} <b>${md.a.total}</b> (notes ${md.a.base}, liens +${md.a.bonus}, tactique ${sign(md.a.tactic)}, Game Changer ${sign(md.a.card)}) — ${esc(B.name)} <b>${md.b.total}</b> (notes ${md.b.base}, liens +${md.b.bonus}, tactique ${sign(md.b.tactic)}, Game Changer ${sign(md.b.card)}).<br>${nmOf(win === A.uid ? "a" : "b")} attaque en premier.${A.boost ? ` ⚡ Boost +${A.boost.value} pour ${esc(A.name)}.` : ""}${B.boost ? ` ⚡ Boost +${B.boost.value} pour ${esc(B.name)}.` : ""}</p>` : ""}
+      ${md ? `<h3>⚔️ Duel des milieux</h3><p>${esc(A.name)} <b>${md.a.total}</b> (notes ${md.a.base}, liens +${md.a.bonus}, tactique ${sign(md.a.tactic)}) — ${esc(B.name)} <b>${md.b.total}</b> (notes ${md.b.base}, liens +${md.b.bonus}, tactique ${sign(md.b.tactic)}).<br>${nmOf(win === A.uid ? "a" : "b")} attaque en premier.${A.boost ? ` ⚡ Boost +${A.boost.value} pour ${esc(A.name)}.` : ""}${B.boost ? ` ⚡ Boost +${B.boost.value} pour ${esc(B.name)}.` : ""}</p>` : ""}
       <h3>Tours de jeu</h3><table class="calc"><tr><td>#</td><td>Attaque</td><td>Défense</td><td class="right">Résultat</td></tr>${turns || `<tr><td colspan="4" class="muted">Aucun tour joué.</td></tr>`}</table>
       ${inj(me)}${inj(op)}
       ${others.length ? `<h3 style="margin-top:14px">Autres matchs de la journée</h3>${others.map((x) => `<div>${esc(clubName(x.home_id))} <b>${x.goals_home} – ${x.goals_away}</b> ${esc(clubName(x.away_id, true))}</div>`).join("")}` : ""}</div></div>`;
@@ -2206,6 +2221,7 @@ const A = {
   liveroll: (el) => run(async () => { await api({ action: "live_die", gameId: S.G.game.id, which: +el.dataset.w }); await loadGame(S.G.game.id); }),
   livepick: (el) => run(async () => { await api({ action: "live_pick", gameId: S.G.game.id, playerId: el.dataset.pid }); await loadGame(S.G.game.id); }),
   livevar: () => run(async () => { await api({ action: "live_var", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
+  livegc: () => !myT() ? toast(notTurn(), true) : run(async () => { const S2 = liveMine()?.side[UID()]; await api({ action: "live_gc", gameId: S.G.game.id, on: !S2?.gcArm }); await loadGame(S.G.game.id); }),
   livestaff: (el) => !myT() ? toast(notTurn(), true) : run(async () => { const P = liveMine(), cur = P?.side[UID()]?.playing; await api({ action: "live_staff", gameId: S.G.game.id, key: cur?.k === el.dataset.k ? null : el.dataset.k }); await loadGame(S.G.game.id); }),
   rolldice: () => run(async () => { await api({ action: "roll_dice", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   forcedsell: () => run(async () => { await api({ action: "forced_sell", gameId: S.G.game.id, ids: [...S.ui.sell] }); toast("Joueurs mis sur le marché ✓"); await loadGame(S.G.game.id); }),

@@ -56,7 +56,7 @@ Chaque phase est **simultanée** : tout le monde fait ses choix en parallèle, p
 Avant chaque match, chaque manager choisit **en secret** :
 
 - une **formation** : 4-3-3, 4-4-2, 3-5-2, 4-5-1, 3-4-3 ou 5-3-2 ;
-- une **composition** de 11 joueurs (gardien + lignes). Un joueur hors de son poste perd 2 points de note (3 dans les buts) ;
+- une **composition** de 11 joueurs (gardien + lignes). Un joueur hors de son poste perd 2 points de note (3 dans les buts). **Un seul gardien sur le terrain** : un deuxième gardien ne peut pas occuper un poste de champ ;
 - une **tactique**.
 
 | Tactique | Milieu | Quand tu attaques | Quand tu défends |
@@ -66,18 +66,19 @@ Avant chaque match, chaque manager choisit **en secret** :
 | Équilibré | +1 | 0 | 0 |
 | Contrôle | +2 | −1 | −1 |
 
-Chaque manager tire aussi une carte **Game Changer** (bonus ou malus sur une ligne : « Coup de génie », « Gaffe du gardien », etc.).
+Chaque manager tire aussi une carte **Game Changer** (bonus ou malus : « Coup de génie », « Gaffe du gardien », etc.). Elle se joue **une seule fois dans le match**, sur l'attaque ou la défense de ton choix.
 
 ### Le match : duel des milieux, puis attaques et défenses (sans dés)
 
 Une fois que tous les managers ont validé, les matchs se jouent **en direct, tour par tour**.
 
-1. **Duel des milieux (automatique)** : chaque camp additionne les notes de ses milieux, plus **+1 par lien orange** (même pays OU même club) et **+2 par lien vert** (même pays ET même club) entre deux milieux, plus la tactique et le Game Changer « milieu ». Le plus haut total gagne (égalité : liens, puis notes sans lien, puis dé). Une animation montre les cartes, les liens et les totaux.
-2. **Carte Boost** : le vainqueur du milieu tire une carte Boost : **+1 (60 %), +2 (30 %), +3 (9 %), +4 (1 %)**. Il peut la poser **à tout moment du match** sur un de ses joueurs : sa note est augmentée de la valeur de la carte pour tout le match (⚡ en haut à droite de sa carte).
-3. **Tours de jeu** : le vainqueur du milieu attaque en premier. Un tour = une attaque d'un camp contre une défense de l'autre :
+1. **Duel des milieux (automatique)** : chaque camp additionne les notes de ses milieux, plus **+1 par lien orange** (même pays OU même club) et **+2 par lien vert** (même pays ET même club) entre deux milieux, plus la tactique (le Game Changer ne compte pas dans ce duel). Le plus haut total gagne (égalité : liens, puis notes sans lien, puis dé). Une animation montre les cartes, les liens et les totaux.
+2. **Carte Game Changer** : chaque manager en a une, révélée aux deux camps juste après le duel des milieux. Il la joue **quand il veut, une seule fois dans le match**, sur une de ses attaques ou de ses défenses : il gagne alors le bonus correspondant au rôle joué, **plus le bonus « milieu » s'il engage au moins un milieu**. S'il ne l'a pas jouée, elle s'applique **d'office à sa dernière action du match** — ce qui compte surtout pour les cartes malus.
+3. **Carte Boost** : le vainqueur du milieu tire une carte Boost : **+1 (60 %), +2 (30 %), +3 (9 %), +4 (1 %)**. Il peut la poser **à tout moment du match** sur un de ses joueurs : sa note est augmentée de la valeur de la carte pour tout le match (⚡ en haut à droite de sa carte).
+4. **Tours de jeu** : le vainqueur du milieu attaque en premier. Un tour = une attaque d'un camp contre une défense de l'autre :
    - **Attaque** : l'attaquant choisit **1 à 3 joueurs non utilisés**, uniquement des **milieux et attaquants** (MIL/ATT).
    - **Défense** : le défenseur voit le total d'attaque, puis choisit **1 à 3 joueurs non utilisés** parmi **gardien, défenseurs et milieux**. Les attaquants ne défendent jamais. **Minimum de défenseurs** : attaque à 2 joueurs → au moins 1 défenseur ; attaque à 3 joueurs → au moins 2 (dans la limite des joueurs disponibles).
-   - **Résolution** : **but si l'attaque est strictement supérieure à la défense** ; à égalité, la défense l'emporte. Total = somme des notes effectives des joueurs engagés + **liens** entre eux + bonus de tactique (attaque ou défense) + Game Changer (une fois par rôle) + carte Staff jouée.
+   - **Résolution** : **but si l'attaque est strictement supérieure à la défense** ; à égalité, la défense l'emporte. Total = somme des notes effectives des joueurs engagés + **liens** entre eux + bonus de tactique (attaque ou défense) + Game Changer si tu le joues sur cette confrontation + carte Staff jouée.
    - **Après le tour** : tous les joueurs engagés sont **utilisés** (grisés) et ne rejouent plus, sauf s'ils sont remplacés par un joueur du banc (**5 remplaçants max par match, en 3 sessions maximum** (une session = une phase d’attaque ou de défense), un joueur déjà utilisé ne peut pas revenir). Le défenseur devient l'attaquant du tour suivant (qu'il y ait eu but ou non).
    - **Liens** : si deux joueurs engagés sont reliés sur le terrain (traits de la formation), ils ajoutent **+1** (même pays OU même club, trait orange) ou **+2** (même pays ET même club, trait vert) au total.
    - **Formation en cours de match** : tu peux changer de système **une seule fois par match** (puces « Système »), avec les 11 joueurs déjà sur le terrain. Tu peux aussi **glisser-déposer un joueur sur un autre** pour échanger leurs postes ; les liens et les totaux sont recalculés immédiatement.
@@ -85,7 +86,7 @@ Une fois que tous les managers ont validé, les matchs se jouent **en direct, to
      - **Dé 1** (à tout moment) : 1 = blessure légère (un joueur adverse de ton choix est écarté pour ce match) · 2 = blessure grave (joueur adverse écarté toute la saison) **et** carton rouge pour toi (l'adversaire choisit un de tes joueurs, absent ce match et le suivant) · 3, 4, 5 = rien · 6 = carton rouge (l'adversaire choisit un de tes joueurs, absent ce match et le suivant).
      - **Dé 2** (seulement après que l’adversaire a joué son dé 1) : 1 = +1 à chaque joueur de ton équipe · 3 = carte **VAR** (annule un but encaissé, à jouer sur le dernier but encaissé tant qu'aucun nouveau tour n'est joué, animation « BUT ANNULÉ ») · 6 = un de tes joueurs grisés revient · 2, 4, 5 = rien.
      - Les joueurs écartés sont grisés ; seul un remplaçant du banc peut les relayer.
-4. **Fin du match** : quand plus personne ne peut attaquer ni remplacer : il ne reste à chaque manager que le gardien ou des défenseurs sans poste secondaire (milieu/attaquant), et plus de remplacement possible. Un défenseur avec un poste secondaire peut encore être déplacé pour attaquer. Un camp sans attaquant disponible passe la main. L'équipe fantôme (nombre impair de managers) joue seule. Carton rouge et blessure ne se posent que sur un joueur actif du terrain (jamais sur un remplaçant ni un joueur grisé) ; s’il n’y en a plus, l’effet attend l’entrée d’un remplaçant.
+5. **Fin du match** : quand plus personne ne peut attaquer ni remplacer : il ne reste à chaque manager que le gardien ou des défenseurs sans poste secondaire (milieu/attaquant), et plus de remplacement possible. Un défenseur avec un poste secondaire peut encore être déplacé pour attaquer. Un camp sans attaquant disponible passe la main. L'équipe fantôme (nombre impair de managers) joue seule. Carton rouge et blessure ne se posent que sur un joueur actif du terrain (jamais sur un remplaçant ni un joueur grisé) ; s’il n’y en a plus, l’effet attend l’entrée d’un remplaçant.
 
 Le système de jeu ne change plus en cours de match ; les cartes Staff se jouent avant une attaque ou une défense (les cartes « relance » donnent désormais +1 par relance).
 

@@ -268,11 +268,18 @@ function buildLineup(roster: any[], formation: string, pick?: any) {
     const find = (id: string) => healthy.find((p) => p.id === id) ?? fail("Joueur indisponible ou inconnu.");
     res.gk = find(pick.gk);
     res.def = pick.def.map(find); res.mid = pick.mid.map(find); res.att = pick.att.map(find);
+    // Un seul gardien sur le terrain (sauf si l'effectif disponible ne permet pas de faire autrement)
+    if ([...res.def, ...res.mid, ...res.att].some((p: any) => p.position === "GK") &&
+        healthy.filter((p) => p.position !== "GK").length >= F[0] + F[1] + F[2]) {
+      fail("Tu ne peux pas aligner deux gardiens : un seul gardien sur le terrain.");
+    }
     return res;
   }
   const used = new Set<string>();
   const take = (pos: string, n: number) => {
-    const c = healthy.filter((p) => !used.has(p.id)).sort((a, b) =>
+    const pool = healthy.filter((p) => !used.has(p.id));
+    const field = pos === "GK" ? pool : pool.filter((p) => p.position !== "GK"); // un seul gardien sur le terrain
+    const c = (field.length >= n ? field : pool).sort((a, b) =>
       (a.position === pos ? 0 : 1) - (b.position === pos ? 0 : 1) ||
       (pos !== "GK" ? (a.position === "GK" ? 1 : 0) - (b.position === "GK" ? 1 : 0) : 0) ||
       b.rating - a.rating
@@ -659,7 +666,7 @@ async function startLive(game: any, chsIn?: Record<string, any>) {
   const gps = await getGps(game.id), pl = await getPlayers(game.id);
   const mk = (uid: string | null, name: string, formation: string, tactic: string, lineup: any, captain: any, staff: Staff[]) => {
     const card = pickOne(CARDS);
-    return { uid, name, sim: !uid, formation, tactic, lineup, captain, card: { name: card.name, mods: card.mods }, cardDone: { att: false, def: false }, staff, playing: null, used: [] as any[], spent: [] as string[], subs: 0, subSess: [] as string[], boost: null as any, pow: null as any, snap: null as any };
+    return { uid, name, sim: !uid, formation, tactic, lineup, captain, card: { name: card.name, mods: card.mods }, gcArm: false, gcUsed: false, staff, playing: null, used: [] as any[], spent: [] as string[], subs: 0, subSess: [] as string[], boost: null as any, pow: null as any, snap: null as any };
   };
   const real = async (uid: string) => {
     const g = gps.find((x) => x.user_id === uid)!, c = chs![uid] ?? {}, roster = pl.filter((p) => p.owner_id === uid);
@@ -688,7 +695,7 @@ async function startLive(game: any, chsIn?: Record<string, any>) {
     for (const k of ["a", "b"] as const) {
       const uid = P.ids[k], S = P.side[uid], { L, cap } = lineupOf(game, P, uid, pl);
       const base = L.mid.reduce((s: number, p: any) => s + effC(p, "MID", cap, P.adj), 0), links = midLinks(L, S.formation);
-      const bonus = links.reduce((s, l) => s + l.v, 0), tactic = (TACTICS[S.tactic] as any).mid, card = S.card.mods.mid ?? 0;
+      const bonus = links.reduce((s, l) => s + l.v, 0), tactic = (TACTICS[S.tactic] as any).mid, card = 0; // le Game Changer ne joue plus au duel : il se joue pendant le match
       duel[k] = { base: round1(base), links, bonus, tactic, card, total: round1(base + bonus + tactic + card) };
     }
     // Égalité parfaite : le plus de liens, puis la meilleure note sans lien, puis un lancer de dé
@@ -759,14 +766,21 @@ function engage(game: any, P: any, uid: string, ids: string[], role: "att" | "de
   const sum = parts.reduce((s: number, x: any) => s + x.v, 0);
   const links = pairLinks(S.formation, L, uniq), linkSum = links.reduce((s, l) => s + l.v, 0);
   const tactic = uniq.length ? (TACTICS[S.tactic] as any)[role] : 0;
-  const card = uniq.length && !S.cardDone[role] ? S.card?.mods?.[role] ?? 0 : 0;
+  // Game Changer : le manager le joue sur la confrontation de son choix. S'il ne l'a pas joué, il est imposé sur sa dernière action du match.
+  // Valeur = bonus du rôle (attaque ou défense) + bonus « milieu » si au moins un milieu est engagé.
+  const gcMods: Record<string, number> = S.card?.mods ?? {};
+  const after = new Set<string>([...S.spent, ...uniq]);
+  const anyLeft = [S.lineup.gk, ...S.lineup.def, ...S.lineup.mid, ...S.lineup.att].some((id: string) => !after.has(id) && !S.out?.[id]);
+  const lastAction = !anyLeft && !canSub(P, uid, pl);
+  const gcOn = !!uniq.length && !S.gcUsed && (!!S.gcArm || lastAction);
+  const card = gcOn ? (gcMods[role] ?? 0) + (uniq.some((id) => line[id] === "MID") ? gcMods.mid ?? 0 : 0) : 0;
   const staff = uniq.length ? (S.playing?.mods?.[role] ?? 0) + (S.playing?.reroll ?? 0) : 0;
-  return { ids: uniq, parts, sum, links, linkSum, tactic, card, staff, total: Math.max(0, round1(sum + linkSum + tactic + card + staff)), tie: !!S.playing?.tie, last: lastChance || undefined };
+  return { ids: uniq, parts, sum, links, linkSum, tactic, card, gcOn, gcForced: gcOn && !S.gcArm, staff, total: Math.max(0, round1(sum + linkSum + tactic + card + staff)), tie: !!S.playing?.tie, last: lastChance || undefined };
 }
 function commit(P: any, uid: string, role: "att" | "def", e: any) {
   const S = P.side[uid];
   S.spent.push(...e.ids);
-  if (e.ids.length) S.cardDone[role] = true;
+  if (e.gcOn) { S.gcUsed = true; S.gcArm = false; }
   if (S.playing && e.ids.length) { S.used.push({ ...S.playing, turn: P.n + 1 }); S.staff = S.staff.filter((c: Staff) => c.k !== S.playing.k); S.playing = null; }
 }
 function ghostBoost(P: any, uid: string, ids: string[]) {
@@ -779,12 +793,14 @@ async function doAttack(game: any, P: any, uid: string, ids: string[], pl: any[]
   commit(P, uid, "att", e);
   P.cur = { atk: e }; P.stage = "defense"; P.turn = otherId(P, uid); P.passes = 0;
   if (e.last) await addLog(game.id, `⏱️ Dernier corner, dernière chance ! ${P.side[uid].name} lance ses derniers joueurs à l'attaque.`, "match");
+  if (e.gcOn) await addLog(game.id, `🎴 ${P.side[uid].name} ${e.gcForced ? "subit" : "joue"} son Game Changer « ${P.side[uid].card?.name} » (${e.card >= 0 ? "+" : ""}${e.card}).`, "match");
   await addLog(game.id, `🗡️ ${P.side[uid].name} attaque avec ${e.parts.map((x: any) => x.name).join(", ")} : total ${e.total}.`, "match");
 }
 async function doDefend(game: any, P: any, uid: string, ids: string[], pl: any[]) {
   if (isGhost(uid)) ghostBoost(P, uid, ids);
   const e = engage(game, P, uid, ids, "def", pl), atk = P.cur.atk, att = P.attacker;
   commit(P, uid, "def", e);
+  if (e.gcOn) await addLog(game.id, `🎴 ${P.side[uid].name} ${e.gcForced ? "subit" : "joue"} son Game Changer « ${P.side[uid].card?.name} » (${e.card >= 0 ? "+" : ""}${e.card}).`, "match");
   const goal = atk.total > e.total || (atk.total === e.total && atk.tie);
   P.n += 1;
   P.turns.push({ n: P.n, att, def: uid, a: atk, d: e, goal });
@@ -863,6 +879,8 @@ async function liveSub(game: any, uid: string, line: string, index: number, play
   if (S.subs >= MAX_SUBS) fail(`Tu as déjà fait entrer tes ${MAX_SUBS} remplaçants.`);
   if (!subLeft(P, S)) fail(`Tu as déjà utilisé tes ${MAX_SUB_SESSIONS} sessions de remplacements (une session = une phase d'attaque ou de défense).`);
   if (S.out?.[line === "gk" ? L.gk : L[line][index]] === "red") fail("Un joueur expulsé ne peut pas être remplacé.");
+  // Un seul gardien sur le terrain : un gardien ne peut entrer à un poste de champ que si la cage est tenue par un expulsé/blessé
+  if (line !== "gk" && np.position === "GK" && !S.out?.[L.gk]) fail("Tu ne peux pas avoir deux gardiens sur le terrain.");
   if (P.cur?.atk?.ids.includes(line === "gk" ? L.gk : L[line][index]) && P.turn !== uid) { /* joueur engagé : le remplacer reste possible */ }
   if (line === "gk") L.gk = playerId; else L[line][index] = playerId;
   S.subs += 1; if (!S.subSess.includes(sessId(P))) S.subSess.push(sessId(P));
@@ -939,7 +957,7 @@ async function pendDo(game: any, P: any, pl: any[], by: string, of: string, kind
 async function cancelAttack(game: any, P: any, of: string, id: string, nm: string, kind: string, atk: any) {
   const S = P.side[of];
   S.spent = S.spent.filter((x: string) => !atk.ids.includes(x) || x === id || S.out?.[x]);
-  if (atk.card) S.cardDone.att = false;
+  if (atk.gcOn) { S.gcUsed = false; S.gcArm = true; } // attaque annulée : le Game Changer joué revient en main
   const last = S.used[S.used.length - 1];
   if (last && last.turn === P.n + 1) { S.used.pop(); delete last.turn; S.staff.push(last); }
   P.cur = null; P.stage = "attack"; P.turn = of; P.attacker = of;
@@ -1055,6 +1073,16 @@ async function liveStaff(game: any, uid: string, key: string | null) {
   if (P.stage === "done") fail("Ton match est terminé.");
   needTurn(P, uid);
   if (key) { S.playing = S.staff.find((c: Staff) => c.k === key) ?? fail("Tu ne possèdes pas cette carte Staff."); } else S.playing = null;
+  await saveGame(game);
+}
+// Game Changer : le manager l'arme pour sa confrontation en cours (une seule fois par match)
+async function liveGc(game: any, uid: string, on: boolean) {
+  await liveGuard(game);
+  const P = livePair(game, uid) ?? fail("Tu ne joues pas ce match."), S = P.side[uid];
+  if (P.stage === "done") fail("Ton match est terminé.");
+  needTurn(P, uid);
+  if (S.gcUsed) fail("Ta carte Game Changer a déjà été jouée.");
+  S.gcArm = !!on;
   await saveGame(game);
 }
 // Carte Boost : posée à tout moment sur un joueur de sa composition
@@ -1931,7 +1959,10 @@ function bestXI(roster: any[], only?: string) {
   for (const f of only ? [only] : Object.keys(FORMS)) {
     const [nd, nm, na] = FORMS[f], used = new Set<string>();
     const take = (line: string, n: number) => {
-      const c = ok.filter((p) => !used.has(p.id) && eff(p, line) > 0).sort((a, b) => eff(b, line) - eff(a, line) || b.rating - a.rating).slice(0, n);
+      // un seul gardien sur le terrain : les gardiens ne jouent à un poste de champ que si l'effectif ne laisse pas le choix
+      const pool = ok.filter((p) => !used.has(p.id) && eff(p, line) > 0);
+      const field = pool.filter((p) => p.position !== "GK");
+      const c = (field.length >= n ? field : pool).sort((a, b) => eff(b, line) - eff(a, line) || b.rating - a.rating).slice(0, n);
       c.forEach((p) => used.add(p.id));
       return c;
     };
@@ -2485,7 +2516,7 @@ function botLivePlan(game: any, pl: any[]): any[] {
           const i = S.lineup[line].findIndex((id: string) => S.out?.[id] && S.out[id] !== "red");
           if (i < 0) continue;
           const inL = new Set<string>(fieldIds(S));
-          const bench = roster.filter((p: any) => p.injured <= 0 && !inL.has(p.id) && !S.spent.includes(p.id)).sort((a: any, b: any) => eff(b, line.toUpperCase()) - eff(a, line.toUpperCase()))[0];
+          const bench = roster.filter((p: any) => p.injured <= 0 && !inL.has(p.id) && !S.spent.includes(p.id) && !(p.position === "GK" && !S.out?.[S.lineup.gk])).sort((a: any, b: any) => eff(b, line.toUpperCase()) - eff(a, line.toUpperCase()))[0];
           if (bench && eff(bench, line.toUpperCase()) > 0) { seq.push({ action: "live_sub", line, index: i, playerId: bench.id }); break; }
         }
       }
@@ -2513,7 +2544,7 @@ function botLivePlan(game: any, pl: any[]): any[] {
         let best: any = null;
         for (const line of ["def", "mid", "att"] as const) S.lineup[line].forEach((id: string, i: number) => {
           if (!S.spent.includes(id) || S.out?.[id]) return;
-          const bench = roster.filter((p: any) => p.injured <= 0 && !inL.has(p.id) && !S.spent.includes(p.id)).sort((a: any, b: any) => eff(b, line.toUpperCase()) - eff(a, line.toUpperCase()))[0];
+          const bench = roster.filter((p: any) => p.injured <= 0 && !inL.has(p.id) && !S.spent.includes(p.id) && !(p.position === "GK" && !S.out?.[S.lineup.gk])).sort((a: any, b: any) => eff(b, line.toUpperCase()) - eff(a, line.toUpperCase()))[0];
           const e = bench ? eff(bench, line.toUpperCase()) : 0;
           if (bench && e > 0 && (!best || e > best.e)) best = { line, i, id: bench.id, e };
         });
@@ -2533,6 +2564,13 @@ function botLivePlan(game: any, pl: any[]): any[] {
       const ch = botChoose(game, P, uid, role, pl, smart);
       const bodies: any[] = [];
       if (ch.card && S.playing?.k !== ch.card) bodies.push({ action: "live_staff", key: ch.card });
+      // Game Changer : joué dès qu'il rapporte quelque chose sur cette confrontation (sinon il sera imposé sur la dernière action)
+      if (!S.gcUsed && tier(game) >= 1 && ch.ids.length) {
+        const gm: Record<string, number> = S.card?.mods ?? {};
+        const midIn = ch.ids.some((id: string) => S.lineup.mid.includes(id));
+        const v = (gm[role] ?? 0) + (midIn ? gm.mid ?? 0 : 0);
+        if (v > 0 !== !!S.gcArm) bodies.push({ action: "live_gc", on: v > 0 });
+      }
       if (!ch.ids.length) {
         if (role === "att") bodies.push({ action: "live_pass" });
         else bodies.push({ action: "live_defend", ids: [] });
@@ -2845,6 +2883,7 @@ async function handle(user: any, b: any) {
     case "live_swap": { await liveSwap(game, user.id, String(b.line), Number(b.index), String(b.line2), Number(b.index2)); return { ok: true }; }
     case "live_form": { await liveForm(game, user.id, String(b.formation), b.lineup); return { ok: true }; }
     case "live_staff": { await liveStaff(game, user.id, b.key ? String(b.key) : null); return { ok: true }; }
+    case "live_gc": { await liveGc(game, user.id, !!b.on); return { ok: true }; }
     case "forced_sell": {
       await forcedSell(game, user.id, Array.isArray(b.ids) ? b.ids : []);
       return { ok: true };
