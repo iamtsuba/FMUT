@@ -475,15 +475,12 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .pcard.tiny .flag,.pcard.tiny .club{width:2em;height:2em}
 
 /* Écussons des clubs réels */
-.pcard .club.crest{font-size:.62em;letter-spacing:-.02em;text-shadow:0 1px 2px #000c,0 0 2px #000;border-radius:38% 38% 50% 50%/22% 22% 70% 70%}
 .pcard img.club.logo{object-fit:contain;padding:1px}
 /* Écran de draft : cartes deux fois moins hautes, sans zoom au survol */
 .mdl .cards.pool{grid-template-rows:repeat(2,max(150px,calc((100vh - 170px)/4)));align-content:start;flex:none}
 .mdl .cards.pool .pcard{height:100%}
 .mdl .cards.pool .pcard.click:hover{transform:none;z-index:auto}
 /* Écussons : même taille que le drapeau (la police réduite de l'écusson ne doit pas réduire sa taille) */
-.pcard .club.crest{width:3.47em;height:3.47em;display:inline-flex;align-items:center;justify-content:center}
-.pcard.tiny .club.crest{width:3.23em;height:3.23em}
 .pcard img.club.logo{width:2.15em;height:2.15em;font-size:inherit}
 /* Draft : mêmes proportions que la carte agrandie (5/7) */
 .mdl .cards.pool{grid-template-rows:none;grid-auto-rows:auto;align-content:start}
@@ -492,14 +489,12 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .empty.mini{width:100px;height:136px;border-radius:12px}
 .cards.stack{min-height:136px}
 .mdl-right .pcard .flag,.mdl-right .pcard .club{width:2.9em;height:2.9em;border:2px solid #fff;box-shadow:0 0 0 1px #000a}
-.mdl-right .pcard .club.crest{width:4.7em;height:4.7em}
 .mdl-right .pcard img.club.logo{width:2.9em;height:2.9em}
 .mdl-right .pcard .face svg{max-width:34%}
 /* Mon effectif : uniquement nom, note, pays et club */
 .mdl-right .pcard .face svg,.mdl-right .pcard .fin,.mdl-right .pcard .sub,.mdl-right .pcard .pp,.mdl-right .pcard .tag{display:none!important}
 .mdl-right .pcard .face{gap:.5em;justify-content:center;align-items:center;padding:0 0 .3em}
 .mdl-right .pcard .flag,.mdl-right .pcard .club{width:3.3em;height:3.3em}
-.mdl-right .pcard .club.crest{width:5.3em;height:5.3em}
 .mdl-right .pcard img.club.logo{width:3.3em;height:3.3em}
 .cards.nozoom .pcard.click:hover{transform:none;z-index:auto}
 /* Note au poste secondaire : visible seulement sur la carte agrandie, sous la note principale, couleur du poste */
@@ -512,7 +507,6 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .fm3 .pitch .tok .pcard.tiny .face svg,.fm3 .pitch .tok .pcard.tiny .fin,.fm3 .pitch .tok .pcard.tiny .sub{display:none!important}
 .fm3 .pitch .tok .pcard.tiny .face{gap:.35em;justify-content:center}
 .fm3 .pitch .tok .pcard.tiny .flag,.fm3 .pitch .tok .pcard.tiny .club,.fm3 .pitch .tok .pcard.tiny img.club.logo{width:2.9em;height:2.9em}
-.fm3 .pitch .tok .pcard.tiny .club.crest{width:4.7em;height:4.7em}
 .pitch svg.links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .pitch svg.links line{stroke-width:3.5;stroke-linecap:round;vector-effect:non-scaling-stroke}
 .pitch svg.links line{stroke-width:3px}
@@ -534,7 +528,6 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .lc .pcard.tiny .face svg,.lc .pcard.tiny .fin,.lc .pcard.tiny .sub{display:none!important}
 .lc .pcard.tiny .face{gap:.35em;justify-content:center}
 .lc .pcard.tiny .flag,.lc .pcard.tiny .club,.lc .pcard.tiny img.club.logo{width:2.9em;height:2.9em}
-.lc .pcard.tiny .club.crest{width:4.7em;height:4.7em}
 .lc.elig{cursor:pointer}.lc.elig:hover{transform:translateY(-4px)}
 .lc.elig .pcard{outline:2px dashed #ffffff55;outline-offset:2px}
 .lc.sel .pcard{outline:3px solid var(--gold);outline-offset:2px;box-shadow:0 0 18px #f5c84299}
@@ -663,7 +656,6 @@ button.bigdice{font-size:22px;padding:16px 34px}
 .mv.live .livepitch .tok .pcard.nano .face svg{display:none!important}
 .mv.live .livepitch .tok .pcard.nano .face{gap:.35em;justify-content:center}
 .mv.live .livepitch .tok .pcard.nano .flag,.mv.live .livepitch .tok .pcard.nano .club,.mv.live .livepitch .tok .pcard.nano img.club.logo{display:inline-block!important;width:2.9em;height:2.9em}
-.mv.live .livepitch .tok .pcard.nano .club.crest{width:4.4em;height:4.4em}
 
 /* Poste secondaire : fond du poste occupé, contour de la couleur du poste principal */
 .pcard.bd-GK{border-color:#141414}.pcard.bd-DEF{border-color:#e0262f}.pcard.bd-MID{border-color:#d99a00}.pcard.bd-ATT{border-color:#1fa653}
@@ -1049,10 +1041,8 @@ body.onhome main{height:calc(100vh - 56px);padding:16px 28px;box-sizing:border-b
 /* Capitaine : note avec bonus, noire à contour jaune */
 .pcard.capt .rate{color:#000!important;-webkit-text-stroke:.09em #f5c542;paint-order:stroke fill;text-shadow:none}
 .fm3 .fm-l>.card.zblur{filter:blur(4px);transition:filter .12s}
-/* Écussons de clubs (CSS clip-path) : tailles explicites, indépendantes des règles génériques .club / .face svg */
-.pcard .face .club.crest{display:block;position:static;flex:none;box-sizing:border-box;width:3em;height:3em;font-size:1em;padding:0;margin:0;border:0;border-radius:0;background:none;text-shadow:none;letter-spacing:0;filter:drop-shadow(0 0 .6px #000) drop-shadow(0 0 .6px #000)}
-.pcard.tiny .face .club.crest{width:2.9em;height:2.9em;font-size:1em}
+/* Écussons de clubs : exactement le gabarit du drapeau (la police réduite de .club ne doit pas les rétrécir) */
+.pcard .face .club.crest{font-size:1em;letter-spacing:normal;text-shadow:none;padding:0;margin:0;border:0;border-radius:0;background:none;overflow:visible;box-sizing:border-box;filter:drop-shadow(0 0 .6px #000) drop-shadow(0 0 .6px #000)}
 .pcard .face .club.crest .cr-in{display:block;width:100%;height:100%}
-.pcard .face .club.crest svg{display:block;width:100%;height:100%;max-width:none;margin:0}
-.pcard.nano .face .club.crest{display:none}
-#cardzoom .pcard.big .face .club.crest{display:block;width:4.2em;height:4.2em}
+/* le SVG de l'écusson n'est pas la silhouette du joueur : ni masqué, ni redimensionné par les règles de .face svg */
+.pcard .face .club.crest svg,.fm3 .pitch .tok .pcard.tiny .face .club.crest svg,.mdl-right .pcard .face .club.crest svg{display:block!important;width:100%;height:100%;max-width:none;margin:0}
