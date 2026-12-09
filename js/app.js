@@ -1431,11 +1431,14 @@ function livePanel(P, id, meId) {
   else if (P.stage === "defense" && P.attacker === id) { const a = P.cur.atk; e = { sum: a.sum, lk: a.linkSum || 0, tac: a.tactic, card: a.card, st: a.staff, total: a.total }; }
   else if (acting) lab = "⏳ en train de jouer…";
   const row = (n, v) => `<tr><td>${n}</td><td class="n">${e ? v : "—"}</td></tr>`;
+  const MODLAB = { att: "attaque", mid: "milieu", def: "défense" };
+  const cardEff = S2.card ? Object.entries(S2.card.mods || {}).map(([k, v]) => `${sign(v)} en ${MODLAB[k] || k}`).join(", ") : "";
+  const cardLab = `Carte 🎴${S2.card ? `<br><span class="muted" style="font-weight:400">${esc(S2.card.name)}${cardEff ? ` · ${esc(cardEff)}` : " · sans effet"}</span>` : ""}`;
   const role = P.stage === "attack" ? "🗡️ Attaque" : P.stage === "defense" ? (P.attacker === id ? "🗡️ Attaque" : "🛡️ Défense") : "";
   const bo = S2.boost ? `<div class="small" style="margin-top:6px">${S2.boost.used ? `⚡ Boost +${S2.boost.value} posé` : `⚡ Boost +${S2.boost.value} en main`}</div>` : "";
   return `<div class="lpan ${acting ? "turn" : ""}" style="border-color:${acting ? "var(--ok)" : esc(lcol(id))}"><h4>${esc(S2.name)} <span class="lbg">${P.goals[k]}</span></h4>
     <div class="small muted" style="margin-bottom:4px">${esc(S2.formation)} · ${t.ico} ${t.name}${P.attacker === id && P.stage !== "done" ? " · ⚽ possession" : ""}</div>
-    <table class="calc">${row("Notes", e?.sum ?? 0)}${row("Liens 🔗", e ? sign(e.lk) : "")}${row("Tactique " + t.ico, e ? sign(e.tac) : "")}${row("Carte 🎴", e ? sign(e.card) : "")}${row("Staff 🧢", e ? sign(e.st) : "")}
+    <table class="calc">${row("Notes", e?.sum ?? 0)}${row("Liens 🔗", e ? sign(e.lk) : "")}${row("Tactique " + t.ico, e ? sign(e.tac) : "")}${row(cardLab, e ? sign(e.card) : "")}${row("Staff 🧢", e ? sign(e.st) : "")}
     <tr class="tot"><td>${role || "TOTAL"}</td><td class="n">${e ? e.total : "—"}</td></tr></table>
     ${lab ? `<div class="muted small center" style="margin-top:6px">${lab}</div>` : ""}${bo}</div>`;
 }
