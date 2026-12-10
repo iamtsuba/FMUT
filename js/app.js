@@ -506,8 +506,8 @@ function homeView() {
   const P = (k, html) => `<div class="hpanel ${ht === k ? "" : "off"}" data-hp="${k}">${html}</div>`;
   return `<div class="card homebox"><div class="tabs">${tabs.map(([k, l]) => `<button data-act="htab" data-k="${k}" class="${ht === k ? "on" : ""}">${l}</button>`).join("")}</div>
     ${P("mine", `
-      ${S.home === null ? `<p class="muted">Chargement…</p>` : S.home.length ? `<table><tr><th>Code</th><th>Club</th><th>État</th><th></th></tr>
-        ${S.home.map((r) => { const g = r.supermanager_games; return `<tr><td><b>${esc(g.code)}</b></td><td>${esc(r.club_name)}</td><td>${esc(GUIDE[g.phase]?.title.split(" — ")[0].split(" : ")[0] || g.phase)}${g.season ? ` · saison ${g.season}` : ""}</td><td class="right"><a href="#/game/${g.id}"><button>Ouvrir</button></a>${g.host_id === UID() ? ` <button class="danger" data-act="delgame" data-id="${g.id}" data-code="${esc(g.code)}">🗑 Supprimer</button>` : ""}</td></tr>`; }).join("")}</table>` : `<p class="muted">Aucune partie pour l'instant.</p>`}
+      ${S.home === null ? `<p class="muted">Chargement…</p>` : S.home.length ? `<table><tr><th>Code</th><th>Club</th><th>Mode</th><th>État</th><th></th></tr>
+        ${S.home.map((r) => { const g = r.supermanager_games; return `<tr><td><b>${esc(g.code)}</b></td><td>${esc(r.club_name)}</td><td><span class="pill ${g.settings?.solo ? "mode-solo" : "mode-multi"}">${g.settings?.solo ? "🤖 Solo" : "👥 Multi"}</span></td><td>${esc(GUIDE[g.phase]?.title.split(" — ")[0].split(" : ")[0] || g.phase)}${g.season ? ` · saison ${g.season}` : ""}</td><td class="right"><a href="#/game/${g.id}"><button>Ouvrir</button></a>${g.host_id === UID() ? ` <button class="danger" data-act="delgame" data-id="${g.id}" data-code="${esc(g.code)}">🗑 Supprimer</button>` : ""}</td></tr>`; }).join("")}</table>` : `<p class="muted">Aucune partie pour l'instant.</p>`}
     `)}
     ${P("rooms", `
       <div class="row sp" style="margin-bottom:8px"><h2 style="margin:0">🌐 Salons publics</h2><button data-act="refreshrooms">↻ Actualiser</button></div>
