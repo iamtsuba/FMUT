@@ -743,7 +743,7 @@ function playerHistory(p) {
     const dp = d ? value(h.rating) - value(h.prev_rating) : 0;
     const chip = d ? `<span class="hd ${d > 0 ? "up" : "dn"}">${d > 0 ? "▲ +" : "▼ −"}${Math.abs(d)}</span>` : "";
     const first = h.note === "Début de l'historique";
-    return `<tr><td class="hc">${esc(h.club_name || "Sans club")}</td><td class="hn"><b>${h.rating}</b> ${chip}</td><td class="hp">${M(value(h.rating))} M€${dp ? ` <span class="hd ${dp > 0 ? "up" : "dn"}">${dp > 0 ? "+" : "−"}${M(Math.abs(dp))}</span>` : ""}</td><td class="he ${first ? "muted" : ""}">${esc(h.note || "")}</td></tr>`;
+    return `<tr><td class="hc">${esc(h.club_name || "Sans club")}</td><td class="hn"><b>${h.rating}</b> ${chip}</td><td class="hp">${M(value(h.rating))} M€${dp ? ` <span class="hd ${dp > 0 ? "up" : "dn"}">${dp > 0 ? "+" : "−"}${M(Math.abs(dp))}</span>` : ""}</td><td class="he ${first ? "muted" : ""}">${esc(h.note || (h.phase === "training" ? (d ? "Entraînement" : "Entraînement") : d ? "Évolution de la note" : ""))}</td></tr>`;
   }).join("")}`).join("");
   return `<div class="hhead"><b>${esc(p.name)}</b> <span class="muted small">${p.position} · note ${p.rating}</span></div>${body ? `<table class="htab"><thead><tr><th>Club</th><th>Note</th><th>Prix</th><th>Événement</th></tr></thead><tbody>${body}</tbody></table>` : `<p class="muted small">Pas encore d'historique pour ce joueur.</p>`}`;
 }
