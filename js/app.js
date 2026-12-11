@@ -184,7 +184,7 @@ function pcard(p, o = {}) {
   const attrs = Object.entries(o.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(" ");
   const ofs = o.slot && o.slot !== p.position && p.ratings?.[o.slot] > 0; // joué à son poste secondaire : fond du poste occupé, contour du poste principal
   return `<div class="pcard ${o.size || ""} ${tier(p.rating)} pos-${ofs ? o.slot : p.position} ${ofs ? "bd-" + p.position : ""} ${o.click ? "click" : ""} ${o.sel ? "sel" : ""} ${o.dim ? "dim" : ""} ${p.injured > 0 ? "inj" : ""} ${p.injured > 0 && p.suspended ? "susp" : ""} ${o.ghost ? "ghost" : ""} ${o.cap || o.capc ? "capt" : ""}" ${o.act ? `data-act="${o.act}"` : ""} ${attrs} data-main="${p.rating}" ${o.drag ? 'draggable="true"' : ""}>
-    <div class="top1"><div class="rate rt-${p.position}">${o.ghost ? "?" : r}</div><span class="pp">${p.position}</span></div>
+    <div class="top1"><div class="rate rt-${ofs ? o.slot : p.position} ${ofs ? "rs-" + p.position : ""}">${o.ghost ? "?" : r}</div><span class="pp">${p.position}</span></div>
     ${!o.ghost && secPos(p) ? `<div class="rate2 sec-${secPos(p)}" title="Note au poste secondaire">${p.ratings[secPos(p)]}</div>` : ""}
     <div class="face">${o.ghost ? "" : `<img class="flag" alt="" src="https://flagcdn.com/w40/${flagOf(p)}.png" onerror="this.style.visibility='hidden'">`}${SIL}${o.ghost ? "" : p.club ? realBadge(p.club) : clubBadge(clubOf(p))}</div>
     <div class="nm">${esc(o.full ? p.name : surname(p.name))}</div>

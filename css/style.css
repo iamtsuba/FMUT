@@ -1089,3 +1089,9 @@ body.onhome main{height:calc(100vh - 56px);padding:16px 28px;box-sizing:border-b
 .sqhist ul{margin:0;padding-left:18px}
 .sqhist li{margin:3px 0;line-height:1.35}
 @media (max-width:900px){.sqwrap{flex-direction:column}.sqhist{flex-basis:auto;width:100%;max-height:none}}
+
+/* Joueur replacé à un autre poste : note dans la couleur du poste occupé, cernée par la couleur de son poste d'origine */
+.pcard:not(.capt) .rate.rs-GK{-webkit-text-stroke:.06em #141414;paint-order:stroke fill}
+.pcard:not(.capt) .rate.rs-DEF{-webkit-text-stroke:.06em #e0262f;paint-order:stroke fill}
+.pcard:not(.capt) .rate.rs-MID{-webkit-text-stroke:.06em #d99a00;paint-order:stroke fill}
+.pcard:not(.capt) .rate.rs-ATT{-webkit-text-stroke:.06em #1fa653;paint-order:stroke fill}
