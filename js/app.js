@@ -1219,8 +1219,9 @@ function miniBoard() {
   const tagH = (uid) => `<span class="otag" title="${esc(clubName(uid))}"><span class="dot" style="background:${esc(gpOf(uid)?.color)}"></span>${esc(clubName(uid))}</span>`;
   const lineH = (who, give, get, btns, arr = "⇄") => `<div class="oline"><div class="ohead">${tagH(who)}<span class="obtn">${btns}</span></div><div class="obody">${sideH(give)}<span class="oarr">${arr}</span>${sideH(get)}</div></div>`;
   const okB = (act, id) => `<button class="ok" data-act="${act}" data-id="${id}" title="Accepter">✓</button>`, noB = (act, id, t) => `<button data-act="${act}" data-id="${id}" title="${t}">✕</button>`;
+  const cntB = (o) => (!o.exile && (+o.give.money > 0) !== (+o.want.money > 0) ? `<button data-act="minicounter" data-id="${o.id}" title="Contre-offre : proposer un autre montant">↔</button>` : "");
   const inL = [
-    ...M0.offers.filter((o) => o.to === UID()).map((o) => ({ ord: o.at, h: lineH(o.from, { pids: o.want.pids, money: o.want.money }, { pids: o.give.pids, money: o.give.money }, okB("miniaccept", o.id) + noB("minicancel", o.id, "Refuser")) })),
+    ...M0.offers.filter((o) => o.to === UID()).map((o) => ({ ord: o.at, h: lineH(o.from, { pids: o.want.pids, money: o.want.money }, { pids: o.give.pids, money: o.give.money }, okB("miniaccept", o.id) + cntB(o) + noB("minicancel", o.id, "Refuser")) })),
     ...reqs.filter((r) => r.from === r.owner && r.to === UID()).map((r) => ({ ord: r.at, h: lineH(r.from, {}, { pids: [r.pid], pill: r.kind, price: r.price }, okB("loanaccept", r.id) + noB("loancancel", r.id, "Refuser"), "→") })),
     ...reqs.filter((r) => r.from !== r.owner && r.owner === UID()).map((r) => ({ ord: r.at, h: lineH(r.from, { pids: [r.pid], pill: r.kind, price: r.price }, {}, okB("loanaccept", r.id) + noB("loancancel", r.id, "Refuser"), "→") })),
   ].sort((x, y) => y.ord - x.ord);
