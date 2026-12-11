@@ -181,18 +181,25 @@ const saveGp = async (g: any) => {
   }).eq("game_id", g.game_id).eq("user_id", g.user_id));
 };
 
-// Verrou optimiste : une seule action à la fois par partie.
-async function claim(id: string): Promise<any> {
-  for (let i = 0; i < 4; i++) {
-    const cur = await must(admin.from(T.games).select("*").eq("id", id).maybeSingle());
+// Verrou réel par partie (bail de 45 s) : une seule action à la fois, les autres attendent.
+const LOCK_MS = 45000;
+async function claim(id: string, held?: string[]): Promise<any> {
+  for (let i = 0; i < 60; i++) {
+    const cur: any = await must(admin.from(T.games).select("*").eq("id", id).maybeSingle());
     if (!cur) fail("Partie introuvable.");
-    const { data } = await admin.from(T.games)
-      .update({ version: (cur as any).version + 1, updated_at: new Date().toISOString() })
-      .eq("id", id).eq("version", (cur as any).version).select().maybeSingle();
-    if (data) { MVMAP = (data as any).state?.mv ?? {}; return data; }
-    await new Promise((r) => setTimeout(r, 120));
+    const busy = cur.lock_until && new Date(cur.lock_until).getTime() > Date.now();
+    if (!busy) {
+      const { data } = await admin.from(T.games)
+        .update({ version: cur.version + 1, updated_at: new Date().toISOString(), lock_until: new Date(Date.now() + LOCK_MS).toISOString() })
+        .eq("id", id).eq("version", cur.version).select().maybeSingle();
+      if (data) { held?.push(id); MVMAP = (data as any).state?.mv ?? {}; return data; }
+    }
+    await new Promise((r) => setTimeout(r, 150));
   }
   return fail("Une autre action est en cours, réessaie dans un instant.");
+}
+async function unlock(id: string) {
+  try { await admin.from(T.games).update({ lock_until: null }).eq("id", id); } catch { /* le bail expirera seul */ }
 }
 
 function genName(used: Set<string>): string {
@@ -2757,11 +2764,13 @@ async function botRun(gameId: string): Promise<number> {
           fails.set(k, (fails.get(k) ?? 0) + 1);
           // dernier recours pour ne jamais bloquer la partie : choix automatique du moteur
           if (body.action === "live_attack" || body.action === "live_defend") {
+            const held2: string[] = [];
             try {
-              const g2: any = await must(admin.from(T.games).select("*").eq("id", gameId).maybeSingle()), c2 = await claim(gameId);
+              const g2: any = await must(admin.from(T.games).select("*").eq("id", gameId).maybeSingle()), c2 = await claim(gameId, held2);
               void g2; const pl = await getPlayers(gameId), P = livePair(c2, a.bot);
               if (P && P.turn === a.bot) { const role = P.stage === "attack" ? "att" : "def", ids = autoPick(c2, P, a.bot, role as any, pl, role === "def" ? P.cur.atk.total : undefined); if (role === "att") await liveAttack(c2, a.bot, ids); else await liveDefend(c2, a.bot, ids); did++; n++; }
             } catch { /* tant pis : nouvel essai au prochain tick */ }
+            finally { for (const id of held2) await unlock(id); }
           }
           break;
         }
@@ -2782,6 +2791,12 @@ async function launchGame(game: any) {
 }
 
 async function handle(user: any, b: any) {
+  const held: string[] = [];
+  try { return await handleInner(user, b, held); }
+  finally { for (const id of held) await unlock(id); }
+}
+
+async function handleInner(user: any, b: any, held: string[]) {
   const fallbackName = (user.email ?? "Manager").split("@")[0];
   switch (b.action) {
     case "time": return { now: Date.now() };
@@ -2894,7 +2909,7 @@ async function handle(user: any, b: any) {
     if (!g0?.settings?.solo || g0.status !== "active") return { ok: true, n: 0 };
     return { ok: true, n: await botRun(gameId) };
   }
-  let game = await claim(gameId);
+  let game = await claim(gameId, held);
 
   switch (b.action) {
     case "leave_lobby": {
