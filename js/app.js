@@ -418,7 +418,7 @@ document.addEventListener("dragstart", () => { NDRAG = true; DRAGGING = true; })
 document.addEventListener("drop", () => { NDRAG = false; DRAGGING = false; }, true); // avant les gestionnaires de dépôt, qui re-dessinent
 document.addEventListener("dragend", () => { NDRAG = false; DRAGGING = false; if (DRAG_PEND) { DRAG_PEND = false; render(); } });
 // Un glisser réellement en cours (filet de sécurité : si un relâchement se perd, l'affichage ne reste pas figé)
-const dragBusy = () => NDRAG || !!DP?.on || !!LP?.on;
+const dragBusy = () => NDRAG || !!DP?.on || !!LP?.on || (!!LP?.kind && Date.now() - (LP.t || 0) < 2500); // bouton enfoncé sur une carte : pas de re-dessin sous la souris
 function render() {
   if (S.hold) return;
   if (dragBusy()) { DRAG_PEND = true; return; } // pas de re-dessin pendant un glisser-déposer (il l'annulerait)
@@ -2437,6 +2437,7 @@ sb.auth.getSession().then(({ data }) => { S.session = data.session; route(); });
 const CZ = { cur: null, t: null };
 function czHide() { clearTimeout(CZ.t); CZ.cur = null; document.getElementById("cardzoom")?.remove(); document.querySelectorAll(".zblur").forEach((x) => x.classList.remove("zblur")); }
 document.addEventListener("mouseover", (e) => {
+  if (LP.on || DP?.on) return;
   const c = e.target.closest?.(".pcard");
   if (!c || c.closest("#cardzoom") || c.closest("#dicefx") || (c.closest(".cards.pool") && !c.closest(".mdl")) || c.closest(".nozoom") || c.classList.contains("ghost")) { if (CZ.cur) czHide(); return; }
   if (CZ.cur === c) return;
@@ -2532,13 +2533,14 @@ $viewer.addEventListener("pointerdown", (e) => {
   if (e.button !== 0) return;
   const b = e.target.closest?.('.benchc[draggable="true"]'), t = !b && e.target.closest?.(TOKSEL);
   if (!b && !t) return;
-  LP.kind = b ? "bench" : "tok"; LP.el = b || t; LP.on = false; LP.sx = e.clientX; LP.sy = e.clientY;
+  LP.kind = b ? "bench" : "tok"; LP.el = b || t; LP.on = false; LP.sx = e.clientX; LP.sy = e.clientY; LP.t = Date.now();
   if (b) LP.bench = b.dataset.pid; else LP.tok = { line: t.dataset.line, i: +t.dataset.i };
 });
 document.addEventListener("pointermove", (e) => {
   if (!LP.kind) return;
   if (!LP.on) {
     if (Math.hypot(e.clientX - LP.sx, e.clientY - LP.sy) < 6) return;
+    if (!LP.el.isConnected) { const q = LP.kind === "bench" ? `.benchc[data-pid="${LP.bench}"]` : `.livepitch .tok.lt[data-line="${LP.tok.line}"][data-i="${LP.tok.i}"]`; const n = document.querySelector(q); if (!n) return; LP.el = n; }
     LP.on = true; DRAGGING = true; czHide();
     if (LP.kind === "bench") { LIVE.sub = null; document.body.classList.add("benchdrag"); }
     const r = LP.el.getBoundingClientRect(), g = LP.el.cloneNode(true);
@@ -2567,8 +2569,8 @@ function lpEnd(e, cancel) {
   if (was) {
     DRAGGING = false;
     if (target) { if (kind === "bench") liveBenchDrop(bench, target); else liveSwapDrop(tok, target); }
-    if (DRAG_PEND) { DRAG_PEND = false; if (target) render(); else setTimeout(render, 0); } // sans dépôt, on laisse d'abord passer le clic
   }
+  if (DRAG_PEND) { DRAG_PEND = false; if (target) render(); else setTimeout(render, 60); } // sans dépôt, on laisse d'abord passer le clic
 }
 document.addEventListener("pointerup", (e) => lpEnd(e, false));
 document.addEventListener("pointercancel", (e) => lpEnd(e, true));
