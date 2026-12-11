@@ -1061,6 +1061,7 @@ body.onhome main{height:calc(100vh - 56px);padding:16px 28px;box-sizing:border-b
 .gcard.bad .gcard-front{background:linear-gradient(160deg,#8e1b1b,#e0484d);box-shadow:0 0 30px #e0484d88}
 .gcard-front small{letter-spacing:.2em;font-size:11px;opacity:.85}
 .gcard-front b{font-size:clamp(15px,2.5vh,20px);line-height:1.15}
+.gcard-front b.long{font-size:clamp(12px,1.9vh,15px)}
 .gcard-front .gceff{font-size:clamp(12px,2vh,15px);font-weight:700;background:#0003;border-radius:8px;padding:3px 10px}
 .gcvs{font-size:clamp(16px,2.6vh,22px);font-weight:900;color:var(--mut)}
 @media (max-width:700px){.gcwrap{gap:10px}.gcard{width:39vw;height:55vw}.gcsub{font-size:12px}}
@@ -1076,3 +1077,5 @@ body.onhome main{height:calc(100vh - 56px);padding:16px 28px;box-sizing:border-b
 .pcard .rate.rt-MID{color:#d99a00}
 .pcard .rate.rt-ATT{color:#1fa653}
 .pill.mode-solo{color:#c08bff;border-color:#c08bff}.pill.mode-multi{color:#4fa8e8;border-color:#4fa8e8}
+/* Carte en cours de glisser : suit la souris sans retard (pas de transition héritée de .tok / .pcard) */
+.lpghost,.lpghost *{transition:none!important;animation:none!important}

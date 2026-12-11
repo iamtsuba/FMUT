@@ -55,8 +55,16 @@ ok(acc > 10 && refTooGood > 1 && refBad > 10, "les 3 cas doivent exister");
 // 4. un joueur prêté / quota
 {
   const rA = squad(A, 6), rB = squad(B, 6), pl = [...rA, ...rB], g = game("legend");
-  g.state.loanStats = { season: 1, n: { [B]: 3 } };
-  const ev = E.loanEval(g, { id: "z", from: A, owner: A, to: B, pid: rA[3].id, kind: "none", price: 0 }, B, gps, pl);
-  ok(!ev.ok && /quota/.test(ev.why), "quota 3 prêts");
+  const rq = { id: "z", from: A, owner: A, to: B, pid: rA[3].id, kind: "none", price: 0 };
+  g.state.loanStats = { season: 1, lent: {}, bor: { [B]: 3 } };
+  let ev = E.loanEval(g, rq, B, gps, pl);
+  ok(!ev.ok && /quota/.test(ev.why), "quota : l'emprunteur a déjà reçu 3 joueurs");
+  g.state.loanStats = { season: 1, lent: { [A]: 3 }, bor: {} };
+  ev = E.loanEval(g, rq, B, gps, pl);
+  ok(!ev.ok && /quota/.test(ev.why), "quota : le prêteur a déjà prêté 3 joueurs");
+  // les deux compteurs sont indépendants : 3 prêtés n'empêchent pas d'emprunter, et 3 empruntés n'empêchent pas de prêter
+  g.state.loanStats = { season: 1, lent: { [B]: 3 }, bor: { [A]: 3 } };
+  ev = E.loanEval(g, rq, B, gps, pl);
+  ok(!/quota/.test(ev.why ?? ""), "quota : prêtés et empruntés comptés séparément");
 }
 console.log("tests unitaires: ok", pass, "ko", fail);

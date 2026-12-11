@@ -47,7 +47,7 @@ const T = {
     k_h: "Le Mercato",
     k: [
       ["🔄", "Échanges et ventes", "Propose à un autre manager des joueurs et de l'argent, ou vends directement un joueur au club fantôme à 50 % de sa valeur."],
-      ["🤝", "Prêts", "Prête ou emprunte un joueur avec option d'achat : 3 prêts maximum par saison et par manager, et un bonus de note pendant le prêt."],
+      ["🤝", "Prêts", "Prête ou emprunte un joueur avec option d'achat : 3 joueurs prêtés et 3 joueurs empruntés au maximum par saison et par manager, et un bonus de note pendant le prêt."],
       ["🆘", "Coup de pouce", "Le dernier du classement de la saison reçoit des joueurs à bas prix dans son marché des transferts."],
       ["🚪", "3 titres, 3 départs", "Quand un manager gagne 3 titres, trois de ses meilleurs joueurs demandent à partir et sont mis en vente à prix doublé."],
     ],
@@ -104,7 +104,7 @@ const T = {
     k_h: "The Mercato",
     k: [
       ["🔄", "Swaps and sales", "Offer another manager players and money, or sell a player straight to the ghost club for 50% of his value."],
-      ["🤝", "Loans", "Lend or borrow a player with a buy option: 3 loans maximum per season and per manager, plus a rating bonus during the loan."],
+      ["🤝", "Loans", "Lend or borrow a player with a buy option: 3 players loaned out and 3 borrowed at most per season and per manager, plus a rating bonus during the loan."],
       ["🆘", "Helping hand", "The season's last-placed club gets cheap players in its transfer market."],
       ["🚪", "3 titles, 3 departures", "When a manager wins 3 titles, three of his best players ask to leave and go on sale at double price."],
     ],

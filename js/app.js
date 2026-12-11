@@ -1214,7 +1214,7 @@ function miniBoard() {
     ...reqs.filter((r) => r.from === UID() && r.from !== r.owner).map((r) => ({ ord: r.at, h: lineH(r.owner, {}, { pids: [r.pid], pill: r.kind, price: r.price }, noB("loancancel", r.id, "Annuler"), "→") })),
   ].sort((x, y) => y.ord - x.ord);
   const ot = u.otab === "out" ? "out" : "in", rows = ot === "in" ? inL : outL;
-  const right = `<div class="mcol mright"><div class="card"><h2>📝 Mon offre <span class="pill" title="Maximum 3 prêts par saison et par manager">Prêts ${(() => { const L = S.G.game.state?.loanStats; return L && L.season === S.G.game.season ? (L.n[UID()] ?? 0) : 0; })()}/3</span></h2><div class="mform">${form}</div></div>
+  const right = `<div class="mcol mright"><div class="card"><h2>📝 Mon offre <span class="pill" title="Maximum 3 joueurs prêtés et 3 joueurs empruntés par saison et par manager">Prêtés ${(() => { const L = S.G.game.state?.loanStats; return L && L.season === S.G.game.season ? (L.lent?.[UID()] ?? 0) : 0; })()}/3 · Empruntés ${(() => { const L = S.G.game.state?.loanStats; return L && L.season === S.G.game.season ? (L.bor?.[UID()] ?? 0) : 0; })()}/3</span></h2><div class="mform">${form}</div></div>
     <div class="card"><div class="tabs mtabs"><button data-act="motab" data-tab="in" class="${ot === "in" ? "on" : ""}">📥 Reçu (${inL.length})</button><button data-act="motab" data-tab="out" class="${ot === "out" ? "on" : ""}">📤 Faits (${outL.length})</button></div>
       <div class="olegend small muted">Je donne ⇄ je reçois${ot === "out" ? " · les offres ouvertes à tous sont sur le marché" : ""}</div>
       <div class="mscroll">${rows.map((x) => x.h).join("") || `<p class="muted">${ot === "in" ? "Aucune offre reçue." : "Aucune offre directe en cours."}</p>`}</div></div></div>`;
@@ -1380,7 +1380,15 @@ function gcValue(S2, role, ids) {
   const m = S2.card?.mods || {}, midIn = (ids || []).some((id) => (S2.lineup?.mid || []).includes(id));
   return (m[role] ?? 0) + (midIn ? m.mid ?? 0 : 0);
 }
-// « Gaffe du gardien » se déclenche d'office dès que le gardien est engagé en défense
+// Texte : à quel appel une carte non jouée se déclenche d'office (selon les postes qu'elle touche)
+function gcAutoText(mods) {
+  const ks = Object.keys(mods || {}).filter((k) => mods[k]), line = ks.find((k) => k !== "mid"), lab = { att: "attaque", def: "défense" };
+  if (!ks.length) return "";
+  if (ks.includes("mid") && line) return `ton dernier appel doublé (milieu + ${lab[line]})`;
+  if (ks.includes("mid")) return "ton dernier appel d'un milieu";
+  return `ton dernier appel en ${lab[line]}`;
+}
+// Les cartes du gardien se déclenchent d'office dès que le gardien est engagé en défense
 const gcTrig = (S2, role, ids) => S2.card?.trig === "gk" && role === "def" && (ids || []).includes(S2.lineup?.gk);
 function liveEst(P, S2, role) {
   const sum = LIVE.sel.reduce((s, id) => s + (liveSnapById(S2, id)?.eff ?? 0), 0);
@@ -1515,7 +1523,7 @@ function liveCtl(P) {
       ? `<div class="lsec muted small">🎴 Game Changer « ${esc(S2.card.name)} » déjà joué.</div>`
       : S2.card.trig === "gk"
         ? `<div class="lsec"><div class="lchip boostbtn ${gcTrig(S2, role, LIVE.sel) ? "on" : ""}" style="cursor:default">🎴 Game Changer — ${esc(S2.card.name)} <small>${esc(eff2)}</small></div><div class="small muted">Automatique : il se déclenche dès que tu engages ton gardien en défense.</div></div>`
-        : `<div class="lsec"><button class="lchip boostbtn ${S2.gcArm ? "on" : ""}" data-act="livegc">🎴 Game Changer — ${esc(S2.card.name)} <small>${esc(eff2)}</small> ${S2.gcArm ? `— joué sur cette action (${sign(v)})` : "(à jouer quand tu veux)"}</button><div class="small muted">Si tu ne le joues pas, il s'applique d'office à ta dernière action du match.</div></div>`);
+        : `<div class="lsec"><button class="lchip boostbtn ${S2.gcArm ? "on" : ""}" data-act="livegc">🎴 Game Changer — ${esc(S2.card.name)} <small>${esc(eff2)}</small> ${S2.gcArm ? `— joué sur cette action (${sign(v)})` : "(à jouer quand tu veux)"}</button><div class="small muted">Si tu ne le joues pas, il se déclenche d'office à ${gcAutoText(S2.card.mods)}.</div></div>`);
   }
   // Staff
   if (S2.staff.some((c) => c.k !== "var")) parts.push(`<div class="lsec"><div class="small muted">Cartes Staff (jouée sur ta prochaine attaque ou défense) :</div>${S2.staff.filter((c) => c.k !== "var").map((c) => `<button class="lchip ${S2.playing?.k === c.k ? "on" : ""}" data-act="livestaff" data-k="${c.k}">🧢 ${esc(c.name)} <small>${esc(c.text)}</small></button>`).join("")}</div>`);
@@ -1579,12 +1587,12 @@ function gcSide(P, key, meId, delay) {
   const id = P.ids[key], S2 = P.side[id], c = S2.card;
   return `<div class="gcside"><div class="gcwho" style="color:${esc(lcol(id))}">${esc(S2.name)}${id === meId ? `<span class="gctag">toi</span>` : ""}</div>
     <div class="gcard ${gcTone(c)}" style="--fd:${delay}s"><div class="gcard-back">🎴</div>
-      <div class="gcard-front"><small>GAME CHANGER</small><b>${esc(c?.name || "—")}</b><span class="gceff">${esc(gcEff(c))}</span></div></div></div>`;
+      <div class="gcard-front"><small>GAME CHANGER</small><b class="${(c?.name || "").length > 26 ? "long" : ""}">${esc(c?.name || "—")}</b><span class="gceff">${esc(gcEff(c))}</span></div></div></div>`;
 }
 function gcStageHtml(P) {
   const me = UID();
   return `<div class="gcbox"><div class="mdtitle">🎴 Les cartes Game Changer</div>
-    <p class="gcsub">Une carte est tirée au hasard pour chaque équipe. Tu la joues <b>une fois dans le match</b>, sur l'attaque ou la défense de ton choix : tu gagnes le bonus du rôle joué, plus le bonus « milieu » si tu engages un milieu. Non jouée, elle s'applique d'office à ta dernière action.</p>
+    <p class="gcsub">Une carte est tirée au hasard pour chaque équipe. Tu la joues <b>une fois dans le match</b>, sur l'attaque ou la défense de ton choix : tu gagnes le bonus du rôle joué, plus le bonus « milieu » si tu engages un milieu. Non jouée, elle se déclenche d'office à ton dernier appel du poste concerné (attaque, défense ou milieu), ou à ton dernier appel doublé (milieu + attaque / milieu + défense) pour les cartes qui touchent deux postes. Les cartes du gardien se déclenchent d'office dès que ton gardien défend.</p>
     <div class="gcwrap">${gcSide(P, "a", me, 0.5)}<div class="gcvs fxin" style="--d:1.1s">VS</div>${gcSide(P, "b", me, 1.1)}</div>
     <div class="mdgo fxin" style="--d:2.1s"><button class="ok">Coup d'envoi ➜</button></div></div>`;
 }
@@ -2384,7 +2392,7 @@ document.addEventListener("pointermove", (e) => {
     if (Math.hypot(e.clientX - DP.sx, e.clientY - DP.sy) < 6) return;
     DP.on = true; DRAGGING = true; czHide();
     const r = DP.el.getBoundingClientRect(), g = DP.el.cloneNode(true);
-    g.removeAttribute("data-act"); g.removeAttribute("data-drag");
+    g.removeAttribute("data-act"); g.removeAttribute("data-drag"); g.classList.add("lpghost");
     g.style.cssText = `position:fixed;left:0;top:0;width:${r.width}px;height:${r.height}px;margin:0;pointer-events:none;opacity:.88;z-index:3000;transform-origin:center;box-shadow:0 10px 30px #000a`;
     g._w = r.width; g._h = r.height; document.body.appendChild(g); DP.ghost = g; DP.el.style.opacity = ".35";
   }
@@ -2528,7 +2536,17 @@ function liveSwapDrop(a, t) {
       if (!(L0.gk === redId && S0.out[oId] !== "red" && o && (o.position === "GK" || (o.ratings?.GK ?? 0) > 0))) return toast("Un joueur expulsé ne peut pas être déplacé (sauf un gardien expulsé, remplacé par un gardien).", true);
     } }
   if (!myT()) return toast(notTurn(), true);
-  run(async () => { await api({ action: "live_swap", gameId: S.G.game.id, line: a.line, index: a.i, line2: b.line, index2: b.i }); await loadGame(S.G.game.id); });
+  // Les deux cartes glissent aussitôt à leur nouvelle place (transition CSS des .tok) ; le serveur confirme puis l'écran se redessine
+  const ea = document.querySelector(`.livepitch .tok.lt[data-line="${a.line}"][data-i="${a.i}"]`);
+  if (ea && t.isConnected && ea !== t) {
+    const pa = [ea.style.left, ea.style.top], pb = [t.style.left, t.style.top];
+    [ea.style.left, ea.style.top] = pb; [t.style.left, t.style.top] = pa;
+    ea.dataset.line = b.line; ea.dataset.i = b.i; t.dataset.line = a.line; t.dataset.i = a.i;
+  }
+  run(async () => {
+    try { await api({ action: "live_swap", gameId: S.G.game.id, line: a.line, index: a.i, line2: b.line, index2: b.i }); await loadGame(S.G.game.id); }
+    catch (e) { V.liveCache = ""; renderLive(); throw e; } // refus du serveur : on remet les cartes à leur place
+  });
 }
 // Glisser « au pointeur » (souris et tactile) pendant le match
 const LP = { kind: null, bench: null, tok: null, el: null, on: false, ghost: null, sx: 0, sy: 0, over: null };
@@ -2546,9 +2564,10 @@ document.addEventListener("pointermove", (e) => {
     if (Math.hypot(e.clientX - LP.sx, e.clientY - LP.sy) < 6) return;
     if (!LP.el.isConnected) { const q = LP.kind === "bench" ? `.benchc[data-pid="${LP.bench}"]` : `.livepitch .tok.lt[data-line="${LP.tok.line}"][data-i="${LP.tok.i}"]`; const n = document.querySelector(q); if (!n) return; LP.el = n; }
     LP.on = true; DRAGGING = true; czHide();
-    if (LP.kind === "bench") { LIVE.sub = null; document.body.classList.add("benchdrag"); }
+    if (LP.kind === "bench") LIVE.sub = null;
+    document.body.classList.add("benchdrag"); // mêmes repères (cibles en pointillés) pour remplaçant → titulaire et titulaire ↔ titulaire
     const r = LP.el.getBoundingClientRect(), g = LP.el.cloneNode(true);
-    g.removeAttribute("data-act"); g.removeAttribute("draggable");
+    g.removeAttribute("data-act"); g.removeAttribute("draggable"); g.classList.add("lpghost");
     g.style.cssText = `position:fixed;left:0;top:0;width:${r.width}px;height:${r.height}px;margin:0;pointer-events:none;opacity:.88;z-index:3000;box-shadow:0 10px 30px #000a`;
     g._w = r.width; g._h = r.height; document.body.appendChild(g); LP.ghost = g; LP.el.style.opacity = ".35";
   }

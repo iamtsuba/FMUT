@@ -49,15 +49,36 @@ const TACTICS: Record<string, { mid: number; att: number; def: number }> = {
   balance: { mid: 1, att: 0, def: 0 },
   control: { mid: 2, att: -1, def: -1 },
 };
+// Cartes Game Changer (20, tirées au hasard). Toutes se déclenchent à la main, sauf celles du gardien (trig « gk » : d'office dès que le
+// gardien est engagé en défense). Une carte non jouée se déclenche d'office au dernier appel du poste qu'elle touche
+// (attaque, défense ou milieu) ou, pour une carte « milieu + attaque / défense », au dernier appel doublé (voir engage()).
 const CARDS = [
-  { name: "Coup de génie", mods: { att: 2 } },
-  { name: "Brouillard épais", mods: { att: -1, mid: -1 } },
-  { name: "Tribune en feu", mods: { mid: 2 } },
-  { name: "Mur infranchissable", mods: { def: 2 } },
-  { name: "Gaffe du gardien", mods: { def: -2 }, trig: "gk" }, // se déclenche d'office dès que le gardien est engagé en défense
-  { name: "Éclair tactique", mods: { mid: 1, att: 1, def: 1 } },
-  { name: "Jambes lourdes", mods: { mid: -1, att: -1, def: -1 } },
-  { name: "Match tranquille", mods: {} },
+  // Gardien / défense
+  { name: "L'ange s'est envolé", mods: { def: 2 }, trig: "gk" },
+  { name: "Crucifié, crucifié..", mods: { def: -2 }, trig: "gk" },
+  { name: "La lumière est venue de Laurent Blanc", mods: { def: 2 } },
+  { name: "I love this game", mods: { def: 1 } },
+  { name: "On a bien défendu… sauf quand ils ont marqué", mods: { def: -1 } },
+  { name: "Naaaaaan ! Oh non, pas ça", mods: { def: -2 } },
+  // Milieu
+  { name: "Oh non Zinedine, pas ça...", mods: { mid: -2 } },
+  { name: "I recup the ball", mods: { mid: -1 } },
+  { name: "Muscle ton jeu, Robert", mods: { mid: 1 } },
+  { name: "Va y mon petit", mods: { mid: 2 } },
+  // Attaque
+  { name: "Il vient de vidanger une occasion", mods: { att: -1 } },
+  { name: "Tu es le joueur le plus nul de la planète", mods: { att: -2 } },
+  { name: "Moi tu m'parles pas d'âge", mods: { att: 1 } },
+  { name: "Il va venir lui faire l'amour sans préliminaire", mods: { att: 2 } },
+  { name: "Vous êtes pas content ? Triplé", mods: { att: 3 } },
+  // Doublés milieu + attaque
+  { name: "Le football il a changé", mods: { mid: 1, att: 1 } },
+  { name: "La roue tourne va tourner", mods: { mid: -1, att: -1 } },
+  // Doublés milieu + défense
+  { name: "C'est le gâteau sur la cerise", mods: { mid: 1, def: 1 } },
+  { name: "On a perdu car on n’a pas gagné", mods: { mid: -1, def: -1 } },
+  // Sans effet
+  { name: "Inconsciemment, il faut pas s'endormir", mods: {} },
 ];
 // Cartes « Staff » : proposées par le Coaching, achetées au moment d'un match, valables pour ce match seulement.
 type Staff = { k: string; name: string; role: string; text: string; cost: number; mods: Record<string, number>; reroll?: number; tie?: boolean; noInjury?: boolean };
@@ -635,14 +656,14 @@ function liveRefresh(game: any, P: any, pl: any[]) {
     S.snap = snapOf(L, cap, P.adj);
   }
 }
-const elig = (P: any, uid: string, role: "att" | "def") => {
-  const S = P.side[uid], ids: string[] = role === "att" ? [...S.lineup.mid, ...S.lineup.att] : [S.lineup.gk, ...S.lineup.def, ...S.lineup.mid];
-  const free = ids.filter((id) => !S.spent.includes(id));
+const elig = (P: any, uid: string, role: "att" | "def", spent?: string[]) => {
+  const S = P.side[uid], ids: string[] = role === "att" ? [...S.lineup.mid, ...S.lineup.att] : [S.lineup.gk, ...S.lineup.def, ...S.lineup.mid], sp = spent ?? S.spent;
+  const free = ids.filter((id) => !sp.includes(id));
   // « Dernier corner, dernière chance » : plus aucun milieu ni attaquant, et l'adversaire n'a plus personne pour défendre
   // → le gardien ou les défenseurs restants peuvent monter marquer.
   if (role === "att" && !free.length) {
     const O = P.side[otherId(P, uid)];
-    if (O && ![O.lineup.gk, ...O.lineup.def, ...O.lineup.mid].some((id: string) => !O.spent.includes(id))) return [S.lineup.gk, ...S.lineup.def].filter((id: string) => !S.spent.includes(id));
+    if (O && ![O.lineup.gk, ...O.lineup.def, ...O.lineup.mid].some((id: string) => !O.spent.includes(id))) return [S.lineup.gk, ...S.lineup.def].filter((id: string) => !sp.includes(id));
   }
   return free;
 };
@@ -766,16 +787,33 @@ function engage(game: any, P: any, uid: string, ids: string[], role: "att" | "de
   const sum = parts.reduce((s: number, x: any) => s + x.v, 0);
   const links = pairLinks(S.formation, L, uniq), linkSum = links.reduce((s, l) => s + l.v, 0);
   const tactic = uniq.length ? (TACTICS[S.tactic] as any)[role] : 0;
-  // Game Changer : le manager le joue sur la confrontation de son choix. S'il ne l'a pas joué, il est imposé sur sa dernière action du match.
+  // Game Changer : le manager le joue à la main sur la confrontation de son choix (sauf les cartes du gardien, d'office dès que le gardien défend).
+  // S'il ne l'a pas joué, il se déclenche d'office au dernier appel du poste qu'il touche (attaque, défense ou milieu) ou, pour une carte
+  // « milieu + attaque » / « milieu + défense », au dernier appel doublé ; au pire sur la dernière action du match.
   // Valeur = bonus du rôle (attaque ou défense) + bonus « milieu » si au moins un milieu est engagé.
   const gcMods: Record<string, number> = S.card?.mods ?? {};
-  const after = new Set<string>([...S.spent, ...uniq]);
-  const anyLeft = [S.lineup.gk, ...S.lineup.def, ...S.lineup.mid, ...S.lineup.att].some((id: string) => !after.has(id) && !S.out?.[id]);
-  const lastAction = !anyLeft && !canSub(P, uid, pl);
-  const gcTrig = S.card?.trig === "gk" && role === "def" && uniq.includes(S.lineup.gk); // « Gaffe du gardien » : dès que le gardien défend
-  const gcRaw = (gcMods[role] ?? 0) + (uniq.some((id) => line[id] === "MID") ? gcMods.mid ?? 0 : 0);
-  // imposée sur la dernière action seulement si elle y change quelque chose
-  const gcOn = !!uniq.length && !S.gcUsed && (!!S.gcArm || gcTrig || (lastAction && gcRaw !== 0));
+  const aft = [...S.spent, ...uniq]; // joueurs déjà utilisés, cet appel compris
+  const free = (ids: string[]) => ids.some((id: string) => !aft.includes(id) && !S.out?.[id]); // il reste quelqu'un d'appelable parmi ces joueurs
+  // Les remplacements ne comptent pas (facultatifs) : « dernier appel » = dernier appel avec les joueurs de la composition.
+  // Y aura-t-il encore un appel de ce type après celui-ci ? (un match s'arrête quand plus personne ne peut attaquer : des défenseurs peuvent rester intacts)
+  const opp = otherId(P, uid), oppCanAtt = elig(P, opp, "att").length > 0 || swapAtt(P, opp);
+  const futureAtt = elig(P, uid, "att", aft).length > 0 || swapAtt(P, uid, aft);
+  const futureDef = oppCanAtt && elig(P, uid, "def", aft).length > 0;
+  const futureOf = (r: string) => (r === "att" ? futureAtt : futureDef);
+  const lastAction = !futureAtt && !futureDef;
+  const gcTrig = S.card?.trig === "gk" && role === "def" && uniq.includes(S.lineup.gk); // cartes du gardien : dès que le gardien défend
+  const midIn = uniq.some((id) => line[id] === "MID");
+  const gcRaw = (gcMods[role] ?? 0) + (midIn ? gcMods.mid ?? 0 : 0);
+  const gcKeys = Object.keys(gcMods).filter((k) => gcMods[k]), gcLine = gcKeys.find((k) => k !== "mid"); // poste « attaque » ou « défense » de la carte
+  const midLeft = free(S.lineup.mid); // un milieu de la composition pourra encore être appelé
+  let gcAuto = false;
+  if (!S.card?.trig && gcKeys.length) {
+    if (!gcKeys.includes("mid")) gcAuto = role === gcLine && !futureOf(role); // attaque seule / défense seule : dernier appel de ce poste
+    else if (!gcLine) gcAuto = midIn && !midLeft; // milieu seul : dernier appel d'un milieu
+    else gcAuto = role === gcLine && !(futureOf(role) && midLeft); // doublé : dernier appel doublé (milieu + attaque / défense), sinon dernier appel du poste
+  }
+  // imposée seulement si elle y change quelque chose
+  const gcOn = !!uniq.length && !S.gcUsed && (!!S.gcArm || gcTrig || ((gcAuto || lastAction) && gcRaw !== 0));
   const card = gcOn ? gcRaw : 0;
   const staff = uniq.length ? (S.playing?.mods?.[role] ?? 0) + (S.playing?.reroll ?? 0) : 0;
   return { ids: uniq, parts, sum, links, linkSum, tactic, card, gcOn, gcForced: gcOn && !S.gcArm, staff, total: Math.max(0, round1(sum + linkSum + tactic + card + staff)), tie: !!S.playing?.tie, last: lastChance || undefined };
@@ -815,10 +853,10 @@ async function doDefend(game: any, P: any, uid: string, ids: string[], pl: any[]
 // Fait avancer le match tant que personne n'a de décision à prendre
 // Un défenseur encore disponible qui possède un poste secondaire (milieu / attaquant) peut être déplacé pour attaquer.
 // Un défenseur sans poste secondaire (ou le gardien) ne peut plus rien apporter en attaque.
-function swapAtt(P: any, uid: string) {
+function swapAtt(P: any, uid: string, spent?: string[]) {
   if (isGhost(uid)) return false;
-  const S = P.side[uid], sn = S.snap ?? {}, all = [sn.gk, ...(sn.def ?? []), ...(sn.mid ?? []), ...(sn.att ?? [])].filter(Boolean);
-  return [S.lineup.gk, ...S.lineup.def].some((id: string) => !S.spent.includes(id) && !S.out?.[id] && (() => { const r = all.find((x: any) => x.id === id)?.ratings ?? {}; return r.MID != null || r.ATT != null; })());
+  const S = P.side[uid], sn = S.snap ?? {}, all = [sn.gk, ...(sn.def ?? []), ...(sn.mid ?? []), ...(sn.att ?? [])].filter(Boolean), sp = spent ?? S.spent;
+  return [S.lineup.gk, ...S.lineup.def].some((id: string) => !sp.includes(id) && !S.out?.[id] && (() => { const r = all.find((x: any) => x.id === id)?.ratings ?? {}; return r.MID != null || r.ATT != null; })());
 }
 async function liveAdvance(game: any, P: any, pl: any[]) {
   for (let i = 0; i < 60 && P.stage !== "done"; i++) {
@@ -1106,6 +1144,7 @@ async function liveGc(game: any, uid: string, on: boolean) {
   if (P.stage === "done") fail("Ton match est terminé.");
   needTurn(P, uid);
   if (S.gcUsed) fail("Ta carte Game Changer a déjà été jouée.");
+  if (S.card?.trig === "gk") fail("Cette carte se déclenche d'office dès que ton gardien est engagé en défense.");
   S.gcArm = !!on;
   await saveGame(game);
 }
@@ -1320,10 +1359,14 @@ async function miniCancel(game: any, uid: string, offerId: string) {
 // Si le propriétaire accepte : le joueur rejoint l'emprunteur pour la saison et gagne +2 (+1 pendant le Mini-Mercato).
 // En fin de saison : sans option → retour ; obligation → achat automatique ; option → l'emprunteur choisit. Un retour rend le joueur à son club avec le même bonus.
 const loansOf = (game: any): any[] => (game.state.loans ??= []);
-// Maximum 3 prêts par saison et par manager (prêteur ou emprunteur)
+// Par saison et par manager : 3 prêts donnés (prêteur) ET 3 prêts reçus (emprunteur), comptés séparément
 const MAX_LOANS = 3;
-const loanCount = (game: any, uid: string): number => { const L = game.state.loanStats; return L && L.season === game.season ? (L.n[uid] ?? 0) : 0; };
-const loanBump = (game: any, uid: string) => { let L = game.state.loanStats; if (!L || L.season !== game.season) L = game.state.loanStats = { season: game.season, n: {} }; L.n[uid] = (L.n[uid] ?? 0) + 1; };
+type LoanRole = "lend" | "borrow";
+const loanCount = (game: any, uid: string, role: LoanRole): number => { const L = game.state.loanStats; return L && L.season === game.season ? ((role === "lend" ? L.lent : L.bor)?.[uid] ?? 0) : 0; };
+const loanBump = (game: any, uid: string, role: LoanRole) => {
+  let L = game.state.loanStats; if (!L || L.season !== game.season) L = game.state.loanStats = { season: game.season, lent: {}, bor: {} };
+  const m = role === "lend" ? (L.lent ??= {}) : (L.bor ??= {}); m[uid] = (m[uid] ?? 0) + 1;
+};
 const loanedIds = (game: any) => new Set<string>(loansOf(game).map((l: any) => l.pid));
 async function loanRate(game: any, p: any, delta: number, title: string, note: string, to: string[]) {
   const before = p.rating, nr = Math.min(10, Math.max(1, before + delta));
@@ -1349,7 +1392,7 @@ async function loanRequest(game: any, uid: string, b: any) {
   if (to && (to === uid || !gps.find((g) => g.user_id === to))) fail("Manager inconnu.");
   if (loanedIds(game).has(p.id)) fail("Ce joueur est déjà prêté.");
   if (exileIds(game).has(p.id) || p.banned) fail("Ce joueur a demandé à partir : il ne peut pas être prêté.");
-  if (loanCount(game, uid) >= MAX_LOANS) fail(`Tu as déjà utilisé tes ${MAX_LOANS} prêts de la saison.`);
+  if (loanCount(game, uid, lend ? "lend" : "borrow") >= MAX_LOANS) fail(lend ? `Tu as déjà prêté tes ${MAX_LOANS} joueurs de la saison.` : `Tu as déjà emprunté tes ${MAX_LOANS} joueurs de la saison.`);
   const kind = ["none", "option", "oblig"].includes(b.kind) ? String(b.kind) : fail("Type de prêt inconnu.");
   const price = kind === "none" ? 0 : Math.floor(Number(b.price));
   if (kind !== "none" && !(price >= 1 && price <= 500)) fail("Indique un prix d'achat en M€ (de 1 à 500).");
@@ -1371,7 +1414,8 @@ async function loanAccept(game: any, uid: string, id: string) {
   const borrower: string = lend ? uid : r.from;
   const pl = await getPlayers(game.id), p = pl.find((x) => x.id === r.pid && x.owner_id === r.owner) ?? fail("Ce joueur a changé de club : la proposition n'est plus valable.");
   if (loanedIds(game).has(p.id)) fail("Ce joueur est déjà prêté.");
-  for (const u of [r.owner, borrower]) if (loanCount(game, u) >= MAX_LOANS) fail(u === uid ? `Tu as déjà utilisé tes ${MAX_LOANS} prêts de la saison.` : `L'autre manager a déjà utilisé ses ${MAX_LOANS} prêts de la saison.`);
+  if (loanCount(game, r.owner, "lend") >= MAX_LOANS) fail(r.owner === uid ? `Tu as déjà prêté tes ${MAX_LOANS} joueurs de la saison.` : `Le prêteur a déjà prêté ses ${MAX_LOANS} joueurs de la saison.`);
+  if (loanCount(game, borrower, "borrow") >= MAX_LOANS) fail(borrower === uid ? `Tu as déjà emprunté tes ${MAX_LOANS} joueurs de la saison.` : `L'emprunteur a déjà emprunté ses ${MAX_LOANS} joueurs de la saison.`);
   const keep = pl.filter((x) => x.owner_id === r.owner && x.id !== p.id);
   if (keep.length < MIN_SQUAD) fail(`Il doit te rester au moins ${MIN_SQUAD} joueurs.`);
   if (!keep.some((x) => x.position === "GK")) fail("Il doit te rester au moins un gardien.");
@@ -1381,7 +1425,7 @@ async function loanAccept(game: any, uid: string, id: string) {
   p.owner_id = borrower;
   await loanRate(game, p, bonus, "🤝 Prêt", `${p.name} est prêté à ${clubOf(gps, borrower)} : note ${before} → ${Math.min(10, before + bonus)} (+${bonus} pendant le prêt).`, [r.owner, borrower]);
   loansOf(game).push({ id: r.id, pid: p.id, name: p.name, position: p.position, owner: r.owner, borrower, kind: r.kind, price: r.price, bonus, season: game.season, mini: game.phase === "mini", mercato: game.phase === "mercato" });
-  loanBump(game, r.owner); loanBump(game, borrower);
+  loanBump(game, r.owner, "lend"); loanBump(game, borrower, "borrow");
   game.state.loanReqs = R.filter((x) => x.pid !== p.id);
   if (game.state.mini?.offers) game.state.mini.offers = game.state.mini.offers.filter((o: any) => ![...o.give.pids, ...o.want.pids].includes(p.id));
   await saveGame(game);
@@ -2260,7 +2304,7 @@ function loanEval(game: any, r: any, uid: string, gps: any[], pl: any[]) {
   const p = pl.find((x) => x.id === r.pid && x.owner_id === owner);
   if (!p || p.banned) return { ok: false, why: "obsolète" };
   if (loanedIds(game).has(p.id) || exileIds(game).has(p.id)) return { ok: false, why: "joueur indisponible" };
-  if (loanCount(game, owner) >= MAX_LOANS || loanCount(game, borrower) >= MAX_LOANS) return { ok: false, why: "quota de prêts atteint" };
+  if (loanCount(game, owner, "lend") >= MAX_LOANS || loanCount(game, borrower, "borrow") >= MAX_LOANS) return { ok: false, why: "quota de prêts atteint" };
   const rO = pl.filter((x) => x.owner_id === owner), rB = pl.filter((x) => x.owner_id === borrower), keep = rO.filter((x) => x.id !== p.id);
   if (keep.length < BOT_MIN || !keep.some((x) => x.position === "GK") || rB.length >= MAX_SQUAD) return { ok: false, why: "effectif" };
   const smart = smKey(game, r.id), bonus = game.phase === "mini" ? 1 : 2, price = Number(r.price) || 0;
@@ -2292,8 +2336,8 @@ function botLoanProposals(game: any, g: any, gps: any[], pl: any[], quota: numbe
   const others = gps.filter((x) => x.user_id !== uid);
   // 1. Emprunter un joueur qui améliore le onze
   const base = xiScore(mine), cands: any[] = [];
-  if (mine.length < MAX_SQUAD) for (const o of others) {
-    if (loanCount(game, o.user_id) >= MAX_LOANS) continue;
+  if (mine.length < MAX_SQUAD && loanCount(game, uid, "borrow") < MAX_LOANS) for (const o of others) {
+    if (loanCount(game, o.user_id, "lend") >= MAX_LOANS) continue;
     const rO = pl.filter((x) => x.owner_id === o.user_id);
     if (rO.length <= BOT_MIN) continue;
     for (const p of rO.filter(ok)) { const d = xiScore(mine.concat([boosted(p, bonus)])) - base; if (d >= 0.8) cands.push({ p, rO, d }); }
@@ -2305,14 +2349,14 @@ function botLoanProposals(game: any, g: any, gps: any[], pl: any[], quota: numbe
     if (deal) { out.push({ action: "loan_request", dir: "borrow", pid: c.p.id, kind: deal.kind, price: deal.price }); used.add(c.p.id); }
   }
   // 2. Prêter un joueur du banc à un manager qui en profite
-  if (out.length < quota && mine.length > BOT_MIN + 1) {
+  if (out.length < quota && mine.length > BOT_MIN + 1 && loanCount(game, uid, "lend") < MAX_LOANS) {
     const xi = new Set<string>(bestXI(mine)?.ids ?? []);
     for (const p of mine.filter((x) => ok(x) && !xi.has(x.id) && x.rating >= 4 && x.position !== "GK").sort((a, b) => b.rating - a.rating).slice(0, 4)) {
       if (out.length >= quota) break;
       let best: any = null;
       for (const o of others) {
         const rB = pl.filter((x) => x.owner_id === o.user_id);
-        if (rB.length >= MAX_SQUAD || loanCount(game, o.user_id) >= MAX_LOANS) continue;
+        if (rB.length >= MAX_SQUAD || loanCount(game, o.user_id, "borrow") >= MAX_LOANS) continue;
         const deal = tryDeal(p, mine, rB, true);
         const gain = xiScore(rB.concat([boosted(p, bonus)])) - xiScore(rB);
         if (deal && gain > (best?.gain ?? 0.5)) best = { o, deal, gain };
@@ -2371,7 +2415,7 @@ function botMiniPlan(game: any, gps: any[], pl: any[], humansReady: boolean): an
     }
     if (!mem.loans) {
       mem.loans = true;
-      const q = Math.min(cyc > 0 ? 1 : 9, [1, 1, 2, 3][tier(game)] - loanCount(game, uid));
+      const q = Math.min(cyc > 0 ? 1 : 9, [1, 1, 2, 3][tier(game)] - Math.max(loanCount(game, uid, "lend"), loanCount(game, uid, "borrow")));
       const props = q > 0 && sm(game) ? botLoanProposals(game, g, gps, pl, q) : [];
       const pendL = (u: string) => (M.offers as any[]).filter((o: any) => o.to === u && isBot(o.from)).length + ((game.state.loanReqs ?? []) as any[]).filter((r: any) => r.to === u && isBot(r.from)).length;
       const okL = props.filter((x: any) => !x.to || isBot(x.to) || x.dir === "borrow" && isBot(pl.find((p: any) => p.id === x.pid)?.owner_id) || x.dir === "borrow" && pendL(pl.find((p: any) => p.id === x.pid)?.owner_id) < 2 || x.dir === "lend" && pendL(x.to) < 2);
@@ -2595,7 +2639,7 @@ function botLivePlan(game: any, pl: any[]): any[] {
       const bodies: any[] = [];
       if (ch.card && S.playing?.k !== ch.card) bodies.push({ action: "live_staff", key: ch.card });
       // Game Changer : joué dès qu'il rapporte quelque chose sur cette confrontation (sinon il sera imposé sur la dernière action)
-      if (!S.gcUsed && tier(game) >= 1 && ch.ids.length) {
+      if (!S.gcUsed && !S.card?.trig && tier(game) >= 1 && ch.ids.length) {
         const gm: Record<string, number> = S.card?.mods ?? {};
         const midIn = ch.ids.some((id: string) => S.lineup.mid.includes(id));
         const v = (gm[role] ?? 0) + (midIn ? gm.mid ?? 0 : 0);
