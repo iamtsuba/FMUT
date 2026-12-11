@@ -1095,3 +1095,16 @@ body.onhome main{height:calc(100vh - 56px);padding:16px 28px;box-sizing:border-b
 .pcard:not(.capt) .rate.rs-DEF{-webkit-text-stroke:.06em #e0262f;paint-order:stroke fill}
 .pcard:not(.capt) .rate.rs-MID{-webkit-text-stroke:.06em #d99a00;paint-order:stroke fill}
 .pcard:not(.capt) .rate.rs-ATT{-webkit-text-stroke:.06em #1fa653;paint-order:stroke fill}
+
+/* Parcours du joueur : tableau */
+.sqwrap .sqhist{flex-basis:440px}
+.htab{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px}
+.htab thead th{position:sticky;top:0;background:#1a2036;text-align:left;font-weight:600;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:#8d97b5;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.12)}
+.htab tr.hs th{background:rgba(143,180,255,.12);color:#9dbdff;text-align:left;font-size:12px;padding:5px 8px;border-radius:6px}
+.htab td{padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.06);vertical-align:top}
+.htab tbody tr:not(.hs):hover td{background:rgba(255,255,255,.04)}
+.htab .hc{font-weight:600;white-space:nowrap}
+.htab .hn b{font-size:14px}.htab .hp{white-space:nowrap}
+.htab .he{color:#cfd6ea}
+.hd{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;margin-left:3px}
+.hd.up{background:rgba(47,179,68,.18);color:#5fd77a}.hd.dn{background:rgba(229,72,77,.18);color:#ff7b80}

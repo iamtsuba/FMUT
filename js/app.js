@@ -737,14 +737,15 @@ function squadBoard(roster, opts = {}) {
 }
 function playerHistory(p) {
   const rows = (S.G.hist || []).filter((h) => h.player_id === p.id);
-  const sg = (n) => (n > 0 ? "+" : "−") + Math.abs(n);
   const seasons = [...new Set(rows.map((h) => h.season))].sort((a, b) => b - a);
-  const body = seasons.map((se) => `<div class="hseason">Saison ${se}</div><ul>${rows.filter((h) => h.season === se).reverse().map((h) => {
-    const d = h.prev_rating != null && h.rating != null && h.rating !== h.prev_rating ? ` ${sg(h.rating - h.prev_rating)}` : "";
-    const note = h.note ? `${esc(h.note)}${d}` : d.trim();
-    return `<li><b>${esc(h.club_name || "Sans club")}</b> | Note : ${h.rating} | Prix : ${M(value(h.rating))}M€${note ? ` | ${note}` : ""}</li>`;
-  }).join("")}</ul>`).join("");
-  return `<div class="hhead"><b>${esc(p.name)}</b> <span class="muted small">${p.position} · note ${p.rating}</span></div>${body || `<p class="muted small">Pas encore d'historique pour ce joueur.</p>`}`;
+  const body = seasons.map((se) => `<tr class="hs"><th colspan="4">Saison ${se}</th></tr>${rows.filter((h) => h.season === se).reverse().map((h) => {
+    const d = h.prev_rating != null && h.rating != null ? h.rating - h.prev_rating : 0;
+    const dp = d ? value(h.rating) - value(h.prev_rating) : 0;
+    const chip = d ? `<span class="hd ${d > 0 ? "up" : "dn"}">${d > 0 ? "▲ +" : "▼ −"}${Math.abs(d)}</span>` : "";
+    const first = h.note === "Début de l'historique";
+    return `<tr><td class="hc">${esc(h.club_name || "Sans club")}</td><td class="hn"><b>${h.rating}</b> ${chip}</td><td class="hp">${M(value(h.rating))} M€${dp ? ` <span class="hd ${dp > 0 ? "up" : "dn"}">${dp > 0 ? "+" : "−"}${M(Math.abs(dp))}</span>` : ""}</td><td class="he ${first ? "muted" : ""}">${esc(h.note || "")}</td></tr>`;
+  }).join("")}`).join("");
+  return `<div class="hhead"><b>${esc(p.name)}</b> <span class="muted small">${p.position} · note ${p.rating}</span></div>${body ? `<table class="htab"><thead><tr><th>Club</th><th>Note</th><th>Prix</th><th>Événement</th></tr></thead><tbody>${body}</tbody></table>` : `<p class="muted small">Pas encore d'historique pour ce joueur.</p>`}`;
 }
 function squadPanel() {
   const r = myRoster(), loans = S.G.game.state?.loans || [];
