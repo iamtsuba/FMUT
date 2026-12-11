@@ -1615,8 +1615,8 @@ async function resolvePhase(game: any) {
         const o = offers.find((x) => x.id === id);
         const size = pl.filter((x) => x.owner_id === g.user_id).length;
         if (!o || size >= MAX_SQUAD || Number(g.budget) < value(o.rating)) continue;
-        g.budget = Number(g.budget) - value(o.rating); await led(game, g, -value(o.rating), `Recrutement de ${o.name} (${o.rating})`);
         const ins = await must(admin.from(T.pl).insert({ game_id: game.id, owner_id: g.user_id, why: `Recrutement (${value(o.rating)} M€)`, name: o.name, position: o.position, rating: o.rating, injured: 0, is_star: false, country_code: o.country_code ?? null, club: o.club ?? null, ratings: o.ratings ?? null }).select().single()) as any;
+        g.budget = Number(g.budget) - value(o.rating); await led(game, g, -value(o.rating), `Recrutement de ${o.name} (${o.rating})`); // on débite seulement une fois le joueur bien enregistré
         pl.push(ins);
         await log(`Recrutement : ${g.club_name} signe ${o.name} (${o.position}, ${o.rating}) pour ${value(o.rating)} M€.`);
       }
@@ -3073,6 +3073,7 @@ async function handleInner(user: any, b: any, held: string[]) {
     case "unready": {
       if (game.state.dice || game.state.live) fail("Les choix sont verrouillés : place aux dés.");
       if (game.phase === "finance" && game.state.finance?.stage !== "paid") fail("Action impossible pendant le règlement des salaires.");
+      { const all = await getGps(gameId); if (all.length > 1 && all.every((g) => g.ready)) fail("Tous les managers ont validé : la phase est en cours de traitement, tes choix ne peuvent plus être modifiés."); }
       await must(admin.from(T.gp).update({ ready: false }).eq("game_id", gameId).eq("user_id", user.id));
       return { ok: true };
     }
