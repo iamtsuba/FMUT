@@ -1170,7 +1170,7 @@ function miniBoard() {
   const pn = (id) => { const p = byId(id); return p ? `${pcard(p, { size: "tiny" })}` : "?"; };
   const loanSide = (r) => `<span class="mcards">${pn(r.pid)}</span> <span class="pill mk-${MK[r.kind][0]}">${MK[r.kind][1]}${r.kind === "none" ? "" : " " + r.price + " M€"}</span>`;
   const recv = [
-    ...M0.offers.filter((o) => o.to === UID()).map((o) => ({ ord: o.at, html: `<div>${offerText(o)}</div><div class="row"><button class="ok" data-act="miniaccept" data-id="${o.id}">✓ Accepter</button><button data-act="minicancel" data-id="${o.id}">✕ Refuser</button></div>` })),
+    ...M0.offers.filter((o) => o.to === UID()).map((o) => ({ ord: o.at, html: `<div>${offerText(o)}</div><div class="row"><button class="ok" data-act="miniaccept" data-id="${o.id}">✓ Accepter</button>${!o.exile && (+o.give.money > 0) !== (+o.want.money > 0) ? `<button data-act="minicounter" data-id="${o.id}">↔ Contre-offre</button>` : ""}<button data-act="minicancel" data-id="${o.id}">✕ Refuser</button></div>` })),
     ...reqs.filter((r) => (r.from === r.owner ? r.to === UID() : r.owner === UID())).map((r) => ({ ord: r.at, html: `<div><b>${esc(clubName(r.from))}</b> ${r.from === r.owner ? "te propose en prêt" : "te demande en prêt"} ${loanSide(r)}</div><div class="row"><button class="ok" data-act="loanaccept" data-id="${r.id}">✓ Accepter</button><button data-act="loancancel" data-id="${r.id}">✕ Refuser</button></div>` })),
   ].sort((a, b) => b.ord - a.ord);
   const sent = [
@@ -2029,6 +2029,18 @@ function showGoal(scorer, nmA, nmB, ga, gb) {
     el.addEventListener("click", close);
   });
 }
+function askAmount(text, def, yes = "Envoyer") {
+  return new Promise((resolve) => {
+    document.querySelectorAll("#dicefx.askfx").forEach((x) => x.remove());
+    const el = document.createElement("div");
+    el.id = "dicefx"; el.className = "solid askfx";
+    el.innerHTML = `<div class="dbox ntc" style="cursor:default"><div class="ntcb">${esc(text)}</div><div class="row" style="justify-content:center;margin-top:12px"><input id="askamt" type="number" min="0" step="0.5" value="${esc(def)}" style="width:110px;text-align:center"> <span>M€</span></div><div class="row" style="justify-content:center;gap:10px;margin-top:18px"><button class="ok" data-y="1">${esc(yes)}</button><button class="ghost" data-y="0">Annuler</button></div></div>`;
+    document.body.appendChild(el);
+    const inp = el.querySelector("#askamt"); inp.focus(); inp.select();
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { el.remove(); resolve(+inp.value || 0); } });
+    el.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; const v = +inp.value || 0; el.remove(); resolve(b.dataset.y === "1" ? v : null); });
+  });
+}
 function askConfirm(text, yes = "Confirmer") {
   return new Promise((resolve) => {
     document.querySelectorAll("#dicefx.askfx").forEach((x) => x.remove());
@@ -2222,6 +2234,8 @@ const A = {
   mwant: (el) => { miniSync(); const u = mini(); u.want.has(el.dataset.id) ? u.want.delete(el.dataset.id) : u.want.add(el.dataset.id); render(); },
   miniofferbtn: () => run(async () => { miniSync(); const u = mini(); await api({ action: "mini_offer", gameId: S.G.game.id, to: u.to || null, give: { pids: [...u.give], money: u.to ? +u.gm || 0 : 0 }, want: { pids: u.to ? [...u.want] : [], money: +u.wm || 0 } }); S.ui.mini = null; mini().tab = "out"; toast("Offre envoyée ✓"); await loadGame(S.G.game.id); }),
   miniaccept: (el) => run(async () => { await api({ action: "mini_accept", gameId: S.G.game.id, offerId: el.dataset.id }); toast("Accord conclu ✓"); await loadGame(S.G.game.id); }),
+  minicounter: (el) => { const o = (S.G.game.state?.mini?.offers || []).find((x) => x.id === el.dataset.id); if (!o) return; const cur = +o.give.money > 0 ? +o.give.money : +o.want.money;
+    askAmount(+o.give.money > 0 ? `${clubName(o.from)} te propose ${cur} M€. Quel montant demandes-tu en retour ?` : `${clubName(o.from)} demande ${cur} M€. Quel montant proposes-tu à la place ?`, cur).then((v) => { if (v == null) return; run(async () => { await api({ action: "mini_counter", gameId: S.G.game.id, offerId: o.id, money: v }); toast("Contre-offre envoyée ✓"); await loadGame(S.G.game.id); }); }); },
   minicancel: (el) => run(async () => { await api({ action: "mini_cancel", gameId: S.G.game.id, offerId: el.dataset.id }); await loadGame(S.G.game.id); }),
   livequit: () => { V.liveHide = true; renderLive(); render(); },
   livereturn: () => { V.liveHide = false; renderLive(); },

@@ -1287,6 +1287,27 @@ async function miniOffer(game: any, uid: string, b: any) {
   const nm = (u: string | null) => (u ? clubOf(gps, u) : "tous les managers");
   await addLog(game.id, `🤝 ${MN_OF(game)} : ${clubOf(gps, uid)} fait une offre à ${nm(to)}.`, "phase");
 }
+// Contre-offre : le destinataire d'une offre propose un autre montant. Son offre inverse part vers l'expéditeur et remplace l'offre reçue.
+async function miniCounter(game: any, uid: string, offerId: string, money: number) {
+  const M = game.state.mini;
+  if (!inMini(game) || !M) fail("Le Mercato n'est pas ouvert.");
+  const o = M.offers.find((x: any) => x.id === offerId) ?? fail("Cette offre n'existe plus.");
+  if (o.exile) fail("Une demande de départ ne se négocie pas.");
+  if (o.to !== uid) fail("Cette offre ne t'est pas destinée.");
+  const gm = moneyOf(o.give.money), wm = moneyOf(o.want.money), nm = moneyOf(money);
+  if ((gm > 0) === (wm > 0)) fail("Cette offre ne se négocie pas : il faut de l'argent d'un seul côté.");
+  if (nm <= 0) fail("Indique un montant.");
+  if (nm === (gm > 0 ? gm : wm)) fail("C'est déjà le montant proposé.");
+  // gm > 0 : l'expéditeur paie, je réclame un autre prix ; wm > 0 : l'expéditeur veut de l'argent, je lui en offre un autre montant
+  const counter = gm > 0
+    ? { to: o.from, give: { pids: o.want.pids, money: wm }, want: { pids: o.give.pids, money: nm } }
+    : { to: o.from, give: { pids: o.want.pids, money: nm }, want: { pids: o.give.pids, money: 0 } };
+  M.offers = M.offers.filter((x: any) => x.id !== o.id); // retirée avant de créer la contre-offre (limite de 8 offres, joueurs déjà engagés)
+  try { await miniOffer(game, uid, counter); }
+  catch (e) { M.offers.push(o); throw e; }
+  const gps = await getGps(game.id);
+  await addLog(game.id, `🤝 ${MN_OF(game)} : ${clubOf(gps, uid)} répond à ${clubOf(gps, o.from)} par une contre-offre de ${nm} M€.`, "phase");
+}
 // Vente directe au club fantôme : 50 % de la valeur de la carte
 async function miniSell(game: any, uid: string, pids: string[]) {
   const M = game.state.mini, dl = game.phase === "deadline";
@@ -2971,6 +2992,7 @@ async function handleInner(user: any, b: any, held: string[]) {
     case "loan_cancel": { await loanCancel(game, user.id, String(b.id)); return { ok: true }; }
     case "loan_decide": { await loanDecide(game, user.id, String(b.id), !!b.buy); return { ok: true }; }
     case "mini_offer": { await miniOffer(game, user.id, b); return { ok: true }; }
+    case "mini_counter": { await miniCounter(game, user.id, String(b.offerId), Number(b.money)); return { ok: true }; }
     case "mini_accept": { await miniAccept(game, user.id, String(b.offerId)); return { ok: true }; }
     case "mini_sync": {
       if (game.phase === "mini" && game.state.mini && game.state.mini.help?.v !== 2) { game.state.mini.help = await miniHelp(game); await saveGame(game); }
