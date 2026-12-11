@@ -1115,3 +1115,10 @@ body.onhome main{height:calc(100vh - 56px);padding:16px 28px;box-sizing:border-b
 .htab .hn .hd{margin-left:6px}
 .htab thead th:nth-child(2),.htab thead th:nth-child(3){white-space:nowrap}
 .htab td.he{min-width:120px}
+
+/* Carte zoom : la note principale garde la couleur de son poste d'origine (pas de contour), la note secondaire celle du poste secondaire */
+#cardzoom .pcard.big .rate[class*="rs-"]{-webkit-text-stroke:0}
+#cardzoom .pcard.big .rate.rs-GK{color:#141414}
+#cardzoom .pcard.big .rate.rs-DEF{color:#e0262f}
+#cardzoom .pcard.big .rate.rs-MID{color:#d99a00}
+#cardzoom .pcard.big .rate.rs-ATT{color:#1fa653}
