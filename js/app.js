@@ -930,7 +930,7 @@ function forcedSellBox() {
   const g = me(), F = S.G.game.state.finance, per = F.per[UID()];
   const roster = [...myRoster()].sort((a, b) => POS_ORDER.indexOf(a.position) - POS_ORDER.indexOf(b.position) || b.rating - a.rating);
   const sel = S.ui.sell, chosen = roster.filter((p) => sel.has(p.id));
-  const wagesAfter = roster.filter((p) => !sel.has(p.id)).reduce((s, p) => s + salary(p.rating), 0);
+  const lp = F.loanPay || {}, wagesAfter = roster.filter((p) => !sel.has(p.id) && !(lp[p.id] && lp[p.id].borrower !== UID())).reduce((s, p) => s + salary(p.rating), 0) + (per.loanWages || 0);
   const ok = chosen.length >= 1 && chosen.length <= 5 && roster.length - chosen.length >= 11;
   return `<div class="popback"><div class="pop" style="max-width:1000px"><h2>⚠️ Tu ne peux pas payer tes salaires</h2>
     <p>Budget : <b>${M(g.budget)} M€</b> · salaires de la saison : <b>${M(per.wages)} M€</b> · il manque <b class="bad">${M(per.wages - Number(g.budget))} M€</b>.</p>
@@ -970,6 +970,7 @@ function financePanel() {
       <tr><td>+ Prime de classement</td><td class="right ok">+${M(per.prize)} M€</td></tr>
       <tr><td>+ Stade (niveau ${g.lvl_stadium})</td><td class="right ok">+${M(per.stadium)} M€</td></tr>
       <tr><td>− Salaires (${per.squadSize} joueurs)</td><td class="right bad">−${M(per.paid ?? per.wages)} M€</td></tr>
+      ${per.loanWages ? `<tr><td class="muted">dont ${M(per.loanWages)} M€ pour les joueurs prêtés la saison passée</td><td></td></tr>` : ""}
       <tr><td><b>Nouveau budget</b></td><td class="right"><b style="font-size:20px">${M(per.after)} M€</b></td></tr></table>
       ${per.captain ? `<p>🎖️ Tu as gagné une carte <b>Capitaine +${per.captain}</b> : elle donne +${per.captain} à un joueur de ton choix pour chaque match de la saison à venir.</p>` : ""}</div>` : ""}
     <div class="actbar">${readyBtn("Continuer vers l'intersaison")} ${hostForce()}</div>`;

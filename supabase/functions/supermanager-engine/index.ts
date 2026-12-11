@@ -400,11 +400,15 @@ async function enterPhase(game: any, phase: string) {
 
 // Bilan de début de saison (sauf la 1re) : revenus du stade, puis salaires. Impossible d'être dans le rouge :
 // un manager sans fonds suffisants doit vendre 1 à 5 joueurs (proposés aux autres à 75 %, sinon club fantôme à 50 %).
-const wagesOf = (pl: any[], uid: string) => r2(pl.filter((p) => p.owner_id === uid).reduce((s, p) => s + salary(p.rating), 0));
+// Les joueurs prêtés la saison passée sont payés par l'emprunteur (salaire à la note qu'ils avaient pendant le prêt), pas par leur propriétaire.
+// F.loanPay (figé au début du bilan, avant la fin des prêts) : pid → { owner, borrower, sal }. Un joueur acheté en fin de prêt compte normalement chez l'acheteur.
+const loanWagesOf = (pl: any[], uid: string, F?: any) => r2(Object.entries(F?.loanPay ?? {}).filter(([pid, l]: any) => l.borrower === uid && pl.find((p) => p.id === pid)?.owner_id !== uid).reduce((s, [, l]: any) => s + l.sal, 0));
+const wagesOf = (pl: any[], uid: string, F?: any) => r2(pl.filter((p) => p.owner_id === uid && !(F?.loanPay?.[p.id] && F.loanPay[p.id].borrower !== uid)).reduce((s, p) => s + salary(p.rating), 0) + loanWagesOf(pl, uid, F));
 async function startFinance(game: any) {
   const gps = await getGps(game.id);
   const prizes: Record<string, any> = Object.fromEntries((game.state.lastSeason?.ranking ?? []).map((r: any) => [r.uid, r]));
   game.state.finance = { stage: "sell", per: {}, need: [], sold: {}, listings: [] };
+  { const pl0 = await getPlayers(game.id); game.state.finance.loanPay = Object.fromEntries(loansOf(game).map((l: any) => [l.pid, { owner: l.owner, borrower: l.borrower, sal: salary(pl0.find((p: any) => p.id === l.pid)?.rating ?? 0) }])); }
   for (const g of gps) {
     const income = 15 * g.lvl_stadium, before = r2(Number(g.budget) - (prizes[g.user_id]?.prize ?? 0));
     g.budget = r2(Number(g.budget) + income); await led(game, g, income, "Recettes du stade");
@@ -418,7 +422,8 @@ async function checkFinance(game: any) {
   const gps = await getGps(game.id), pl = await getPlayers(game.id), F = game.state.finance;
   F.need = []; F.sold = {}; F.listings = [];
   for (const g of gps) {
-    const w = wagesOf(pl, g.user_id), size = pl.filter((p) => p.owner_id === g.user_id).length;
+    const w = wagesOf(pl, g.user_id, F), size = pl.filter((p) => p.owner_id === g.user_id).length;
+    F.per[g.user_id].loanWages = loanWagesOf(pl, g.user_id, F);
     F.per[g.user_id].wages = w; F.per[g.user_id].squadSize = size;
     if (Number(g.budget) < w && size > MIN_SQUAD) F.need.push(g.user_id);
   }
@@ -432,9 +437,9 @@ async function checkFinance(game: any) {
 async function payWages(game: any) {
   const gps = await getGps(game.id), pl = await getPlayers(game.id), F = game.state.finance;
   for (const g of gps) {
-    const w = wagesOf(pl, g.user_id), paid = Math.min(w, Number(g.budget));
+    const w = wagesOf(pl, g.user_id, F), paid = Math.min(w, Number(g.budget));
     g.budget = r2(Number(g.budget) - paid); await led(game, g, -paid, "Salaires des joueurs");
-    Object.assign(F.per[g.user_id], { wages: w, paid, after: g.budget, squadSize: pl.filter((p) => p.owner_id === g.user_id).length });
+    Object.assign(F.per[g.user_id], { wages: w, loanWages: loanWagesOf(pl, g.user_id, F), paid, after: g.budget, squadSize: pl.filter((p) => p.owner_id === g.user_id).length });
     await saveGp(g);
     await addLog(game.id, `Finances ${g.club_name} : salaires −${paid} M€${paid < w ? " (plafonnés par le budget)" : ""} → budget ${g.budget} M€`, "finance");
   }
@@ -2129,7 +2134,7 @@ function botDraftPick(game: any, pl: any[], uid: string) {
 function botForcedSell(game: any, pl: any[], g: any) {
   useLv(game, g.user_id);
   const uid = g.user_id, mine = pl.filter((p) => p.owner_id === uid), loaned = loanedIds(game), F = game.state.finance;
-  const need = Math.max(0, wagesOf(pl, uid) - Number(F?.per?.[uid]?.before ?? 0));
+  const need = Math.max(0, wagesOf(pl, uid, F) - Number(F?.per?.[uid]?.before ?? 0));
   const b = bestXI(mine), xi = new Set<string>(b?.ids ?? []);
   const gks = mine.filter((p) => p.position === "GK").length;
   const free = mine.filter((p) => !loaned.has(p.id) && !(p.position === "GK" && gks <= 1));
