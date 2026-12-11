@@ -148,7 +148,7 @@ const CREST_PATTERNS = [
 ];
 // Attribution déterministe : on évite d'abord de réutiliser une forme ou un motif parmi les clubs de mêmes couleurs, puis toute combinaison déjà prise.
 function assignCrests() {
-  const ids = Object.keys(REAL_CLUBS).filter((k) => k !== "__ok").sort(), used = new Set(), byCol = {};
+  const ids = Object.keys(REAL_CLUBS).filter((k) => !k.startsWith("__") && REAL_CLUBS[k] && typeof REAL_CLUBS[k] === "object").sort(), used = new Set(), byCol = {};
   ids.forEach((id) => {
     const c = REAL_CLUBS[id], key = [c.color1, c.color2].sort().join("|"), mates = (byCol[key] ||= []);
     let best = null;
@@ -270,7 +270,7 @@ async function loadHome() {
 async function loadGame(id) {
   loadClubs().then(() => { if (REAL_CLUBS.__ok && !REAL_CLUBS.__drawn) { REAL_CLUBS.__drawn = true; render(); } });
   const prevPhase = S.G?.game?.id === id ? S.G.game.phase : null;
-  const [g, gps, pl, ma, lg, ld, pre] = await Promise.all([
+  const [g, gps, pl, ma, lg, ld, pre, hi] = await Promise.all([
     sb.from("supermanager_games").select("*").eq("id", id).maybeSingle(),
     sb.from("supermanager_game_players").select("*").eq("game_id", id).order("seat"),
     sb.from("supermanager_players").select("*").eq("game_id", id),
@@ -278,10 +278,11 @@ async function loadGame(id) {
     sb.from("supermanager_log").select("*").eq("game_id", id).order("id", { ascending: false }).limit(80),
     sb.from("supermanager_ledger").select("*").eq("game_id", id).order("id", { ascending: false }).limit(1000),
     sb.from("supermanager_presets").select("*").eq("game_id", id).order("created_at"),
+    sb.from("supermanager_pl_hist").select("*").eq("game_id", id).order("id").limit(5000),
   ]);
   if (!g.data) { toast("Partie introuvable.", true); location.hash = "#/"; return; }
   if (g.data?.phase === "deadline" && Date.now() - (S.skewAt || 0) > 60000) { const t0 = Date.now(); try { const r = await api({ action: "time" }); S.skew = r.now - (t0 + Date.now()) / 2; S.skewAt = Date.now(); } catch {} }
-  S.G = { game: g.data, gps: gps.data || [], pl: (pl.data || []).map((p) => (p.banned ? { ...p, injured: Math.max(p.injured || 0, 99) } : p)), ma: ma.data || [], log: lg.data || [], led: ld.data || [], pre: pre.data || [] };
+  S.G = { game: g.data, gps: gps.data || [], pl: (pl.data || []).map((p) => (p.banned ? { ...p, injured: Math.max(p.injured || 0, 99) } : p)), ma: ma.data || [], log: lg.data || [], led: ld.data || [], hist: hi?.data || [], pre: pre.data || [] };
   const k = phaseKey(S.G.game);
   if (S.ui.key !== k || S.ui.gameId !== id) { S.view.tab = "play"; await resetUi(k, id); }
   subscribe(id);
@@ -734,16 +735,31 @@ function squadBoard(roster, opts = {}) {
       <div class="cards">${list.map((p) => { const h = pcard(p, opts.card ? opts.card(p) : {}), b = opts.band?.(p); return b ? `<div class="lwrap ${b.lent ? "lent" : "borrowed"}">${h}<span class="loanband">${b.lent ? "Prêt à" : "Prêt de"}<br>${esc(b.club)}</span></div>` : h; }).join("")}${Array.from({ length: empties }, () => `<div class="empty">à choisir</div>`).join("")}</div></div>`;
   }).join("")}</div>`;
 }
+function playerHistory(p) {
+  const rows = (S.G.hist || []).filter((h) => h.player_id === p.id);
+  const sg = (n) => (n > 0 ? "+" : "−") + Math.abs(n);
+  const seasons = [...new Set(rows.map((h) => h.season))].sort((a, b) => b - a);
+  const body = seasons.map((se) => `<div class="hseason">Saison ${se}</div><ul>${rows.filter((h) => h.season === se).reverse().map((h) => {
+    const d = h.prev_rating != null && h.rating != null && h.rating !== h.prev_rating ? ` ${sg(h.rating - h.prev_rating)}` : "";
+    const note = h.note ? `${esc(h.note)}${d}` : d.trim();
+    return `<li><b>${esc(h.club_name || "Sans club")}</b> | Note : ${h.rating} | Prix : ${M(value(h.rating))}M€${note ? ` | ${note}` : ""}</li>`;
+  }).join("")}</ul>`).join("");
+  return `<div class="hhead"><b>${esc(p.name)}</b> <span class="muted small">${p.position} · note ${p.rating}</span></div>${body || `<p class="muted small">Pas encore d'historique pour ce joueur.</p>`}`;
+}
 function squadPanel() {
   const r = myRoster(), loans = S.G.game.state?.loans || [];
   const lentOut = loans.filter((l) => l.owner === UID()).map((l) => S.G.pl.find((p) => p.id === l.pid)).filter(Boolean);
   const band = (p) => { const l = loans.find((x) => x.pid === p.id); return l ? (l.owner === UID() ? { lent: true, club: clubName(l.borrower) } : { lent: false, club: clubName(l.owner) }) : null; };
   const view = [...r, ...lentOut];
-  return `<div class="card"><h2>Mon effectif (${r.length} joueurs${lentOut.length ? `, ${lentOut.length} prêté${lentOut.length > 1 ? "s" : ""}` : ""})</h2><p class="muted small">Masse salariale : ${M(r.reduce((s, p) => s + (SALARY[Math.max(1, Math.min(10, Math.round(p.rating)))] || 0), 0))} M€ par saison.</p><div class="sqfit" style="zoom:${squadZoom(view)}">${squadBoard(view, { band })}</div></div>`;
+  const sel = view.find((p) => p.id === S.ui.sqSel);
+  const card = (p) => ({ click: true, sel: p.id === S.ui.sqSel, data: { act: "sqpick", id: p.id } });
+  return `<div class="card"><h2>Mon effectif (${r.length} joueurs${lentOut.length ? `, ${lentOut.length} prêté${lentOut.length > 1 ? "s" : ""}` : ""})</h2><p class="muted small">Masse salariale : ${M(r.reduce((s, p) => s + (SALARY[Math.max(1, Math.min(10, Math.round(p.rating)))] || 0), 0))} M€ par saison.</p>
+    <div class="sqwrap"><div class="sqfit" style="zoom:${squadZoom(view)}">${squadBoard(view, { band, card })}</div>
+    <aside class="sqhist">${sel ? playerHistory(sel) : `<p class="muted small">Clique sur un joueur pour voir son parcours : clubs, notes et prix saison par saison.</p>`}</aside></div></div>`;
 }
 // Effectif sans scroll : réduit l'échelle des cartes pour que toutes les lignes tiennent dans la fenêtre
 function squadZoom(r) {
-  const W = Math.min(window.innerWidth, 1760) - 56 - 40, H = window.innerHeight - 400;
+  const W = Math.min(window.innerWidth, 1760) - 56 - 40 - 380, H = window.innerHeight - 400;
   const counts = POS_ORDER.map((pos) => r.filter((p) => p.position === pos).length);
   for (let z = 1; z >= 0.35; z -= 0.05) {
     const per = Math.max(1, Math.floor((W / z - 90) / 112));
@@ -2270,6 +2286,7 @@ const A = {
     S.G.pre = [...(S.G.pre || []).filter((p) => p.id !== data.id), data]; S.ui.presetName = ""; toast(`Composition « ${name} » enregistrée ✓`); render();
   }),
   presetload: (el) => { const p = (S.G.pre || []).find((x) => x.id === el.dataset.id); if (!p || !FORMS[p.formation]) return; S.ui.formation = p.formation; S.ui.tactic = p.tactic || "balance"; S.ui.captain = p.captain || null; S.ui.lineup = keepLineup(p.lineup, myRoster(), p.formation); S.ui.selSlot = S.ui.selCard = null; toast(`Composition « ${p.name} » chargée (joueurs indisponibles remplacés).`); render(); },
+  sqpick: (el) => { S.ui.sqSel = S.ui.sqSel === el.dataset.id ? null : el.dataset.id; render(); },
   presetdel: (el) => { const p = (S.G.pre || []).find((x) => x.id === el.dataset.id); if (!p) return; askConfirm(`Supprimer la composition « ${p.name} » ?`, "Supprimer").then((ok) => { if (!ok) return; run(async () => { await sb.from("supermanager_presets").delete().eq("id", p.id); S.G.pre = S.G.pre.filter((x) => x.id !== p.id); render(); }); }); },
   coachchoose: () => {
     if ([...S.ui.build].some((k) => k !== "medical")) return toast("Le Coaching exclut les autres améliorations : décoche-les d'abord.", true);

@@ -1079,3 +1079,13 @@ body.onhome main{height:calc(100vh - 56px);padding:16px 28px;box-sizing:border-b
 .pill.mode-solo{color:#c08bff;border-color:#c08bff}.pill.mode-multi{color:#4fa8e8;border-color:#4fa8e8}
 /* Carte en cours de glisser : suit la souris sans retard (pas de transition héritée de .tok / .pcard) */
 .lpghost,.lpghost *{transition:none!important;animation:none!important}
+
+/* Effectif : parcours du joueur sélectionné */
+.sqwrap{display:flex;gap:16px;align-items:flex-start}
+.sqwrap .sqfit{flex:1 1 auto;min-width:0}
+.sqhist{flex:0 0 360px;max-height:calc(100vh - 330px);overflow:auto;padding:12px 14px;border:1px solid rgba(255,255,255,.1);border-radius:12px;background:rgba(255,255,255,.03);font-size:13px}
+.sqhist .hhead{margin-bottom:6px;font-size:15px}
+.sqhist .hseason{margin:10px 0 4px;font-weight:700;color:#8fb4ff}
+.sqhist ul{margin:0;padding-left:18px}
+.sqhist li{margin:3px 0;line-height:1.35}
+@media (max-width:900px){.sqwrap{flex-direction:column}.sqhist{flex-basis:auto;width:100%;max-height:none}}

@@ -477,7 +477,7 @@ async function marketBuy(game: any, uid: string, listingId: string) {
   if (Number(buyer.budget) < l.price) fail("Ton budget ne permet pas cet achat.");
   const size = (await getPlayers(game.id)).filter((p) => p.owner_id === uid).length;
   if (size >= MAX_SQUAD) fail("Ton effectif est complet (22 joueurs).");
-  const moved = await must(admin.from(T.pl).update({ owner_id: uid }).eq("id", l.pid).eq("owner_id", l.seller).select()) as any[];
+  const moved = await must(admin.from(T.pl).update({ owner_id: uid, why: `Achat (Marché, ${l.price} M€)` }).eq("id", l.pid).eq("owner_id", l.seller).select()) as any[];
   if (!moved.length) fail("Ce joueur n'est plus disponible.");
   buyer.budget = r2(Number(buyer.budget) - l.price); seller.budget = r2(Number(seller.budget) + l.price);
   await saveGp(buyer); await saveGp(seller);
@@ -490,7 +490,7 @@ async function resolveMarket(game: any) {
   const F = game.state.finance, gps = await getGps(game.id);
   for (const l of F.listings) {
     const seller = gps.find((g) => g.user_id === l.seller)!, p50 = r2(value(l.rating) * 0.5);
-    const moved = await must(admin.from(T.pl).update({ owner_id: null }).eq("id", l.pid).eq("owner_id", l.seller).select()) as any[];
+    const moved = await must(admin.from(T.pl).update({ owner_id: null, why: `Vente (Club fantôme, ${p50} M€)` }).eq("id", l.pid).eq("owner_id", l.seller).select()) as any[];
     if (!moved.length) continue;
     seller.budget = r2(Number(seller.budget) + p50); await saveGp(seller); await led(game, seller, p50, `Vente de ${l.name} (${l.rating}) au club fantôme`);
     await addLog(game.id, `Club fantôme : rachète ${l.name} (${l.position}, ${l.rating}) à ${seller.club_name} pour ${p50} M€ (50 %).`, "finance");
@@ -557,7 +557,7 @@ async function endSeason(game: any) {
   // Les joueurs « qui demandaient à partir » et invendus perdent 2 points, puis peuvent rejouer
   const bn = await must(admin.from(T.pl).select("*").eq("game_id", game.id).eq("banned", true)) as any[];
   for (const p of bn) {
-    const nr = Math.max(1, p.rating - 2), upd: any = { rating: nr, banned: false };
+    const nr = Math.max(1, p.rating - 2), upd: any = { rating: nr, banned: false, why: "Invendu au Mercato" };
     if (p.ratings) upd.ratings = { ...p.ratings, [p.position]: nr };
     await must(admin.from(T.pl).update(upd).eq("id", p.id));
     await addLog(game.id, `📉 ${p.name} (${p.position}) n'a pas été vendu : sa note passe de ${p.rating} à ${nr}, il pourra rejouer.`, "season");
@@ -1005,7 +1005,7 @@ async function pendDo(game: any, P: any, pl: any[], by: string, of: string, kind
       const before = p.rating, after = Math.max(1, before - 1);
       if (after !== before) {
         p.rating = after;
-        const upd: any = { rating: after };
+        const upd: any = { rating: after, why: "Grave blessure" };
         if (p.ratings) { p.ratings = { ...p.ratings, [p.position]: after }; upd.ratings = p.ratings; }
         await must(admin.from(T.pl).update(upd).eq("id", p.id));
         await addLog(game.id, `🚑 ${nm} sort gravement blessé : sa note passe de ${before} à ${after}.`, "match");
@@ -1228,7 +1228,7 @@ async function miniBuyFree(game: any, uid: string, id: string) {
   if (me.ready) fail("Tu as déjà terminé ton Mini-Mercato (clique sur « Modifier mes choix » pour continuer).");
   if (Number(me.budget) < c.price) fail("Ton budget ne permet pas cet achat.");
   if ((await getPlayers(game.id)).filter((p) => p.owner_id === uid).length >= MAX_SQUAD) fail("Ton effectif est complet (22 joueurs).");
-  await must(admin.from(T.pl).insert({ game_id: game.id, owner_id: uid, name: c.name, position: c.position, rating: c.rating, injured: 0, is_star: false, country_code: c.country_code ?? null, club: c.club ?? null, ratings: c.ratings ?? null }));
+  await must(admin.from(T.pl).insert({ game_id: game.id, owner_id: uid, why: `Coup de pouce (${c.price} M€)`, name: c.name, position: c.position, rating: c.rating, injured: 0, is_star: false, country_code: c.country_code ?? null, club: c.club ?? null, ratings: c.ratings ?? null }));
   me.budget = r2(Number(me.budget) - c.price); await saveGp(me); await led(game, me, -c.price, `Coup de pouce : ${c.name} (${c.rating})`);
   M.help.by[uid] = mine.filter((x: any) => x.id !== id);
   await saveGame(game);
@@ -1303,7 +1303,7 @@ async function miniSell(game: any, uid: string, pids: string[]) {
   if (!left.some((p) => p.position === "GK")) fail("Tu dois garder au moins un gardien.");
   let total = 0;
   for (const p of sold) {
-    const price = r2(value(p.rating) / 2), moved = await must(admin.from(T.pl).update({ owner_id: null }).eq("id", p.id).eq("owner_id", uid).select()) as any[];
+    const price = r2(value(p.rating) / 2), moved = await must(admin.from(T.pl).update({ owner_id: null, why: `Vente (${MN_OF(game)}, ${price} M€)` }).eq("id", p.id).eq("owner_id", uid).select()) as any[];
     if (!moved.length) continue;
     total = r2(total + price); me.budget = r2(Number(me.budget) + price);
     await led(game, me, price, `Vente de ${p.name} (${p.rating}) au club fantôme`);
@@ -1335,8 +1335,9 @@ async function miniAccept(game: any, uid: string, offerId: string) {
   };
   if (!o.exile) check(A.user_id, o.give.pids, o.want.pids, A.club_name);
   check(B.user_id, o.want.pids, o.give.pids, B.club_name);
-  for (const id of o.give.pids) await must(admin.from(T.pl).update({ owner_id: B.user_id, banned: false }).eq("id", id));
-  for (const id of o.want.pids) await must(admin.from(T.pl).update({ owner_id: A.user_id, banned: false }).eq("id", id));
+  const xw = `Échange (${game.phase === "mercato" ? "Mercato" : "Mini-Mercato"})`;
+  for (const id of o.give.pids) await must(admin.from(T.pl).update({ owner_id: B.user_id, banned: false, why: xw }).eq("id", id));
+  for (const id of o.want.pids) await must(admin.from(T.pl).update({ owner_id: A.user_id, banned: false, why: xw }).eq("id", id));
   A.budget = r2(Number(A.budget) + netA); B.budget = r2(Number(B.budget) - netA);
   await saveGp(A); await saveGp(B);
   { const MN = game.phase === "mercato" ? "Mercato" : "Mini-Mercato", gv = o.give.pids.map((id: string) => nameOfPid(pl, id)).filter(Boolean), wt = o.want.pids.map((id: string) => nameOfPid(pl, id)).filter(Boolean);
@@ -1375,10 +1376,10 @@ const loanBump = (game: any, uid: string, role: LoanRole) => {
   const m = role === "lend" ? (L.lent ??= {}) : (L.bor ??= {}); m[uid] = (m[uid] ?? 0) + 1;
 };
 const loanedIds = (game: any) => new Set<string>(loansOf(game).map((l: any) => l.pid));
-async function loanRate(game: any, p: any, delta: number, title: string, note: string, to: string[]) {
+async function loanRate(game: any, p: any, delta: number, title: string, note: string, to: string[], extra: any = {}) {
   const before = p.rating, nr = Math.min(10, Math.max(1, before + delta));
   p.rating = nr;
-  const upd: any = { rating: nr };
+  const upd: any = { rating: nr, ...extra };
   if (p.ratings) { p.ratings = { ...p.ratings, [p.position]: nr }; upd.ratings = p.ratings; }
   await must(admin.from(T.pl).update(upd).eq("id", p.id));
   pushEvent(game, to[0], title, [], to);
@@ -1428,9 +1429,9 @@ async function loanAccept(game: any, uid: string, id: string) {
   if (!keep.some((x) => x.position === "GK")) fail("Il doit te rester au moins un gardien.");
   if (pl.filter((x) => x.owner_id === borrower).length >= MAX_SQUAD) fail(lend ? "Ton effectif est complet (22 joueurs)." : "L'effectif du demandeur est complet (22 joueurs).");
   const gps = await getGps(game.id), bonus = game.phase === "mini" ? 1 : 2, /* Mercato d'intersaison : +2 */ before = p.rating;
-  await must(admin.from(T.pl).update({ owner_id: borrower }).eq("id", p.id));
   p.owner_id = borrower;
-  await loanRate(game, p, bonus, "🤝 Prêt", `${p.name} est prêté à ${clubOf(gps, borrower)} : note ${before} → ${Math.min(10, before + bonus)} (+${bonus} pendant le prêt).`, [r.owner, borrower]);
+  const kl = r.kind === "none" ? "sans option" : r.kind === "option" ? `Option : ${r.price} M€` : `Obligation : ${r.price} M€`;
+  await loanRate(game, p, bonus, "🤝 Prêt", `${p.name} est prêté à ${clubOf(gps, borrower)} : note ${before} → ${Math.min(10, before + bonus)} (+${bonus} pendant le prêt).`, [r.owner, borrower], { owner_id: borrower, why: `Prêt (${game.phase === "mini" ? "Mini-Mercato" : "Mercato"}, ${kl})` });
   loansOf(game).push({ id: r.id, pid: p.id, name: p.name, position: p.position, owner: r.owner, borrower, kind: r.kind, price: r.price, bonus, season: game.season, mini: game.phase === "mini", mercato: game.phase === "mercato" });
   loanBump(game, r.owner, "lend"); loanBump(game, borrower, "borrow");
   game.state.loanReqs = R.filter((x) => x.pid !== p.id);
@@ -1457,12 +1458,12 @@ async function loanEnd(game: any, l: any, buy: boolean, why = "") {
     await saveGp(B); await saveGp(O);
     await led(game, B, -l.price, `Option d'achat levée : ${p.name} (${p.rating})`); await led(game, O, l.price, `Vente de ${p.name} (${p.rating}) après prêt`);
     setMv(game, p, l.price);
+    await must(admin.from(T.pl).update({ why: l.kind === "oblig" ? `Obligation d'achat (${l.price} M€)` : `Option d'achat levée (${l.price} M€)` }).eq("id", p.id));
     await addLog(game.id, `🤝 Fin de prêt : ${B.club_name} lève l'option et garde ${p.name} (${p.position}, ${p.rating}) pour ${l.price} M€.`, "finance");
     return;
   }
-  await must(admin.from(T.pl).update({ owner_id: l.owner }).eq("id", p.id));
   const before = p.rating;
-  await loanRate(game, p, l.bonus, "🤝 Retour de prêt", `${p.name} rentre à ${clubOf(gps, l.owner)} : note ${before} → ${Math.min(10, before + l.bonus)} (+${l.bonus} au retour).`, [l.owner, l.borrower]);
+  await loanRate(game, p, l.bonus, "🤝 Retour de prêt", `${p.name} rentre à ${clubOf(gps, l.owner)} : note ${before} → ${Math.min(10, before + l.bonus)} (+${l.bonus} au retour).`, [l.owner, l.borrower], { owner_id: l.owner, why: `Fin de prêt${why ? ` (${why})` : " (retour)"}` });
   await addLog(game.id, `🤝 Fin de prêt : ${p.name} (${p.position}) retourne à ${clubOf(gps, l.owner)}${why ? ` (${why})` : ""}, note ${before} → ${p.rating}.`, "finance");
 }
 // Appelé au bilan de fin de saison. Renvoie true s'il reste des options à décider par les emprunteurs.
@@ -1534,7 +1535,7 @@ async function finishLive(game: any) {
       points: pts[i], injury: injuries[i],
     });
     const turns = P.turns.map((t: any) => ({ n: t.n, att: t.att === P.ids.a ? "a" : "b", a: { names: t.a.parts.map((x: any) => x.name), total: t.a.total, last: !!t.a.last }, d: { names: t.d.parts.map((x: any) => x.name), total: t.d.total }, goal: t.goal, var: !!t.var }));
-    await must(admin.from(T.ma).insert({ game_id: game.id, season: game.season, round: game.round, home_id: ua, away_id: ub, goals_home: ga, goals_away: gb, detail: { v: 2, live: true, mid: P.mid, turns, a: side(A, ua, 0), b: side(B, ub, 1) } }));
+    await must(admin.from(T.ma).upsert({ game_id: game.id, season: game.season, round: game.round, home_id: ua, away_id: ub, goals_home: ga, goals_away: gb, detail: { v: 2, live: true, mid: P.mid, turns, a: side(A, ua, 0), b: side(B, ub, 1) } }, { onConflict: "game_id,season,round,home_id,away_id", ignoreDuplicates: true }));
     await addLog(game.id, `Journée ${game.round} : ${A.name} ${ga}-${gb} ${B.name}`, "match");
   }
   game.state.live = null;
@@ -1569,7 +1570,7 @@ async function resolvePhase(game: any) {
     const TD: Record<string, any> = game.state.dice?.kind === "training" ? game.state.dice.rolls : {};
     game.state.dice = null;
     for (const g of ordered) {
-      for (const id of (ch[g.user_id]?.ids ?? []).slice(0, 1 + g.lvl_training)) {
+      for (const id of [...new Set<string>(ch[g.user_id]?.ids ?? [])].slice(0, 1 + g.lvl_training)) {
         const p = pl.find((x) => x.id === id && x.owner_id === g.user_id);
         if (!p || p.rating >= 10) continue;
         const cost = Math.ceil((p.rating + 1) * 1.5);
@@ -1583,7 +1584,7 @@ async function resolvePhase(game: any) {
         // Facturé à 100 % si la note évolue, à 50 % sinon
         const worked = nr !== before, paid = worked ? cost : r2(cost / 2);
         g.budget = r2(Number(g.budget) - paid); await led(game, g, -paid, `Entraînement de ${p.name}${worked ? "" : " (sans progrès, 50 %)"}`);
-        const upd: any = { rating: nr };
+        const upd: any = { rating: nr, why: nr === before ? "Entraînement (sans progrès)" : "Entraînement" };
         if (p.ratings) { // le poste secondaire progresse avec le principal (même variation, entre 1 et 10)
           const nrs: Record<string, number> = { ...p.ratings, [p.position]: nr };
           if (nr !== before) for (const k of Object.keys(nrs)) if (k !== p.position && nrs[k] > 0) nrs[k] = Math.min(10, Math.max(1, nrs[k] + (nr - before)));
@@ -1601,21 +1602,21 @@ async function resolvePhase(game: any) {
   if (game.phase === "scouting") {
     for (const g of ordered) {
       const c = ch[g.user_id] ?? {};
-      for (const id of c.sell ?? []) {
+      for (const id of new Set<string>(c.sell ?? [])) {
         const p = pl.find((x) => x.id === id && x.owner_id === g.user_id);
         if (!p || loanedIds(game).has(p.id)) continue;
         const price = r2(value(p.rating) / 2);
         g.budget = Number(g.budget) + price; p.owner_id = null; await led(game, g, price, `Vente de ${p.name} (${p.rating})`);
-        await must(admin.from(T.pl).update({ owner_id: null }).eq("id", p.id));
+        await must(admin.from(T.pl).update({ owner_id: null, why: `Vente (Recrutement, ${price} M€)` }).eq("id", p.id));
         await log(`Vente : ${g.club_name} cède ${p.name} (+${price} M€).`);
       }
       const offers: any[] = game.state.offers?.[g.user_id] ?? [];
-      for (const id of (c.sign ?? []) as string[]) {
+      for (const id of new Set<string>((c.sign ?? []) as string[])) {
         const o = offers.find((x) => x.id === id);
         const size = pl.filter((x) => x.owner_id === g.user_id).length;
         if (!o || size >= MAX_SQUAD || Number(g.budget) < value(o.rating)) continue;
         g.budget = Number(g.budget) - value(o.rating); await led(game, g, -value(o.rating), `Recrutement de ${o.name} (${o.rating})`);
-        const ins = await must(admin.from(T.pl).insert({ game_id: game.id, owner_id: g.user_id, name: o.name, position: o.position, rating: o.rating, injured: 0, is_star: false, country_code: o.country_code ?? null, club: o.club ?? null, ratings: o.ratings ?? null }).select().single()) as any;
+        const ins = await must(admin.from(T.pl).insert({ game_id: game.id, owner_id: g.user_id, why: `Recrutement (${value(o.rating)} M€)`, name: o.name, position: o.position, rating: o.rating, injured: 0, is_star: false, country_code: o.country_code ?? null, club: o.club ?? null, ratings: o.ratings ?? null }).select().single()) as any;
         pl.push(ins);
         await log(`Recrutement : ${g.club_name} signe ${o.name} (${o.position}, ${o.rating}) pour ${value(o.rating)} M€.`);
       }
@@ -1827,7 +1828,7 @@ async function draftPick(game: any, uid: string, playerId: string | null, auto =
   if (legal.length && !canTake(mine, p)) {
     fail("Il te reste peu de choix : tu dois encore prendre des postes obligatoires (minimum 1 gardien, 3 défenseurs, 3 milieux, 3 attaquants).");
   }
-  await must(admin.from(T.pl).update({ owner_id: cur }).eq("id", p.id));
+  await must(admin.from(T.pl).update({ owner_id: cur, why: "Draft" }).eq("id", p.id));
   const gp = (await getGps(game.id)).find((g) => g.user_id === cur)!;
   await addLog(game.id, `Pool ${dr.pool + 1} · choix ${dr.pick + 1} : ${gp.club_name} prend ${p.name} (${p.position}, ${p.rating}).`, "draft");
   dr.pick += 1;
@@ -1910,7 +1911,7 @@ async function mercatoClose(game: any, force: boolean) {
     const w = gps.find((g) => g.user_id === c.leader)!;
     // Porte d'idempotence : id déterministe, donc une seule requête parmi celles qui clôturent en parallèle crée le joueur
     const pid = await detId(`${game.id}:${game.season}:mercato:${m.turn}`);
-    const ins = await must(admin.from(T.pl).upsert({ id: pid, game_id: game.id, owner_id: w.user_id, name: c.name, position: c.position, rating: c.rating, injured: 0, is_star: false, country_code: c.country_code ?? null, club: c.club ?? null, ratings: c.ratings ?? null }, { onConflict: "id", ignoreDuplicates: true }).select()) as any[];
+    const ins = await must(admin.from(T.pl).upsert({ id: pid, game_id: game.id, owner_id: w.user_id, why: `Mercato (${c.bid} M€)`, name: c.name, position: c.position, rating: c.rating, injured: 0, is_star: false, country_code: c.country_code ?? null, club: c.club ?? null, ratings: c.ratings ?? null }, { onConflict: "id", ignoreDuplicates: true }).select()) as any[];
     if (!ins.length) return;
     const fresh = (await getGps(game.id)).find((g) => g.user_id === c.leader)!;
     fresh.budget = Number(fresh.budget) - c.bid;
@@ -1944,15 +1945,19 @@ function validate(game: any, g: any, pl: any[], payload: any) {
       return {};
     }
     case "training": {
-      const ids = payload?.ids ?? [];
-      if (!Array.isArray(ids) || ids.length > 1 + g.lvl_training) fail(`Tu peux entraîner ${1 + g.lvl_training} joueur(s) au maximum.`);
+      const raw = payload?.ids ?? [];
+      if (!Array.isArray(raw)) fail("Choix d'entraînement invalide.");
+      const ids: string[] = [...new Set<string>(raw.map(String))]; // un même joueur ne peut être entraîné qu'une fois
+      if (ids.length > 1 + g.lvl_training) fail(`Tu peux entraîner ${1 + g.lvl_training} joueur(s) au maximum.`);
       if (ids.some((i: string) => !mine.find((p) => p.id === i))) fail("Joueur inconnu.");
       const tc = ids.reduce((s: number, i: string) => s + Math.ceil((mine.find((p) => p.id === i)!.rating + 1) * 1.5), 0);
       if (tc > Number(g.budget)) fail("Fonds insuffisants pour cet entraînement.");
       return { ids };
     }
     case "scouting": {
-      const sign = payload?.sign ?? [], sell = payload?.sell ?? [];
+      const rs = payload?.sign ?? [], rl = payload?.sell ?? [];
+      if (!Array.isArray(rs) || !Array.isArray(rl)) fail("Choix de recrutement invalide.");
+      const sign: string[] = [...new Set<string>(rs.map(String))], sell: string[] = [...new Set<string>(rl.map(String))]; // pas de doublon : un joueur ne se signe ni ne se vend deux fois
       const offers: any[] = game.state.offers?.[g.user_id] ?? [];
       if (sell.some((i: string) => !mine.find((p) => p.id === i))) fail("Joueur à vendre inconnu.");
       if (sell.some((i: string) => loanedIds(game).has(i))) fail("Un joueur prêté ne peut pas être vendu.");
@@ -2845,6 +2850,9 @@ async function handleInner(user: any, b: any, held: string[]) {
         if (!chs?.length || chs.length !== ids.length) fail("Championnat inconnu : choisis au moins un championnat pour jouer avec des joueurs réels.");
         settings.realPlayers = true; settings.championships = chs.map((c: any) => c.id); settings.championship = chs[0].id; settings.championshipLabel = chs.map((c: any) => c.label).join(" + ");
       }
+      { const mine = (await must(admin.from(T.games).select("status").eq("host_id", user.id))) as any[];
+        if (mine.filter((x) => x.status === "lobby").length >= 3) fail("Tu as déjà 3 salons ouverts : lance-en un ou supprime-en un avant d'en créer un autre.");
+        if (mine.filter((x) => x.status !== "finished").length >= 15) fail("Tu as trop de parties en cours : supprime les anciennes avant d'en créer une nouvelle."); }
       let game: any = null;
       for (let i = 0; i < 6 && !game; i++) {
         const { data } = await admin.from(T.games).insert({ code: newCode(), host_id: user.id, settings }).select().maybeSingle();
@@ -2879,8 +2887,9 @@ async function handleInner(user: any, b: any, held: string[]) {
       return { rooms: out };
     }
     case "join_game": {
-      const game = await must(admin.from(T.games).select("*").eq("code", String(b.code || "").toUpperCase().trim()).maybeSingle()) as any;
-      if (!game) fail("Aucune partie avec ce code.");
+      const game0 = await must(admin.from(T.games).select("id").eq("code", String(b.code || "").toUpperCase().trim()).maybeSingle()) as any;
+      if (!game0) fail("Aucune partie avec ce code.");
+      const game = await claim(game0.id, held); // verrou : deux arrivées simultanées ne dépassent pas le nombre de places
       const gps = await getGps(game.id);
       if (gps.find((g) => g.user_id === user.id)) return { gameId: game.id };
       if (game.settings?.solo) fail("Cette partie est une partie solo.");
@@ -2888,7 +2897,14 @@ async function handleInner(user: any, b: any, held: string[]) {
       if (gps.length >= game.settings.maxPlayers) fail("La partie est complète.");
       if (game.settings.visibility === "private") {
         const sec = await must(admin.from(T.sec).select("*").eq("game_id", game.id).maybeSingle()) as any;
-        if (!sec || (await sha(sec.pw_salt + String(b.password ?? ""))) !== sec.pw_hash) fail("Ce salon est privé : mot de passe incorrect.");
+        const tr = ((game.state.pw ??= {})[user.id] ??= { n: 0, until: 0 });
+        if (tr.until > Date.now()) fail("Trop d'essais : réessaie dans quelques minutes.");
+        if (!sec || (await sha(sec.pw_salt + String(b.password ?? ""))) !== sec.pw_hash) {
+          tr.n += 1; if (tr.n >= 5) { tr.n = 0; tr.until = Date.now() + 10 * 60000; }
+          await saveGame(game);
+          fail("Ce salon est privé : mot de passe incorrect.");
+        }
+        delete game.state.pw[user.id];
       }
       const seat = [0, 1, 2, 3, 4, 5].find((s) => !gps.some((g) => g.seat === s))!;
       const pseudo = (await myPseudo(user.id)) ?? fail("Choisis d'abord ton pseudo.");
