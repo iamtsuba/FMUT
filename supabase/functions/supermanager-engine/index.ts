@@ -1285,7 +1285,7 @@ async function miniOffer(game: any, uid: string, b: any) {
   M.offers.push({ id: crypto.randomUUID(), from: uid, to, give: { pids: gp, money: gm }, want: { pids: wp, money: wm }, at: Date.now() });
   await saveGame(game);
   const nm = (u: string | null) => (u ? clubOf(gps, u) : "tous les managers");
-  await addLog(game.id, `🤝 Mini-Mercato : ${clubOf(gps, uid)} fait une offre à ${nm(to)}.`, "phase");
+  await addLog(game.id, `🤝 ${MN_OF(game)} : ${clubOf(gps, uid)} fait une offre à ${nm(to)}.`, "phase");
 }
 // Vente directe au club fantôme : 50 % de la valeur de la carte
 async function miniSell(game: any, uid: string, pids: string[]) {
@@ -1350,7 +1350,7 @@ async function miniAccept(game: any, uid: string, offerId: string) {
   game.state.loanReqs = (game.state.loanReqs ?? []).filter((x: any) => !moved.has(x.pid));
   await saveGame(game);
   const names = (ids: string[]) => ids.map((id) => pl.find((p) => p.id === id)!).map((p) => `${p.name} (${p.position}, ${p.rating})`).join(", ") || "—";
-  await addLog(game.id, `🤝 Accord ! ${A.club_name} cède ${names(o.give.pids)}${o.give.money ? ` + ${o.give.money} M€` : ""} à ${B.club_name} contre ${names(o.want.pids)}${o.want.money ? ` + ${o.want.money} M€` : ""}.`, "phase");
+  await addLog(game.id, `🤝 Accord (${MN_OF(game)}) ! ${A.club_name} cède ${names(o.give.pids)}${o.give.money ? ` + ${o.give.money} M€` : ""} à ${B.club_name} contre ${names(o.want.pids)}${o.want.money ? ` + ${o.want.money} M€` : ""}.`, "phase");
 }
 async function miniCancel(game: any, uid: string, offerId: string) {
   const M = game.state.mini;
@@ -1409,8 +1409,8 @@ async function loanRequest(game: any, uid: string, b: any) {
   if (R.filter((r) => r.from === uid).length >= 6) fail("Tu as déjà 6 demandes en cours : annule-en une.");
   R.push({ id: crypto.randomUUID(), from: uid, owner: p.owner_id, to: lend ? to : p.owner_id, pid: p.id, kind, price, at: Date.now() });
   await saveGame(game);
-  if (lend) { await addLog(game.id, `🤝 Prêt : ${clubOf(gps, uid)} propose ${p.name} (${p.position}, ${p.rating}) en prêt à ${to ? clubOf(gps, to) : "tous les managers"}${kind === "none" ? " (sans option d'achat)" : kind === "option" ? ` (option d'achat ${price} M€)` : ` (obligation d'achat ${price} M€)`}.`, "phase"); return; }
-  await addLog(game.id, `🤝 Prêt : ${clubOf(gps, uid)} demande ${p.name} (${p.position}, ${p.rating}) à ${clubOf(gps, p.owner_id)}${kind === "none" ? " (sans option d'achat)" : kind === "option" ? ` (option d'achat ${price} M€)` : ` (obligation d'achat ${price} M€)`}.`, "phase");
+  if (lend) { await addLog(game.id, `🤝 Prêt (${MN_OF(game)}) : ${clubOf(gps, uid)} propose ${p.name} (${p.position}, ${p.rating}) en prêt à ${to ? clubOf(gps, to) : "tous les managers"}${kind === "none" ? " (sans option d'achat)" : kind === "option" ? ` (option d'achat ${price} M€)` : ` (obligation d'achat ${price} M€)`}.`, "phase"); return; }
+  await addLog(game.id, `🤝 Prêt (${MN_OF(game)}) : ${clubOf(gps, uid)} demande ${p.name} (${p.position}, ${p.rating}) à ${clubOf(gps, p.owner_id)}${kind === "none" ? " (sans option d'achat)" : kind === "option" ? ` (option d'achat ${price} M€)` : ` (obligation d'achat ${price} M€)`}.`, "phase");
 }
 async function loanAccept(game: any, uid: string, id: string) {
   if (!inMini(game)) fail("Les prêts se concluent pendant le Mercato ou le Mini-Mercato.");
@@ -1437,7 +1437,7 @@ async function loanAccept(game: any, uid: string, id: string) {
   game.state.loanReqs = R.filter((x) => x.pid !== p.id);
   if (game.state.mini?.offers) game.state.mini.offers = game.state.mini.offers.filter((o: any) => ![...o.give.pids, ...o.want.pids].includes(p.id));
   await saveGame(game);
-  await addLog(game.id, `🤝 Prêt conclu : ${p.name} (${p.position}) part de ${clubOf(gps, r.owner)} à ${clubOf(gps, borrower)} pour la saison, note ${before} → ${p.rating}${r.kind === "none" ? "" : r.kind === "option" ? ` · option d'achat ${r.price} M€` : ` · obligation d'achat ${r.price} M€`}.`, "phase");
+  await addLog(game.id, `🤝 Prêt conclu (${MN_OF(game)}) : ${p.name} (${p.position}) part de ${clubOf(gps, r.owner)} à ${clubOf(gps, borrower)} pour la saison, note ${before} → ${p.rating}${r.kind === "none" ? "" : r.kind === "option" ? ` · option d'achat ${r.price} M€` : ` · obligation d'achat ${r.price} M€`}.`, "phase");
 }
 async function loanCancel(game: any, uid: string, id: string) {
   const R: any[] = (game.state.loanReqs ??= []);
