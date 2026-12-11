@@ -414,7 +414,11 @@ function goalNote(title, text, up) {
 window.addEventListener("resize", () => placeGoalNote());
 window.__fmutGoalNote = goalNote;
 let DRAGGING = false, DRAG_PEND = false, NDRAG = false;
-document.addEventListener("dragstart", () => { NDRAG = true; DRAGGING = true; });
+// Le glisser natif est annulé par les gestionnaires de $app / $viewer (le glisser est géré au pointeur) : dans ce cas aucun
+// « drop » ni « dragend » ne suivra, donc on ne doit surtout pas marquer un glisser en cours (sinon render() reste bloqué jusqu'à F5)
+document.addEventListener("dragstart", (e) => { if (e.defaultPrevented) return; NDRAG = true; DRAGGING = true; });
+// Filet de sécurité : un relâchement de souris prouve qu'aucun glisser natif n'est en cours
+document.addEventListener("pointerup", () => { NDRAG = false; }, true);
 document.addEventListener("drop", () => { NDRAG = false; DRAGGING = false; }, true); // avant les gestionnaires de dépôt, qui re-dessinent
 document.addEventListener("dragend", () => { NDRAG = false; DRAGGING = false; if (DRAG_PEND) { DRAG_PEND = false; render(); } });
 // Un glisser réellement en cours (filet de sécurité : si un relâchement se perd, l'affichage ne reste pas figé)
