@@ -31,7 +31,7 @@ Chaque phase est **simultanée** : tout le monde fait ses choix en parallèle, p
 - À la fin, 8 agents libres sont créés pour l'intersaison.
 - Budget de départ : 120 M€ (réglable de 60 à 300).
 
-### 2. Intersaison (5 étapes)
+### 2. Intersaison (6 étapes)
 
 1. **Bilan et finances** (sauf avant la saison 1) : revenus du stade (+5 M€ par niveau) puis **salaires** de tout l'effectif. Salaire par note (1 à 10) : 0,25 / 0,5 / 1 / 2 / 3 / 4 / 5 / 7,5 / 10 / 15 M€ (💶 sous le nom, à gauche de la carte). Valeur marchande par note : 2,5 / 5 / 7,5 / 10 / 15 / 30 / 40 / 50 / 75 / 100 M€ (💰 sous le nom, à droite).
    - **Impossible d'être dans le rouge.** Un manager qui ne peut pas payer ses salaires doit **vendre 1 à 5 joueurs** (il lui en reste 11 minimum). Ils sont proposés aux autres managers à **75 %** de leur valeur ; les invendus partent à un **club fantôme à 50 %**. Si le budget reste insuffisant, la procédure recommence.
@@ -159,3 +159,14 @@ Le prix de base d'un joueur dépend de sa note. Mais dès qu'un joueur est vendu
 
 ### Date de début d'un salon public
 À la création d'un salon public, l'hôte peut programmer une **date de début** (facultative, au plus 90 jours). Elle apparaît dans la liste des salons et dans le salon ; l'hôte ne peut pas lancer la partie avant cette date (le bouton s'active dès qu'elle est atteinte).
+
+## Nouveautés (mise à jour des règles)
+
+- **Prêts** : 3 joueurs prêtés et 3 empruntés maximum par saison et par manager (comptés séparément). Bonus de note : +2 pendant le prêt et +2 au retour au Mercato ; +1 et +1 au Mini-Mercato.
+- **Mercato / Mini-Mercato** : même écran (vente, échange, prêt). Le journal distingue toujours les deux.
+- **Contre-offre** (bouton ↔) : sur une offre reçue où l'argent n'est que d'un seul côté, on peut proposer un autre montant ; elle remplace l'offre d'origine.
+- **Game Changer** : 20 cartes. Jouable une fois ; sinon déclenchée d'office au dernier appel du poste concerné (ou dernier appel doublé). Les cartes du gardien se déclenchent dès que le gardien défend.
+- **Parcours du joueur** : dans Effectif, un clic sur un joueur affiche son historique par saison (club, note, prix, événement).
+- **Hors de son poste** : la note prend la couleur du poste occupé, entourée de la couleur du poste d'origine.
+- **« Modifier mes choix »** n'est plus possible une fois que tous les managers ont validé.
+- **Salons** : 3 salons ouverts et 15 parties non terminées max par hôte ; 5 mots de passe erronés = blocage 10 min ; chat limité à 500 caractères.
