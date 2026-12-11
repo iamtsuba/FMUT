@@ -1356,7 +1356,8 @@ async function miniAccept(game: any, uid: string, offerId: string) {
   };
   if (!o.exile) check(A.user_id, o.give.pids, o.want.pids, A.club_name);
   check(B.user_id, o.want.pids, o.give.pids, B.club_name);
-  const xw = `Échange (${game.phase === "mercato" ? "Mercato" : "Mini-Mercato"})`;
+  const xmn = game.phase === "mercato" ? "Mercato" : "Mini-Mercato", sale = o.give.pids.length + o.want.pids.length === 1 && (o.give.money > 0) !== (o.want.money > 0);
+  const xw = sale ? `Vente (${xmn}, ${o.give.money > 0 ? o.give.money : o.want.money} M€)` : `Échange (${xmn})`;
   for (const id of o.give.pids) await must(admin.from(T.pl).update({ owner_id: B.user_id, banned: false, why: xw }).eq("id", id));
   for (const id of o.want.pids) await must(admin.from(T.pl).update({ owner_id: A.user_id, banned: false, why: xw }).eq("id", id));
   A.budget = r2(Number(A.budget) + netA); B.budget = r2(Number(B.budget) - netA);
