@@ -2527,7 +2527,7 @@ function liveBenchDrop(sp, t) {
   askConfirm(`Remplacer ${p?.name} par ${nb?.name} ? (${subInfo(P, S2).left} remplaçant(s) · ${subInfo(P, S2).sess} session(s) restante(s))`, "Remplacer").then((ok) => { if (!ok) return; run(async () => { await api({ action: "live_sub", gameId: S.G.game.id, line, index: idx, playerId: sp }); await loadGame(S.G.game.id); }); });
 }
 // Échange de postes par glisser : un titulaire sur un autre
-function liveSwapDrop(a, t) {
+function liveSwapDrop(a, t, src) {
   const b = { line: t.dataset.line, i: +t.dataset.i };
   if (a.line === b.line && a.i === b.i) return;
   { const P0 = liveMine(), S0 = P0?.side[UID()], L0 = S0?.lineup, at = (l, i) => (l === "gk" ? L0?.gk : L0?.[l]?.[i]), ia = at(a.line, a.i), ib = at(b.line, b.i);
@@ -2537,7 +2537,7 @@ function liveSwapDrop(a, t) {
     } }
   if (!myT()) return toast(notTurn(), true);
   // Les deux cartes glissent aussitôt à leur nouvelle place (transition CSS des .tok) ; le serveur confirme puis l'écran se redessine
-  const ea = document.querySelector(`.livepitch .tok.lt[data-line="${a.line}"][data-i="${a.i}"]`);
+  const ea = src?.isConnected ? src : document.querySelector(`${TOKSEL}[data-line="${a.line}"][data-i="${a.i}"]`); // jamais une carte de l'adversaire (mêmes data-line / data-i)
   if (ea && t.isConnected && ea !== t) {
     const pa = [ea.style.left, ea.style.top], pb = [t.style.left, t.style.top];
     [ea.style.left, ea.style.top] = pb; [t.style.left, t.style.top] = pa;
@@ -2562,7 +2562,7 @@ document.addEventListener("pointermove", (e) => {
   if (!LP.kind) return;
   if (!LP.on) {
     if (Math.hypot(e.clientX - LP.sx, e.clientY - LP.sy) < 6) return;
-    if (!LP.el.isConnected) { const q = LP.kind === "bench" ? `.benchc[data-pid="${LP.bench}"]` : `.livepitch .tok.lt[data-line="${LP.tok.line}"][data-i="${LP.tok.i}"]`; const n = document.querySelector(q); if (!n) return; LP.el = n; }
+    if (!LP.el.isConnected) { const q = LP.kind === "bench" ? `.benchc[data-pid="${LP.bench}"]` : `${TOKSEL}[data-line="${LP.tok.line}"][data-i="${LP.tok.i}"]`; const n = document.querySelector(q); if (!n) return; LP.el = n; }
     LP.on = true; DRAGGING = true; czHide();
     if (LP.kind === "bench") LIVE.sub = null;
     document.body.classList.add("benchdrag"); // mêmes repères (cibles en pointillés) pour remplaçant → titulaire et titulaire ↔ titulaire
@@ -2578,7 +2578,7 @@ document.addEventListener("pointermove", (e) => {
 }, { passive: false });
 function lpEnd(e, cancel) {
   if (!LP.kind) return;
-  const was = LP.on, kind = LP.kind, bench = LP.bench, tok = LP.tok;
+  const was = LP.on, kind = LP.kind, bench = LP.bench, tok = LP.tok, srcEl = LP.el;
   let target = null, same = false;
   if (was) {
     LP.ghost?.remove(); LP.ghost = null; LP.over?.classList.remove("over"); LP.el.style.opacity = ""; document.body.classList.remove("benchdrag");
@@ -2591,7 +2591,7 @@ function lpEnd(e, cancel) {
   LP.kind = null; LP.el = null; LP.on = false; LP.over = null;
   if (was) {
     DRAGGING = false;
-    if (target) { if (kind === "bench") liveBenchDrop(bench, target); else liveSwapDrop(tok, target); }
+    if (target) { if (kind === "bench") liveBenchDrop(bench, target); else liveSwapDrop(tok, target, srcEl); }
   }
   if (DRAG_PEND) { DRAG_PEND = false; if (target) render(); else setTimeout(render, 60); } // sans dépôt, on laisse d'abord passer le clic
 }
