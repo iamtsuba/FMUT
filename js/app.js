@@ -1199,7 +1199,8 @@ function miniBoard() {
         ${u.type !== "none" ? `<label class="small">${u.type === "buy" ? (nG ? "Prix demandé" : "Je propose") : u.type === "option" ? "Prix de l'option d'achat" : "Prix de l'obligation d'achat"} <input id="mlp" type="number" min="1" step="1" value="${esc(u.price)}" style="width:80px"> M€</label>` : ""}
         ${bad ? `<p class="small" style="color:var(--gold,#f5c542)">Un prêt concerne un seul joueur.</p>` : ""}`}
       <div class="row"><button class="ok" data-act="msend2" ${g.ready || bad ? "disabled" : ""}>📨 Envoyer l'offre</button><button data-act="mclear">Vider</button></div>
-      ${nG && !nW ? `<div class="row"><button class="danger" data-act="minisell" ${g.ready ? "disabled" : ""} title="Vente immédiate au club fantôme, à 50 % de la valeur de la carte">💸 Vendre tout de suite (${M([...u.give].reduce((t, id) => t + value(byId(id)?.rating ?? 0) / 2, 0))} M€)</button></div>` : ""}`;
+      ${nW && !nG ? `<div class="row"><button data-act="infoask" ${g.ready ? "disabled" : ""} title="Demande à ${esc(vn)} à quel prix ${nW > 1 ? "ces joueurs pourraient" : "ce joueur pourrait"} être vendu${nW > 1 ? "s" : ""} ou prêté${nW > 1 ? "s" : ""}, ou s'il est invendable">ℹ️ Information (prix ?)</button></div>` : ""}
+      ${nG && !nW ? `<div class="row"><button class="danger" data-act="minisell" ${g.ready ? "disabled" : ""} title="Vente immédiate au club fantôme, à 50 % du prix estimé de la carte">💸 Vendre tout de suite (${M([...u.give].reduce((t, id) => { const q = byId(id); return t + (q ? pvF(q) : 0) / 2; }, 0))} M€)</button></div>` : ""}`;
   }
   const act = (game.state.loans || []).filter((l) => l.owner === UID() || l.borrower === UID());
   const help = M0.help?.v === 2 ? (M0.help.by?.[UID()] ?? []) : [];
@@ -1223,15 +1224,19 @@ function miniBoard() {
   const lineH = (who, give, get, btns, arr = "⇄") => `<div class="oline"><div class="ohead">${tagH(who)}<span class="obtn">${btns}</span></div><div class="obody">${sideH(give)}<span class="oarr">${arr}</span>${sideH(get)}</div></div>`;
   const okB = (act, id) => `<button class="ok" data-act="${act}" data-id="${id}" title="Accepter">✓</button>`, noB = (act, id, t) => `<button data-act="${act}" data-id="${id}" title="${t}">✕</button>`;
   const cntB = (o) => (!o.exile && (+o.give.money > 0) !== (+o.want.money > 0) ? `<button data-act="minicounter" data-id="${o.id}" title="Contre-offre : proposer un autre montant">↔</button>` : "");
+  const infos = game.state.infoReqs || [];
+  const infoAnsH = (a) => !a ? `<span class="muted small">⏳ En attente de réponse…</span>` : a.unsellable ? `<span class="pill" style="color:#e0262f">🚫 Invendable</span>` : [a.sale != null ? `<span class="pill mk-sale">Vente ${M(a.sale)} M€</span>` : "", a.none ? `<span class="pill mk-simple">Prêt simple</span>` : "", a.option != null ? `<span class="pill mk-option">Prêt + option ${M(a.option)} M€</span>` : "", a.oblig != null ? `<span class="pill mk-oblig">Prêt + obligation ${M(a.oblig)} M€</span>` : ""].join(" ");
   const inL = [
     ...M0.offers.filter((o) => o.to === UID()).map((o) => ({ ord: o.at, h: lineH(o.from, { pids: o.want.pids, money: o.want.money }, { pids: o.give.pids, money: o.give.money }, okB("miniaccept", o.id) + cntB(o) + noB("minicancel", o.id, "Refuser")) })),
     ...reqs.filter((r) => r.from === r.owner && r.to === UID()).map((r) => ({ ord: r.at, h: lineH(r.from, {}, { pids: [r.pid], pill: r.kind, price: r.price }, okB("loanaccept", r.id) + noB("loancancel", r.id, "Refuser"), "→") })),
     ...reqs.filter((r) => r.from !== r.owner && r.owner === UID()).map((r) => ({ ord: r.at, h: lineH(r.from, { pids: [r.pid], pill: r.kind, price: r.price }, {}, okB("loanaccept", r.id) + noB("loancancel", r.id, "Refuser"), "→") })),
+    ...infos.filter((r) => r.to === UID() && !r.ans).map((r) => ({ ord: r.at, h: `<div class="oline"><div class="ohead">${tagH(r.from)}<span class="obtn"><button class="ok" data-act="infoanswer" data-id="${r.id}" title="Répondre">Répondre</button><button data-act="infodismiss" data-id="${r.id}" title="Ignorer">✕</button></span></div><div class="obody"><span class="oside">${nano(r.pid)}</span><span class="oarr">ℹ️</span><span class="oside muted small">Quel prix pour ce joueur ?</span></div></div>` })),
   ].sort((x, y) => y.ord - x.ord);
   const outL = [
     ...M0.offers.filter((o) => o.from === UID() && o.to).map((o) => ({ ord: o.at, h: lineH(o.to, { pids: o.give.pids, money: o.give.money }, { pids: o.want.pids, money: o.want.money }, noB("minicancel", o.id, "Annuler")) })),
     ...reqs.filter((r) => r.from === UID() && r.from === r.owner && r.to).map((r) => ({ ord: r.at, h: lineH(r.to, { pids: [r.pid], pill: r.kind, price: r.price }, {}, noB("loancancel", r.id, "Annuler"), "→") })),
     ...reqs.filter((r) => r.from === UID() && r.from !== r.owner).map((r) => ({ ord: r.at, h: lineH(r.owner, {}, { pids: [r.pid], pill: r.kind, price: r.price }, noB("loancancel", r.id, "Annuler"), "→") })),
+    ...infos.filter((r) => r.from === UID()).map((r) => ({ ord: r.ans?.at || r.at, h: `<div class="oline ${r.ans ? "infoans" : ""}"><div class="ohead">${tagH(r.to)}<span class="obtn"><button data-act="infodismiss" data-id="${r.id}" title="${r.ans ? "Effacer" : "Annuler"}">✕</button></span></div><div class="obody"><span class="oside">${nano(r.pid)}</span><span class="oarr">ℹ️</span><span class="oside">${infoAnsH(r.ans)}</span></div></div>` })),
   ].sort((x, y) => y.ord - x.ord);
   const ot = u.otab === "out" ? "out" : "in", rows = ot === "in" ? inL : outL;
   const right = `<div class="mcol mright"><div class="card"><h2>📝 Mon offre <span class="pill" title="Maximum 3 joueurs prêtés et 3 joueurs empruntés par saison et par manager">Prêtés ${(() => { const L = S.G.game.state?.loanStats; return L && L.season === S.G.game.season ? (L.lent?.[UID()] ?? 0) : 0; })()}/3 · Empruntés ${(() => { const L = S.G.game.state?.loanStats; return L && L.season === S.G.game.season ? (L.bor?.[UID()] ?? 0) : 0; })()}/3</span></h2><div class="mform">${form}</div></div>
@@ -1243,7 +1248,7 @@ function miniBoard() {
 function miniPanel() {
   const { game } = S.G, g = me(), M0 = game.state.mini || { offers: [] }, reqs = game.state.loanReqs || [];
   const open = M0.offers.filter((o) => !o.to && o.from !== UID()).length + reqs.filter((r) => r.from === r.owner && !r.to && r.from !== UID()).length;
-  const rec = M0.offers.filter((o) => o.to === UID()).length + reqs.filter((r) => (r.from === r.owner ? r.to === UID() : r.owner === UID())).length;
+  const rec = M0.offers.filter((o) => o.to === UID()).length + reqs.filter((r) => (r.from === r.owner ? r.to === UID() : r.owner === UID())).length + (game.state.infoReqs || []).filter((r) => r.to === UID() && !r.ans).length;
   const out = M0.offers.filter((o) => o.from === UID()).length + reqs.filter((r) => r.from === UID()).length;
   const act = (game.state.loans || []).filter((l) => l.owner === UID() || l.borrower === UID());
   const MN = game.phase === "mercato" ? "Mercato" : "Mini Mercato";
@@ -2037,6 +2042,27 @@ function showGoal(scorer, nmA, nmB, ga, gb) {
     el.addEventListener("click", close);
   });
 }
+// Réponse à une demande d'information : vente, prêts (simple / option / obligation) ou invendable
+function askInfoAnswer(p, club) {
+  return new Promise((resolve) => {
+    document.querySelectorAll("#dicefx.askfx").forEach((x) => x.remove());
+    const v = pvF(p), el = document.createElement("div");
+    el.id = "dicefx"; el.className = "solid askfx";
+    const row = (k, label, def) => `<label class="row" style="gap:8px;justify-content:flex-start;margin:6px 0"><input type="checkbox" data-k="${k}"> <span style="min-width:150px;text-align:left">${label}</span>${def == null ? "" : `<input type="number" min="1" step="0.5" data-p="${k}" value="${def}" style="width:90px"> <span>M€</span>`}</label>`;
+    el.innerHTML = `<div class="dbox ntc" style="cursor:default;text-align:left"><div class="ntcb" style="text-align:center">${esc(club)} demande ce qu'il peut faire pour <b>${esc(p.name)}</b> (${p.position}, note ${p.rating}, estimé ${M(v)} M€). Ta réponse n'engage à rien.</div>
+      <div style="margin-top:10px">${row("sale", "Vente à", Math.round(v * 1.2))}${row("none", "Prêt simple", null)}${row("option", "Prêt + option d'achat à", Math.round(v * 1.3))}${row("oblig", "Prêt + obligation d'achat à", Math.round(v * 1.15))}${row("unsellable", "🚫 Invendable", null)}</div>
+      <div class="row" style="justify-content:center;margin-top:12px"><button data-y="0">Annuler</button><button class="ok" data-y="1">Répondre</button></div></div>`;
+    document.body.appendChild(el);
+    el.addEventListener("click", (e) => {
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.y === "0") { el.remove(); return resolve(null); }
+      const on = (k) => !!el.querySelector(`[data-k="${k}"]`)?.checked, num = (k) => +el.querySelector(`[data-p="${k}"]`)?.value || 0;
+      const a = on("unsellable") ? { unsellable: true } : { sale: on("sale") ? num("sale") : null, none: on("none"), option: on("option") ? num("option") : null, oblig: on("oblig") ? num("oblig") : null };
+      if (!a.unsellable && a.sale == null && !a.none && a.option == null && a.oblig == null) return toast("Coche au moins une réponse (ou « Invendable »).", true);
+      el.remove(); resolve(a);
+    });
+  });
+}
 function askAmount(text, def, yes = "Envoyer") {
   return new Promise((resolve) => {
     document.querySelectorAll("#dicefx.askfx").forEach((x) => x.remove());
@@ -2211,6 +2237,17 @@ const A = {
   cfmno: () => { S.view.cfm = null; render(); },
   cfmok: () => run(async () => { const c = S.view.cfm, gid = S.G.game.id; if (!c) return; const tot = c.pids.reduce((t, id) => { const q = S.G.pl.find((p) => p.id === id); return t + (q ? pvF(q) : 0) / 2; }, 0); S.view.cfm = null; await api({ action: "mini_sell", gameId: gid, pids: c.pids }); if (c.clear) mini().give.clear(); toast(`Vente effectuée : +${M(tot)} M€ ✓`); await loadGame(gid); }),
   mclear: () => { const u = mini(); u.give.clear(); u.want.clear(); render(); },
+  infoask: () => run(async () => {
+    miniSync(); const u = mini(), gid = S.G.game.id, w = [...u.want], view = u.view || S.G.gps.find((x) => x.user_id !== UID())?.user_id;
+    if (!w.length || !view) return;
+    await api({ action: "info_ask", gameId: gid, to: view, pids: w }); u.want.clear(); u.otab = "out"; toast("Demande d'information envoyée ✓"); await loadGame(gid);
+  }),
+  infoanswer: async (el) => {
+    const r = (S.G.game.state?.infoReqs || []).find((x) => x.id === el.dataset.id), p = r && S.G.pl.find((x) => x.id === r.pid); if (!r || !p) return;
+    const a = await askInfoAnswer(p, clubName(r.from)); if (!a) return;
+    run(async () => { await api({ action: "info_answer", gameId: S.G.game.id, id: r.id, ...a }); await loadGame(S.G.game.id); });
+  },
+  infodismiss: (el) => run(async () => { await api({ action: "info_dismiss", gameId: S.G.game.id, id: el.dataset.id }); await loadGame(S.G.game.id); }),
   msend2: () => run(async () => {
     miniSync(); const u = mini(), gid = S.G.game.id, g = [...u.give], w = [...u.want], price = +u.price || 0, view = u.view || S.G.gps.find((x) => x.user_id !== UID())?.user_id;
     if (g.length && w.length) await api({ action: "mini_offer", gameId: gid, to: view, give: { pids: g, money: +u.gm || 0 }, want: { pids: w, money: +u.wm || 0 } });
