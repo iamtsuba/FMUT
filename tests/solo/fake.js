@@ -1,7 +1,7 @@
 const DEFAULTS = {
   supermanager_games: () => ({ id: crypto.randomUUID(), status: "lobby", phase: "lobby", season: 0, round: 0, settings: {}, state: {}, version: 0, created_at: new Date().toISOString(), updated_at: new Date().toISOString() }),
-  supermanager_game_players: () => ({ color: "#4f8cff", budget: 0, gloire: 0, titles: 0, season_pts: 0, season_gf: 0, season_ga: 0, ready: false, lvl_stadium: 0, lvl_training: 0, lvl_scouting: 0, lvl_medical: 0, formation: "4-3-3" }),
-  supermanager_players: () => ({ id: crypto.randomUUID(), injured: 0, is_star: false, banned: false }),
+  supermanager_game_players: () => ({ color: "#4f8cff", budget: 0, gloire: 0, titles: 0, season_pts: 0, season_gf: 0, season_ga: 0, ready: false, lvl_stadium: 0, lvl_training: 0, lvl_scouting: 0, lvl_academy: 0, lvl_medical: 0, formation: "4-3-3" }),
+  supermanager_players: () => ({ id: crypto.randomUUID(), injured: 0, is_star: false, banned: false, academy: false }),
   supermanager_choices: () => ({ payload: {} }),
   supermanager_matches: () => ({ id: ++DEFAULTS._m, goals_home: 0, goals_away: 0, detail: {} }),
 };

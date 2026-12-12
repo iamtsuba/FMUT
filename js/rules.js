@@ -90,7 +90,7 @@ export const RULES_SECTIONS = [
     <tr><td>Valeur (M€)</td><td>2,5</td><td>5</td><td>7,5</td><td>10</td><td>15</td><td>30</td><td>40</td><td>50</td><td>75</td><td>100</td></tr></table>
     <p><b>Jouer hors de son poste</b> : un joueur fictif perd 2 points de note (3 s'il est mis dans les buts). Un joueur réel ne peut jouer que sur ses postes (principal ou secondaire).</p>` },
   { id: "deroule", ico: "🗺️", title: "Déroulé d'une partie", html: `${imgFlow()}
-    <p>Au début, on fait <b>une seule fois</b> le tirage de l'ordre, le choix des couleurs et la draft. Ensuite la partie alterne <b>intersaison</b> (6 étapes : bilan, entraînement, recrutement, investissements, Mercato, dernier jour du mercato) et <b>saison</b> (les matchs). Chaque étape (sauf le dernier jour du mercato) est <b>simultanée</b> : tout le monde fait ses choix en parallèle puis clique sur « Prêt ». Dès que tous sont prêts, l'étape se résout. L'hôte peut forcer la suite si quelqu'un tarde, et l'état est sauvegardé : on peut jouer chacun à son rythme.</p>` },
+    <p>Au début, on fait <b>une seule fois</b> le tirage de l'ordre, le choix des couleurs et la draft. Ensuite la partie alterne <b>intersaison</b> (7 étapes : bilan, entraînement, recrutement, centre de formation, investissements, Mercato, dernier jour du mercato) et <b>saison</b> (les matchs). Chaque étape (sauf le dernier jour du mercato) est <b>simultanée</b> : tout le monde fait ses choix en parallèle puis clique sur « Prêt ». Dès que tous sont prêts, l'étape se résout. L'hôte peut forcer la suite si quelqu'un tarde, et l'état est sauvegardé : on peut jouer chacun à son rythme.</p>` },
   { id: "tirage", ico: "🎲", title: "Tirage de l'ordre et couleurs", html: `
     <p>Chaque manager lance un dé, l'un après l'autre : le plus grand chiffre devient <b>Joueur 1</b>, le suivant <b>Joueur 2</b>, etc. En cas d'égalité, seuls les managers à égalité relancent, jusqu'à départage complet.</p>
     <p>Dans l'ordre du tirage, chacun choisit ensuite ses <b>couleurs</b> parmi 6 (chaque combinaison ne peut être prise qu'une fois). Elles habillent ton club sur le terrain.</p>
@@ -111,12 +111,25 @@ export const RULES_SECTIONS = [
   { id: "scouting", ico: "🔎", title: "Intersaison 3 — Recrutement", html: `
     <p>Tes recruteurs te proposent des joueurs <b>au hasard</b>. Tu as <b>1 tirage + 1 par niveau des recruteurs</b>. Pour chaque tirage, tu choisis le <b>poste</b> (GK, DEF, MIL ou ATT), tu découvres le joueur, puis tu peux l'acheter à sa <b>valeur</b> ou le laisser. Chaque manager reçoit des joueurs différents.</p>
     <p>Tu peux aussi <b>vendre</b> des joueurs de ton effectif à <b>50 %</b> de leur valeur. L'effectif est limité à <b>22 joueurs</b>.</p>` },
+  { id: "centre", ico: "🎓", title: "Intersaison 4 — Centre de formation", html: `
+    <p>Le <b>Centre de formation</b> s'améliore dans « Investissements » (comme le Stade : 20, 35 puis 50 M€). Il a <b>4 niveaux</b>. À chaque intersaison, après le Recrutement, une étape « Centre de formation » a lieu pour les managers qui ont un centre ou des joueurs dedans (les autres passent directement).</p>
+    <table class="rtab"><tr><th>Niveau</th><th>Nom</th><th>Jeune qui sort chaque saison</th><th>Places</th><th>Note max pour y entrer</th></tr>
+    <tr><td>0 (gratuit)</td><td>Centre Communal</td><td>aucun</td><td>0</td><td>—</td></tr>
+    <tr><td>1 (20 M€)</td><td>Centre Départemental</td><td>note 1 à 2</td><td>1</td><td>2</td></tr>
+    <tr><td>2 (35 M€)</td><td>Centre Régional</td><td>note 2 à 3</td><td>2</td><td>3</td></tr>
+    <tr><td>3 (50 M€)</td><td>Centre National</td><td>note 3 à 4</td><td>3</td><td>4</td></tr></table>
+    <ul><li><b>Le jeune qui sort</b> : un joueur (poste au hasard, parmi les cartes encore disponibles) arrive <b>dans le centre</b>, sur une place libre. Si le centre est plein, aucun jeune ne sort cette saison.</li>
+    <li><b>Laisser un joueur au centre</b> : tu peux y envoyer des joueurs de ton effectif dont la note est inférieure ou égale au plafond du niveau (clic ou glisser-déposer). Ils <b>ne comptent plus dans tes 22 joueurs</b> et <b>ne jouent pas de la saison</b>, mais ils prennent <b>+2 en fin de saison</b>. Leur salaire est payé normalement.</li>
+    <li><b>La saison suivante</b>, tu peux les laisser au centre (même si leur note dépasse maintenant le plafond) ou les reprendre.</li>
+    <li><b>Récupérer un joueur avec 22 joueurs</b> : il faut d'abord vendre un joueur ou en envoyer un au centre (sur une place libre).</li>
+    <li>Un joueur du centre ne peut être ni vendu, ni prêté, ni échangé. Il doit te rester au moins 11 joueurs dont un gardien.</li></ul>` },
   { id: "invest", ico: "🏗️", title: "Intersaison 4 — Investissements et Coaching", html: `
-    <p>Tu peux améliorer <b>2 bâtiments au maximum parmi Stade, Centre d'entraînement et Recruteurs</b> à chaque intersaison, jusqu'au <b>niveau 3</b>, <b>ou bien choisir le Coaching seul</b>. Coût : <b>20 M€</b> (niveau 1), <b>35 M€</b> (niveau 2), <b>50 M€</b> (niveau 3).</p>
+    <p>Tu peux améliorer <b>2 bâtiments au maximum parmi Stade, Centre d'entraînement, Recruteurs et Centre de formation</b> à chaque intersaison, jusqu'au <b>niveau 3</b>, <b>ou bien choisir le Coaching seul</b>. Coût : <b>20 M€</b> (niveau 1), <b>35 M€</b> (niveau 2), <b>50 M€</b> (niveau 3).</p>
     <ul><li><b>Stade</b> : revenus de début de saison de +15 M€ (niv. 1), +30 M€ (niv. 2), +45 M€ (niv. 3).</li>
     <li><b>Centre d'entraînement</b> : +1 joueur entraîné par niveau.</li>
     <li><b>Recruteurs</b> : +1 tirage de joueur par niveau.</li>
-    <li><b>Coaching</b> : pas de niveau. Le choisir est <b>gratuit mais définitif</b> et grise Stade, Entraînement et Recruteurs pour cette intersaison. On te propose alors <b>2 cartes Staff</b> tirées au hasard ; tu peux en acheter <b>0 ou 1</b> et tu ne paies que la carte. La carte reste à toi jusqu'à ce que tu la joues dans un match. Voir « Cartes Staff ».</li></ul>
+    <li><b>Centre de formation</b> : un jeune sort chaque saison et tu peux y laisser des joueurs (voir « Centre de formation »).</li>
+    <li><b>Coaching</b> : pas de niveau. Le choisir est <b>gratuit mais définitif</b> et grise Stade, Entraînement, Recruteurs et Centre de formation pour cette intersaison. On te propose alors <b>2 cartes Staff</b> tirées au hasard ; tu peux en acheter <b>0 ou 1</b> et tu ne paies que la carte. La carte reste à toi jusqu'à ce que tu la joues dans un match. Voir « Cartes Staff ».</li></ul>
     <p>Tu ne peux jamais dépenser plus que ton budget.</p>` },
   { id: "encheres", ico: "⚡", title: "Intersaison 5 — Dernier jour du mercato (enchères)", html: `
     <p>Les enchères se jouent <b>en direct</b>. Chaque manager choisit à son tour un <b>poste</b> : un joueur de ce poste (note de <b>1 à 10</b>, au hasard) est alors mis aux enchères pendant <b>30 secondes</b>.</p>

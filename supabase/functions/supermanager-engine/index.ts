@@ -33,6 +33,15 @@ const POOL_SPEC: Record<string, number> = { GK: 2, DEF: 5, MID: 5, ATT: 4 }; // 
 const MINS: Record<string, number> = { GK: 1, DEF: 3, MID: 3, ATT: 3 }; // minimum obligatoire par poste
 const MAX_BUILDS = 2; // améliorations possibles par intersaison (2 sur 4)
 const MAX_SQUAD = 22;
+// Centre de formation : niveau 0 communal, 1 départemental (1 place), 2 régional (2), 3 national (3).
+// Un jeune (note lo..hi) sort au centre à chaque intersaison ; les joueurs de l'effectif de note ≤ cap peuvent y être laissés (hors des 22, indisponibles pour les matchs) et prennent +2 en fin de saison.
+const ACAD = [
+  { name: "Centre Communal", lo: 0, hi: 0, slots: 0, cap: 0 },
+  { name: "Centre Départemental", lo: 1, hi: 2, slots: 1, cap: 2 },
+  { name: "Centre Régional", lo: 2, hi: 3, slots: 2, cap: 3 },
+  { name: "Centre National", lo: 3, hi: 4, slots: 3, cap: 4 },
+];
+const acadOf = (g: any) => ACAD[Math.max(0, Math.min(3, g?.lvl_academy ?? 0))];
 const AUCTION_MS = 30000; // durée d'une enchère du mercato
 const EXTEND_MS = 10000; // une enchère dans les 10 dernières secondes remet le chrono à 10 s
 const FORMS: Record<string, number[]> = {
@@ -103,7 +112,7 @@ const STAFF: Staff[] = [
   { k: "supporters", name: "Rosa Benítez", role: "Cheffe des supporters", text: "+3 au milieu, −1 en défense", cost: 10, mods: { mid: 3, def: -1 } },
 ];
 const BUILDINGS: Record<string, string> = {
-  stadium: "lvl_stadium", training: "lvl_training", scouting: "lvl_scouting", medical: "lvl_medical", // « medical » = Coaching (colonne conservée)
+  stadium: "lvl_stadium", training: "lvl_training", scouting: "lvl_scouting", academy: "lvl_academy", medical: "lvl_medical", // « medical » = Coaching (colonne conservée)
 };
 const FIRST = ["Luc", "Mattéo", "Ravi", "Téo", "Iker", "Nolan", "Bruno", "Dario", "Kofi", "Yann", "Joao", "Elias", "Marco", "Sven", "Idris", "Malo", "Hugo", "Zeno", "Omar", "Axel", "Adrien", "Alban", "Alexis", "Amaury", "Anas", "Andoni", "Anton", "Arno", "Aurel", "Baptiste", "Basile", "Bastien", "Benoit", "Brice", "Cédric", "Célian", "Charles", "Clément", "Corentin", "Cyril", "Damien", "Daniel", "David", "Diego", "Dylan", "Edgar", "Emilio", "Enzo", "Eric", "Étienne", "Fabien", "Félix", "Florian", "Gabin", "Gaël", "Gaspard", "Gaston", "Gianni", "Gilles", "Gustave", "Hakim", "Hector", "Henri", "Ilyes", "Ismaël", "Jacob", "Jules", "Julien", "Karim", "Kevin", "Kylian", "Lazare", "Léo", "Léon", "Loïc", "Lorenzo", "Louis", "Lucas", "Mathis", "Maxime", "Mehdi", "Milan", "Mohamed", "Nabil", "Nathan", "Nils", "Noé", "Oscar", "Pablo", "Pascal", "Paulo", "Pierre", "Quentin", "Rafael", "Rayan", "Rémi", "Romain", "Samir", "Sacha", "Santiago", "Selim", "Simon", "Soren", "Stefan", "Tariq", "Théo", "Thibault", "Timéo", "Tomás", "Valentin", "Victor", "Vladimir", "Xavier", "Yanis", "Youssef", "Zacharie"];
 const LAST = ["Valdès", "Morel", "Okafor", "Brandt", "Carvalho", "Lemoine", "Santoro", "Kovac", "Duarte", "Nakamura", "Haddad", "Petrov", "Lindqvist", "Moreau", "Bianchi", "Abara", "Fontaine", "Rossi", "Keller", "Varga", "Almeida", "Andersen", "Baptista", "Barbier", "Bastos", "Benali", "Berger", "Blanc", "Bonnet", "Bouchard", "Bourgeois", "Brun", "Caron", "Castillo", "Chevalier", "Costa", "Dubois", "Dumont", "Durand", "Eriksen", "Esposito", "Faure", "Fernandez", "Fischer", "Fournier", "Garnier", "Gauthier", "Gomez", "Gonzalez", "Grimaldi", "Guerin", "Hansen", "Hoffmann", "Ibrahim", "Ivanov", "Jovanovic", "Kaya", "Klein", "Kowalski", "Lacroix", "Lambert", "Laurent", "Lefebvre", "Leroy", "Lopes", "Lucas", "Mancini", "Marchand", "Martin", "Mercier", "Meyer", "Moulin", "Muller", "Navarro", "Neumann", "Nielsen", "Novak", "Olsen", "Ortega", "Pavlov", "Pereira", "Perrin", "Petit", "Picard", "Pinto", "Ramos", "Renard", "Ricci", "Rivera", "Robin", "Rodrigues", "Roussel", "Salvi", "Schmidt", "Silva", "Simon", "Sokolov", "Sousa", "Tessier", "Thomas", "Torres", "Vasseur", "Vidal", "Vincent", "Weber", "Yilmaz", "Zanetti", "Zielinski"];
@@ -166,7 +175,7 @@ const led = async (game: any, g: any, amount: number, label: string) => {
 const getGps = async (id: string): Promise<any[]> =>
   await must(admin.from(T.gp).select("*").eq("game_id", id).order("seat"));
 const getPlayers = async (id: string): Promise<any[]> =>
-  ((await must(admin.from(T.pl).select("*").eq("game_id", id))) as any[]).map((p) => (p.banned ? { ...p, injured: Math.max(p.injured ?? 0, 99) } : p)); // joueur « demande à partir » : indisponible toute la saison
+  ((await must(admin.from(T.pl).select("*").eq("game_id", id))) as any[]).map((p) => (p.banned ? { ...p, injured: Math.max(p.injured ?? 0, 99) } : p.academy ? { ...p, ac: p.owner_id, owner_id: `academy:${p.owner_id}` } : p)); // joueur « demande à partir » : indisponible toute la saison ; joueur au centre de formation : hors effectif (owner « academy:… », p.ac = vrai propriétaire)
 const saveGame = async (g: any) => {
   await must(admin.from(T.games).update({
     status: g.status, phase: g.phase, season: g.season, round: g.round, state: g.state,
@@ -177,7 +186,7 @@ const saveGp = async (g: any) => {
   await must(admin.from(T.gp).update({
     budget: g.budget, gloire: g.gloire, titles: g.titles, season_pts: g.season_pts,
     season_gf: g.season_gf, season_ga: g.season_ga, ready: g.ready, formation: g.formation,
-    lvl_stadium: g.lvl_stadium, lvl_training: g.lvl_training, lvl_scouting: g.lvl_scouting, lvl_medical: g.lvl_medical,
+    lvl_stadium: g.lvl_stadium, lvl_training: g.lvl_training, lvl_scouting: g.lvl_scouting, lvl_academy: g.lvl_academy ?? 0, lvl_medical: g.lvl_medical,
   }).eq("game_id", g.game_id).eq("user_id", g.user_id));
 };
 
@@ -382,7 +391,8 @@ async function resetReady(gameId: string) {
 }
 async function enterPhase(game: any, phase: string) {
   game.phase = phase;
-  if (["finance", "training", "scouting", "invest", "mercato", "deadline"].includes(phase)) game.round = 0;
+  if (["finance", "training", "scouting", "academy", "invest", "mercato", "deadline"].includes(phase)) game.round = 0;
+  if (phase === "academy") await academyStart(game);
   if (phase === "mercato") {
     game.state.mini = { offers: await exileOffers(game, (game.state.exile?.pids ?? []) as string[]), help: { v: 2, uids: [], by: {} } }; game.state.loanReqs = []; game.state.infoReqs = [];
     await addLog(game.id, "🤝 Mercato ! Avant le dernier jour, proposez des joueurs à prix fixe, des échanges (joueurs + argent) ou des prêts (+2 à la note pendant le prêt) aux autres managers. Le dernier jour du mercato commence quand tout le monde a terminé.", "phase");
@@ -403,8 +413,50 @@ async function enterPhase(game: any, phase: string) {
 // Les joueurs prêtés la saison passée sont payés par l'emprunteur (salaire à la note qu'ils avaient pendant le prêt), pas par leur propriétaire.
 // F.loanPay (figé au début du bilan, avant la fin des prêts) : pid → { owner, borrower, sal }. Un joueur acheté en fin de prêt compte normalement chez l'acheteur.
 const loanWagesOf = (pl: any[], uid: string, F?: any) => r2(Object.entries(F?.loanPay ?? {}).filter(([pid, l]: any) => l.borrower === uid && pl.find((p) => p.id === pid)?.owner_id !== uid).reduce((s, [, l]: any) => s + l.sal, 0));
-const wagesOf = (pl: any[], uid: string, F?: any) => r2(pl.filter((p) => p.owner_id === uid && !(F?.loanPay?.[p.id] && F.loanPay[p.id].borrower !== uid)).reduce((s, p) => s + salary(p.rating), 0) + loanWagesOf(pl, uid, F));
+const wagesOf = (pl: any[], uid: string, F?: any) => r2(pl.filter((p) => p.ac === uid).reduce((s, p) => s + salary(p.rating), 0) + pl.filter((p) => p.owner_id === uid && !(F?.loanPay?.[p.id] && F.loanPay[p.id].borrower !== uid)).reduce((s, p) => s + salary(p.rating), 0) + loanWagesOf(pl, uid, F));
+// ---------- Centre de formation ----------
+async function genYouth(game: any, lo: number, hi: number, used: Set<string>): Promise<any> {
+  const champ: string[] = game.settings?.championships?.length ? game.settings.championships : game.settings?.championship ? [game.settings.championship] : [];
+  const poss = shuffle(["GK", "DEF", "DEF", "DEF", "MID", "MID", "MID", "ATT", "ATT", "ATT", "DEF", "MID"]);
+  if (game.settings?.realPlayers && champ.length) {
+    const all = await loadReal(champ);
+    for (const position of poss) {
+      const code = REAL_POS[position], col = REAL_NOTE[position];
+      const cands = all.filter((r) => (r.poste_principal === code || r.poste_secondaire === code) && r[col] >= lo && r[col] <= hi && !used.has(realName(r)));
+      if (cands.length) { const r = pickOne(cands), name = realName(r); used.add(name); return { game_id: game.id, owner_id: null, name, position, rating: r[col], injured: 0, is_star: false, country_code: r.country_code, club: r.club_id, ratings: realRatings(r) }; }
+    }
+  }
+  return genPlayer(game.id, pickOne(poss), used, lo + rnd(hi - lo + 1), false);
+}
+// Début de la phase « Centre de formation » : chaque centre fait sortir un jeune (s'il reste une place), qui arrive dans le centre.
+async function academyStart(game: any) {
+  const gps = await getGps(game.id), pl = await getPlayers(game.id), used = new Set<string>(pl.map((p) => p.name));
+  game.state.academy = { grads: {} };
+  for (const g of gps) {
+    const A = acadOf(g);
+    if (!A.slots) continue;
+    if (pl.filter((p) => p.ac === g.user_id).length >= A.slots) { await addLog(game.id, `🎓 ${g.club_name} : centre de formation plein, aucun jeune ne sort cette saison.`, "phase"); continue; }
+    const card = await genYouth(game, A.lo, A.hi, used);
+    const ins = await must(admin.from(T.pl).insert({ ...card, owner_id: g.user_id, academy: true, why: "Centre de formation (jeune sorti du centre)" }).select().single()) as any;
+    game.state.academy.grads[g.user_id] = ins.id;
+    await addLog(game.id, `🎓 ${g.club_name} : ${ins.name} (${ins.position}, note ${ins.rating}) sort du ${A.name}.`, "phase");
+  }
+  // les managers sans centre ni joueur au centre n'ont rien à décider
+  const fresh = await getPlayers(game.id);
+  for (const g of gps) if (!acadOf(g).slots && !fresh.some((p) => p.ac === g.user_id)) await must(admin.from(T.gp).update({ ready: true }).eq("game_id", game.id).eq("user_id", g.user_id));
+}
+const needsAcademy = (gps: any[], pl: any[]) => gps.some((g) => acadOf(g).slots > 0) || pl.some((p) => p.ac);
+// Fin de saison : les joueurs restés au centre prennent +2
+async function academyBoost(game: any) {
+  const pl = (await getPlayers(game.id)).filter((p) => p.ac);
+  for (const p of pl) {
+    if (p.rating >= 10) continue;
+    await loanRate(game, p, 2, "🎓 Centre de formation", `${p.name} a progressé au centre de formation : note ${p.rating} → ${Math.min(10, p.rating + 2)} (+2).`, [p.ac], { why: "Centre de formation (+2 en fin de saison)" });
+    await addLog(game.id, `🎓 ${p.name} progresse au centre de formation (+2).`, "finance");
+  }
+}
 async function startFinance(game: any) {
+  await academyBoost(game);
   const gps = await getGps(game.id);
   const prizes: Record<string, any> = Object.fromEntries((game.state.lastSeason?.ranking ?? []).map((r: any) => [r.uid, r]));
   game.state.finance = { stage: "sell", per: {}, need: [], sold: {}, listings: [] };
@@ -1483,6 +1535,7 @@ async function loanRequest(game: any, uid: string, b: any) {
     if (p.owner_id !== uid) fail("Tu ne peux prêter que tes propres joueurs.");
     if (!inMini(game)) fail("Les propositions de prêt se font pendant le Mercato ou le Mini-Mercato.");
   } else if (!p.owner_id || p.owner_id === uid) fail("Choisis un joueur d'un autre manager.");
+  else if (String(p.owner_id).startsWith("academy:")) fail("Ce joueur est au centre de formation.");
   const to: string | null = lend && b.to ? String(b.to) : null;
   if (to && (to === uid || !gps.find((g) => g.user_id === to))) fail("Manager inconnu.");
   if (loanedIds(game).has(p.id)) fail("Ce joueur est déjà prêté.");
@@ -1710,6 +1763,20 @@ async function resolvePhase(game: any) {
       await saveGp(g);
     }
     game.state.offers = {}; game.state.loanReqs = []; game.state.infoReqs = [];
+    done(); return await enterPhase(game, needsAcademy(await getGps(game.id), await getPlayers(game.id)) ? "academy" : "invest");
+  }
+  if (game.phase === "academy") {
+    for (const g of ordered) {
+      const c = ch[g.user_id]; if (!c) continue;
+      const cur = (await getPlayers(game.id)), A = acadOf(g);
+      const inC = new Set<string>((Array.isArray(c.inC) ? c.inC : []).map(String));
+      const nowC = cur.filter((p) => p.ac === g.user_id), squad = cur.filter((p) => p.owner_id === g.user_id);
+      const outs = nowC.filter((p) => !inC.has(p.id)), ins = squad.filter((p) => inC.has(p.id) && p.rating <= A.cap && !loanedIds(game).has(p.id));
+      if (nowC.length - outs.length + ins.length > A.slots || squad.length - ins.length + outs.length > MAX_SQUAD || squad.length - ins.length < MIN_SQUAD) { await log(`Centre de formation : choix de ${g.club_name} refusé (places ou effectif), rien ne change.`); continue; }
+      for (const p of outs) { await must(admin.from(T.pl).update({ academy: false, why: "Centre de formation (retour dans l'effectif)" }).eq("id", p.id)); await log(`🎓 ${g.club_name} reprend ${p.name} (${p.position}, ${p.rating}) dans l'effectif.`); }
+      for (const p of ins) { await must(admin.from(T.pl).update({ academy: true, why: "Centre de formation (entrée)" }).eq("id", p.id)); await log(`🎓 ${g.club_name} laisse ${p.name} (${p.position}, ${p.rating}) au centre de formation.`); }
+    }
+    game.state.academy = null;
     done(); return await enterPhase(game, "invest");
   }
   if (game.phase === "invest") {
@@ -1730,7 +1797,7 @@ async function resolvePhase(game: any) {
         const lvl = g[col]; if (lvl >= 3) continue;
         const cost = 5 + 15 * (lvl + 1);
         if (Number(g.budget) < cost) continue;
-        g.budget = Number(g.budget) - cost; g[col] = lvl + 1; await led(game, g, -cost, `Investissement : ${({ stadium: "stade", training: "terrain d'entraînement", scouting: "recrutement" } as any)[b] ?? b} niveau ${lvl + 1}`);
+        g.budget = Number(g.budget) - cost; g[col] = lvl + 1; await led(game, g, -cost, `Investissement : ${({ stadium: "stade", training: "terrain d'entraînement", scouting: "recrutement", academy: "centre de formation" } as any)[b] ?? b} niveau ${lvl + 1}`);
         await log(`Investissement : ${g.club_name} améliore ${b} au niveau ${lvl + 1} (−${cost} M€).`);
       }
       await saveGp(g);
@@ -2055,6 +2122,25 @@ function validate(game: any, g: any, pl: any[], payload: any) {
       if (mine.length - new Set(sell).size + new Set(sign).size > MAX_SQUAD) fail(`Effectif limité à ${MAX_SQUAD} joueurs : vends un joueur pour en recruter un autre.`);
       return { sign, sell };
     }
+    case "academy": {
+      const raw = payload?.inC ?? [];
+      if (!Array.isArray(raw)) fail("Choix du centre de formation invalide.");
+      const inC = [...new Set<string>(raw.map(String))], A = acadOf(g), loaned = loanedIds(game);
+      const nowC = pl.filter((p) => p.ac === g.user_id), squad = pl.filter((p) => p.owner_id === g.user_id);
+      for (const id of inC) {
+        if (nowC.some((p) => p.id === id)) continue;
+        const p = squad.find((x) => x.id === id) ?? fail("Joueur inconnu ou indisponible.");
+        if (loaned.has(id)) fail("Un joueur prêté ne peut pas aller au centre de formation.");
+        if (p.rating > A.cap) fail(`${p.name} est trop fort pour le ${A.name} (note ${A.cap} maximum).`);
+      }
+      if (inC.length > A.slots) fail(`Ton centre n'a que ${A.slots} place(s).`);
+      const goIn = squad.filter((p) => inC.includes(p.id)), goOut = nowC.filter((p) => !inC.includes(p.id));
+      const left = squad.filter((p) => !inC.includes(p.id)).concat(goOut);
+      if (left.length > MAX_SQUAD) fail(`Ton effectif ne peut pas dépasser ${MAX_SQUAD} joueurs : vends un joueur ou laisse-en un au centre.`);
+      if (left.length < MIN_SQUAD || !left.some((p) => p.position === "GK")) fail(`Il doit te rester au moins ${MIN_SQUAD} joueurs dont un gardien.`);
+      void goIn;
+      return { inC };
+    }
     case "invest": {
       const build = [...new Set<string>((payload?.build ?? []).filter((b: string) => BUILDINGS[b]))];
       if (build.length > MAX_BUILDS) fail(`Tu ne peux améliorer que ${MAX_BUILDS} bâtiments par intersaison.`);
@@ -2277,16 +2363,35 @@ function botScoutDecision(game: any, g: any, pl: any[]) {
   while (mine.length - sell.length + sign.length > MAX_SQUAD && sign.length) sign.pop();
   return { sign, sell };
 }
+// IA : reprend les joueurs du centre dont la note dépasse le plafond (si elle a la place), y laisse ses moins bons joueurs hors du onze tant qu'il reste des places.
+function botAcademy(game: any, g: any, pl: any[]) {
+  const uid = g.user_id, A = acadOf(g), loaned = loanedIds(game);
+  const nowC = pl.filter((p) => p.ac === uid), squad = pl.filter((p) => p.owner_id === uid);
+  let room = Math.max(0, MAX_SQUAD - squad.length);
+  const keep: any[] = [];
+  for (const p of [...nowC].sort((x, y) => y.rating - x.rating)) { if (room > 0 && p.rating > A.cap) room--; else keep.push(p); }
+  const taken = nowC.length - keep.length, inC = keep.map((p) => p.id);
+  const xi = new Set<string>((bestXI(squad)?.ids ?? []) as string[]);
+  const cand = squad.filter((p) => !xi.has(p.id) && p.rating <= A.cap && !loaned.has(p.id)).sort((x, y) => x.rating - y.rating);
+  let put = 0;
+  for (const p of cand) {
+    if (inC.length >= A.slots) break;
+    if (squad.length + taken - put - 1 < BOT_MIN) break;
+    if (p.position === "GK" && squad.filter((x) => x.position === "GK").length <= 2) continue;
+    inC.push(p.id); put++;
+  }
+  return { inC };
+}
 function botInvest(game: any, g: any, pl: any[]) {
   useLv(game, g.user_id);
   const uid = g.user_id, budget = Number(g.budget), smart = sm(game), rsv = reserveOf(pl, uid, smart);
-  const lvl: Record<string, number> = { stadium: g.lvl_stadium, training: g.lvl_training, scouting: g.lvl_scouting };
+  const lvl: Record<string, number> = { stadium: g.lvl_stadium, training: g.lvl_training, scouting: g.lvl_scouting, academy: g.lvl_academy ?? 0 };
   const cost = (b: string) => (lvl[b] >= 3 ? Infinity : 5 + 15 * (lvl[b] + 1));
   if (!smart) {
     const opts = Object.keys(lvl).filter((b) => cost(b) <= budget);
     return { build: opts.length && rnd(3) ? [pickOne(opts)] : [], coaching: false };
   }
-  const score: Record<string, number> = { stadium: lvl.stadium < 2 ? 3 : 1.2, training: lvl.training < 2 ? 2 : 0.8, scouting: lvl.scouting < 2 ? 1.5 : 0.6 };
+  const score: Record<string, number> = { stadium: lvl.stadium < 2 ? 3 : 1.2, training: lvl.training < 2 ? 2 : 0.8, scouting: lvl.scouting < 2 ? 1.5 : 0.6, academy: lvl.academy < 1 ? 1.4 : 0.7 };
   const order = Object.keys(score).filter((b) => cost(b) !== Infinity).sort((a, c) => score[c] - score[a] + (tier(game) >= 3 ? 0 : (Math.random() - 0.5) * 0.4));
   const build: string[] = []; let left = budget - rsv;
   for (const b of order) { if (build.length >= MAX_BUILDS) break; if (cost(b) <= left) { build.push(b); left -= cost(b); } }
@@ -2829,6 +2934,10 @@ async function botPlan(game: any): Promise<any[]> {
       }
       break;
     }
+    case "academy": {
+      for (const g of bots.filter((x) => !x.ready)) add(g.user_id, { action: "submit", payload: botAcademy(game, g, pl) });
+      break;
+    }
     case "invest": {
       for (const g of bots.filter((x) => !x.ready)) {
         const uid = g.user_id, owned = st.coachOffers?.[uid];
@@ -3167,7 +3276,7 @@ async function handleInner(user: any, b: any, held: string[]) {
       return { ok: true };
     }
     case "submit": {
-      if (!["finance", "training", "scouting", "invest", "match"].includes(game.phase)) fail("Rien à soumettre maintenant.");
+      if (!["finance", "training", "scouting", "academy", "invest", "match"].includes(game.phase)) fail("Rien à soumettre maintenant.");
       if (game.state.dice || game.state.live) fail("Les choix sont verrouillés : place aux dés.");
       const pl = await getPlayers(gameId);
       const payload = validate(game, me, pl, b.payload);
