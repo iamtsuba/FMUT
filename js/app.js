@@ -683,7 +683,7 @@ function confirmBox() {
   const c = S.view.cfm; if (!c) return "";
   const ps = c.pids.map((id) => S.G.pl.find((p) => p.id === id)).filter(Boolean);
   if (!ps.length) { S.view.cfm = null; return ""; }
-  const tot = ps.reduce((t, p) => t + value(p.rating) / 2, 0);
+  const tot = ps.reduce((t, p) => t + pvF(p) / 2, 0);
   return `<div class="popback cfmback" data-act="cfmno"><div class="pop cfm" data-act="noop"><h2>💸 Vente au club fantôme</h2>
     <div class="cfmcards">${ps.map((p) => pcard(p, { size: "tiny" })).join("")}</div>
     <p class="cfmtxt">${ps.length === 1 ? `<b>${esc(p0(ps))}</b> sera vendu` : `<b>${ps.length} joueurs</b> seront vendus`} à <b>50 %</b> de la valeur de leur carte.</p>
@@ -998,7 +998,7 @@ function scoutingPanel() {
   const onLoan = loanedSet();
   const r = [...myRoster()].sort((a, b) => POS_ORDER.indexOf(a.position) - POS_ORDER.indexOf(b.position) || a.rating - b.rating);
   const cost = [...S.ui.sign].reduce((s, id) => s + value(offers.find((o) => o.id === id)?.rating ?? 0), 0);
-  const gain = [...S.ui.sell].reduce((s, id) => s + value(S.G.pl.find((p) => p.id === id)?.rating ?? 0) / 2, 0);
+  const gain = [...S.ui.sell].reduce((s, id) => { const q = S.G.pl.find((p) => p.id === id); return s + (q ? pvF(q) : 0) / 2; }, 0);
   const left = draws - offers.length;
   return `<div class="card"><div class="row sp"><h2>🔎 Joueurs proposés par tes recruteurs</h2><div><b>${offers.length}/${draws}</b> tirage(s) · achats <b>${cost} M€</b> · ventes <b>+${gain} M€</b> · budget <b>${M(g.budget)} M€</b></div></div>
     ${left > 0 ? `<div class="help">Il te reste <b>${left}</b> tirage(s). Choisis le poste du joueur que tes recruteurs vont chercher : sa note est aléatoire.</div>
@@ -1008,7 +1008,7 @@ function scoutingPanel() {
       return pcard(p, { click: can, dim: !can, act: "toggle", data: { set: "sign", id: o.id, max: 99 }, sel: on, sub: `${value(o.rating)} M€${can ? "" : !fund ? " · fonds insuffisants" : " · effectif complet"}`, tag: on ? "ACHAT" : "" }); }).join("") || `<p class="muted">Aucun joueur tiré pour l'instant.</p>`}</div></div>
     <div class="card"><h2>Mon effectif — joueurs à vendre <span class="muted small">(${r.length}/22)</span></h2><div class="cards">${r.map((p) => { const on = S.ui.sell.has(p.id);
       if (onLoan.has(p.id)) return pcard(p, { dim: true, sub: "en prêt", tag: "PRÊT" });
-      return pcard(p, { click: true, act: "toggle", data: { set: "sell", id: p.id, max: 99 }, sel: on, sub: `+${value(p.rating) / 2} M€`, tag: on ? "VENDU" : "" }); }).join("")}</div>
+      return pcard(p, { click: true, act: "toggle", data: { set: "sell", id: p.id, max: 99 }, sel: on, sub: `+${M(pvF(p) / 2)} M€`, tag: on ? "VENDU" : "" }); }).join("")}</div>
     <div class="actbar">${readyBtn()}</div></div>`;
 }
 
@@ -2209,7 +2209,7 @@ const A = {
   minisell: () => { const u = mini(); if (u.give.size) { S.view.cfm = { pids: [...u.give], clear: true }; render(); } },
   dlsell: (el) => { if (S.G.pl.find((x) => x.id === el.dataset.id)) { S.view.cfm = { pids: [el.dataset.id] }; render(); } },
   cfmno: () => { S.view.cfm = null; render(); },
-  cfmok: () => run(async () => { const c = S.view.cfm, gid = S.G.game.id; if (!c) return; const tot = c.pids.reduce((t, id) => t + value(S.G.pl.find((p) => p.id === id)?.rating ?? 0) / 2, 0); S.view.cfm = null; await api({ action: "mini_sell", gameId: gid, pids: c.pids }); if (c.clear) mini().give.clear(); toast(`Vente effectuée : +${M(tot)} M€ ✓`); await loadGame(gid); }),
+  cfmok: () => run(async () => { const c = S.view.cfm, gid = S.G.game.id; if (!c) return; const tot = c.pids.reduce((t, id) => { const q = S.G.pl.find((p) => p.id === id); return t + (q ? pvF(q) : 0) / 2; }, 0); S.view.cfm = null; await api({ action: "mini_sell", gameId: gid, pids: c.pids }); if (c.clear) mini().give.clear(); toast(`Vente effectuée : +${M(tot)} M€ ✓`); await loadGame(gid); }),
   mclear: () => { const u = mini(); u.give.clear(); u.want.clear(); render(); },
   msend2: () => run(async () => {
     miniSync(); const u = mini(), gid = S.G.game.id, g = [...u.give], w = [...u.want], price = +u.price || 0, view = u.view || S.G.gps.find((x) => x.user_id !== UID())?.user_id;

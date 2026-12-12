@@ -1345,7 +1345,7 @@ async function miniSell(game: any, uid: string, pids: string[]) {
   if (!left.some((p) => p.position === "GK")) fail("Tu dois garder au moins un gardien.");
   let total = 0;
   for (const p of sold) {
-    const price = r2(value(p.rating) / 2), moved = await must(admin.from(T.pl).update({ owner_id: null, why: `Vente (${MN_OF(game)}, ${price} M€)` }).eq("id", p.id).eq("owner_id", uid).select()) as any[];
+    const price = r2(pv(p) / 2), moved = await must(admin.from(T.pl).update({ owner_id: null, why: `Vente (${MN_OF(game)}, ${price} M€)` }).eq("id", p.id).eq("owner_id", uid).select()) as any[];
     if (!moved.length) continue;
     total = r2(total + price); me.budget = r2(Number(me.budget) + price);
     await led(game, me, price, `Vente de ${p.name} (${p.rating}) au club fantôme`);
@@ -1648,7 +1648,7 @@ async function resolvePhase(game: any) {
       for (const id of new Set<string>(c.sell ?? [])) {
         const p = pl.find((x) => x.id === id && x.owner_id === g.user_id);
         if (!p || loanedIds(game).has(p.id)) continue;
-        const price = r2(value(p.rating) / 2);
+        const price = r2(pv(p) / 2);
         g.budget = Number(g.budget) + price; p.owner_id = null; await led(game, g, price, `Vente de ${p.name} (${p.rating})`);
         await must(admin.from(T.pl).update({ owner_id: null, why: `Vente (Recrutement, ${price} M€)` }).eq("id", p.id));
         await log(`Vente : ${g.club_name} cède ${p.name} (+${price} M€).`);
@@ -2006,7 +2006,7 @@ function validate(game: any, g: any, pl: any[], payload: any) {
       if (sell.some((i: string) => loanedIds(game).has(i))) fail("Un joueur prêté ne peut pas être vendu.");
       if (sign.some((i: string) => !offers.find((o) => o.id === i))) fail("Joueur proposé inconnu.");
       const spend = sign.reduce((s: number, i: string) => s + value(offers.find((o) => o.id === i)!.rating), 0);
-      const gain = sell.reduce((s: number, i: string) => s + value(mine.find((p) => p.id === i)!.rating) / 2, 0);
+      const gain = sell.reduce((s: number, i: string) => s + pv(mine.find((p) => p.id === i)!) / 2, 0);
       if (spend > Number(g.budget) + gain) fail("Fonds insuffisants pour ces recrutements.");
       if (mine.length - new Set(sell).size + new Set(sign).size > MAX_SQUAD) fail(`Effectif limité à ${MAX_SQUAD} joueurs : vends un joueur pour en recruter un autre.`);
       return { sign, sell };
@@ -2226,7 +2226,7 @@ function botScoutDecision(game: any, g: any, pl: any[]) {
       const b = bestXI(roster), xi = new Set<string>(b?.ids ?? []);
       const cand = roster.filter((p) => !xi.has(p.id) && !loanedIds(game).has(p.id) && p.position !== "GK").sort((a, c) => a.rating - c.rating)[0];
       if (!cand || cand.rating >= o.rating) continue;
-      sell.push(cand.id); roster = roster.filter((p) => p.id !== cand.id); budget += value(cand.rating) / 2;
+      sell.push(cand.id); roster = roster.filter((p) => p.id !== cand.id); budget += pv(cand) / 2;
     }
     sign.push(o.id); roster.push(asCard(o, g.user_id)); budget -= cost;
   }
