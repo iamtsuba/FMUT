@@ -1653,6 +1653,8 @@ function maybeIntro(P) {
 function renderLive() {
   if (dragBusy()) { DRAG_PEND = true; return; }
   const P = liveMine() || liveWatch();
+  // Match terminé côté serveur mais animation de fin pas encore jouée : on garde l'écran du match (pas de retour à la formation / fin de saison avant la fin de l'animation)
+  if (!P && GS.last && V.live && !V.open && !V.liveHide) { if (!GS.hold) GS.hold = setTimeout(() => { GS.hold = null; GS.last = null; renderLive(); }, 90000); return; }
   if (!P) { V.liveHide = false; V.liveCache = ""; if (V.live) { V.live = false; if (!V.open) { $viewer.classList.remove("on"); $viewer.innerHTML = ""; } } return; }
   if (V.open) return;
   if (V.liveHide) { if (V.live) { V.live = false; $viewer.classList.remove("on"); $viewer.innerHTML = ""; V.liveCache = ""; } return; }
@@ -1682,6 +1684,7 @@ const GS = {}, AS = {}, DS = {};
 // l'écran de résumé ne s'ouvre qu'une fois tout joué.
 async function playGoals() {
   for (let guard = 0; guard < 300; guard++) if (!(await playGoalStep())) break;
+  if (!S.G?.game?.state?.live) { GS.last = null; if (GS.hold) { clearTimeout(GS.hold); GS.hold = null; } renderLive(); }
 }
 async function playGoalStep() {
   const G = S.G, st = G?.game?.state;
