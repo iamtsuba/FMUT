@@ -1,0 +1,278 @@
+/* =====================================================================
+   FMUT — thème MOBILE
+   Chargé APRÈS style.css, uniquement sur écran étroit :
+     <link rel="stylesheet" href="css/mobile.css" media="(max-width: 900px)">
+   + tout le fichier est aussi enveloppé dans @media (max-width: 900px).
+   => au-dessus de 900 px de large (PC), ce fichier n'a AUCUN effet.
+   style.css n'est pas modifié : on ne fait que surcharger ici.
+   ===================================================================== */
+@media (max-width: 900px) {
+
+/* ---------- Base ---------- */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html, body { height: auto; }
+body { min-width: 0; font-size: 15px; line-height: 1.45; overflow-x: hidden; -webkit-tap-highlight-color: transparent; }
+body.withsteps { padding-left: 0; }
+main { max-width: none; padding: 10px 10px 90px; }
+body.ingame main { padding-bottom: 90px; }
+h2 { font-size: 19px; }
+.code { font-size: 28px; letter-spacing: .2em; }
+img, svg { max-width: 100%; }
+
+/* ---------- En-tête ---------- */
+.top { position: static; height: auto; min-height: 50px; flex-wrap: wrap; padding: 6px 10px; gap: 4px 8px; }
+.brand { font-size: 17px; }
+.brandimg { height: 30px; width: 30px; }
+#topright { gap: 6px; margin-left: auto; }
+#topmid { order: 3; flex: 1 0 100%; padding: 0; justify-content: flex-start; overflow-x: auto; }
+#topmid:empty { display: none; }
+.waitbar { flex-wrap: nowrap; justify-content: flex-start; white-space: nowrap; padding: 4px 10px; }
+.iconbtn { padding: 8px 10px; }
+
+/* ---------- Boutons / formulaires (cibles tactiles) ---------- */
+input, select, textarea { font-size: 16px; }          /* évite le zoom automatique d'iOS */
+button { padding: 10px 14px; min-height: 40px; touch-action: manipulation; }
+button:hover:not(:disabled) { transform: none; }
+button.ok { padding: 12px 18px; font-size: 16px; }
+button.big { padding: 12px 18px; font-size: 16px; }
+.hud .hbtn button, .hbtn button, .waitbar button, .presets .presetrow button { min-height: 34px; }
+.pcard.click:hover { transform: none; }
+
+/* ---------- Cartes / grilles génériques ---------- */
+.card { padding: 12px; border-radius: 12px; margin-bottom: 12px; }
+.grid { gap: 12px; }
+.grid.g2, .grid.g3 { grid-template-columns: 1fr; }
+.grid.g4 { grid-template-columns: 1fr 1fr; }
+.layout, .layout2 { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.layout2 .side, .layout2 .logcard, .side { position: static; max-height: none; overflow: visible; }
+.row { gap: 8px; }
+th, td { padding: 6px; font-size: 13px; }
+table:not(.calc) { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.tabs { gap: 6px; }
+.tabs button { flex: none; white-space: nowrap; padding: 8px 12px; }
+.mainc .tabs { overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
+.toast { max-width: 92vw; bottom: 84px; padding: 10px 14px; }
+
+/* ---------- Page de jeu : 1 colonne (jeu → club/bâtiments → journal) ---------- */
+.layout3, .layout3.nolobby { display: flex; flex-direction: column; gap: 12px; }
+.layout3 > .mainc { order: 1; min-width: 0; width: 100%; padding-bottom: 8px; }
+.layout3 > .lside { order: 2; width: 100%; position: static; max-height: none; overflow: visible; padding: 0; }
+.layout3 > .side { order: 3; width: 100%; position: static; height: auto; max-height: none; overflow: visible; display: block; }
+.layout3 .logcard { height: auto; max-height: none; padding: 12px; }
+.layout3 .logcard .log, .log { max-height: 320px; overflow: auto; }
+.lside .bcard { padding-right: 70px; }
+.lnav { flex-direction: row; flex-wrap: wrap; }
+.ftile { height: 120px; }
+
+/* ---------- Parcours de la partie : bande horizontale défilante ---------- */
+.stepper { position: static; left: auto; top: auto; width: auto; max-height: none; flex-direction: row; overflow-x: auto; overflow-y: hidden; margin: 0 0 10px; -webkit-overflow-scrolling: touch; }
+.stepper .st { flex: 0 0 auto; min-width: 74px; padding: 8px 8px; border-right: 1px solid var(--line); border-bottom: 0; }
+.stepper .st:last-child { border-right: 0; border-bottom: 0; }
+.stepper .st.cur::after { left: 50%; right: auto; top: auto; bottom: -1px; width: 30px; height: 3px; margin: 0 0 0 -15px; }
+
+/* ---------- Bandeaux d'info ---------- */
+.guide { grid-template-columns: 38px 1fr; gap: 10px; padding: 12px; }
+.guide .ico { font-size: 30px; }
+.guide h2 { font-size: 17px; }
+.todoline { padding: 8px 10px; font-size: 14px; gap: 8px; }
+.todoline > span { font-size: 20px; }
+.hud { gap: 8px 14px; padding: 8px 10px; }
+.hud .hbtn { margin-left: 0; width: 100%; flex-wrap: wrap; }
+.watchbar { font-size: 13px; }
+.cmoney { font-size: 24px; }
+
+/* ---------- Cartes de joueurs (effectif, listes) ---------- */
+.cards { gap: 8px; }
+.squadboard .line { flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.squadboard .lbl { width: auto; padding-top: 0; display: flex; gap: 8px; align-items: baseline; }
+.squadboard .line > .cards { width: 100%; gap: 6px; }
+.squadboard .pcard { width: 98px; height: 136px; font-size: 10px; }
+.sqfit { zoom: 1 !important; }                         /* l'ajustement JS est calculé pour un grand écran */
+.sqwrap { flex-direction: column; gap: 12px; }
+.sqwrap .sqhist { flex: none; width: 100%; max-height: 60vh; overflow: auto; }
+.htab { font-size: 12px; }
+.tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
+.tl { grid-template-columns: repeat(2, 1fr); }
+.swatches { grid-template-columns: 1fr 1fr; gap: 10px; }
+.staffs { gap: 10px; }
+.staff { width: calc(50% - 5px); }
+.bstats > div { min-width: 120px; }
+.compo { grid-template-columns: 1fr; }
+.bench { max-height: 360px; }
+.linebar { gap: 8px; }
+.bar .v { font-size: 18px; }
+.trainc { zoom: 1.2; margin: 20px 10px; }
+.mtimer { font-size: 64px; }
+.mbest { font-size: 17px; }
+.offer { flex-wrap: wrap; }
+.offer.loanend { gap: 10px; }
+.offer.loanend > .row:last-child { flex-wrap: wrap; }
+
+/* ---------- Boutons / barre d'action flottants ---------- */
+.actbar { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); transform: none; max-width: none; padding: 8px 10px; gap: 8px; border-radius: 14px; }
+.actbar .ok { min-width: 0; flex: 1 1 180px; font-size: 16px; padding: 12px 14px; }
+.actbar .swapbtn { margin: 0; flex: 1 1 140px; }
+.confirm { flex-wrap: wrap; gap: 10px; padding: 10px 12px; }
+.chatbtn, #rulesbtn { width: 46px; height: 46px; font-size: 22px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+.chatbtn { right: 10px; }
+#rulesbtn { right: 64px; }
+
+/* ---------- Fenêtres (popups) : plein écran ---------- */
+.popback { padding: 0; align-items: stretch; }
+.pop { max-width: none; width: 100%; max-height: 100vh; max-height: 100dvh; border-radius: 0; padding: 12px; }
+.pop.wide, .pop.minipop, .pop.rules {
+  width: 100vw; max-width: 100vw; height: 100vh; height: 100dvh; max-height: 100vh; max-height: 100dvh;
+  border-radius: 0; padding: 10px 12px; overflow: hidden;
+}
+.pop.setpop, .pop.cfm { max-width: 440px; width: calc(100% - 24px); height: auto; max-height: 90vh; border-radius: 14px; margin: auto; }
+.pop .popbody, .pop.wide .popbody, .pop.minipop .popbody, .pop.rules .popbody { flex: 1; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; }
+.pop.wide { display: flex; flex-direction: column; }
+.pop .pophead { gap: 8px; }
+.rsearch input { font-size: 16px; }
+.rsec h3 { font-size: 17px; }
+.rtab { display: block; overflow-x: auto; }
+
+/* Formation : tactique / terrain / remplaçants empilés, la page défile */
+.pop.wide .fm3, .fm3 { display: flex; flex-direction: column; flex: none; gap: 12px; min-height: 0; align-items: stretch; }
+.fm3 .fm-l, .fm3 .fm-m, .fm3 .fm-r { width: 100%; overflow: visible; min-height: 0; }
+.fm3 .fm-m { order: 1; }
+.fm3 .fm-r { order: 2; }
+.fm3 .fm-l { order: 3; }
+.fm3 .fm-m > .card { height: auto; display: block; }
+.fm3 .tiles { grid-template-columns: 1fr 1fr; }
+html body .fm3 .pitch, html body .fm3 .fm-m .pitch { height: min(150vw, 78vh); min-height: 420px; flex: none; --ch: clamp(66px, 22vw, 104px); }
+.fm3 .bench { max-height: none; }
+.pop.wide .actbar { position: sticky; bottom: 0; left: auto; right: auto; background: #0e1530f2; border: 1px solid var(--line); border-radius: 12px; padding: 8px; margin: 8px 0 0; z-index: 5; }
+.pop.wide .actbar .ok { min-width: 0; flex: 1; }
+.presets .presetrow { grid-template-columns: 1fr auto auto; }
+
+/* Mini-Mercato / Mercato : colonnes empilées */
+.pop.minipop { display: flex; flex-direction: column; }
+.pop.minipop .minigrid3, .minigrid3 { display: flex; flex-direction: column; flex: none; height: auto; min-height: 0; gap: 10px; }
+.pop.minipop .minigrid3 .mcol, .minigrid3 .mcol { display: flex; flex-direction: column; flex: none; min-height: 0; gap: 10px; }
+.pop.minipop .mcol .card, .minigrid3 .mcol .card { flex: none; }
+.minigrid3 .mscroll { flex: none; max-height: 52vh; }
+.pop.minipop .mright .card:first-child { max-height: none; }
+.minigrid { grid-template-columns: 1fr; }
+.mkgrid, .minigrid3 .mkgrid, .pop.minipop .mkgrid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
+.mktypes .mkbtn { padding: 8px 10px; }
+.oline .obody { gap: 4px; }
+.oline .obtn button { min-height: 36px; }
+.cfmcards { gap: 6px; }
+
+/* ---------- Draft (plein écran) ---------- */
+#drafter { padding: 0; }
+.mdl { border-radius: 0; }
+.mdl-head { flex-direction: column; gap: 6px; padding: 8px 10px; }
+.mdl-head > div[style*="text-align:right"] { text-align: left !important; }
+.mdl-body { display: flex; flex-direction: column; overflow: auto; flex: 1; min-height: 0; -webkit-overflow-scrolling: touch; }
+.mdl-left, .mdl-right { overflow: visible; flex: none; padding: 10px; min-height: 0; }
+.mdl-right { border-left: 0; border-top: 1px solid var(--line); }
+.mdl .cards.pool { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: auto; gap: 8px; flex: none; }
+html body .mdl .cards.pool .pcard { font-size: 11px; }
+.cards.stack { flex-wrap: wrap; gap: 6px; min-height: 0; }
+html body .cards.stack > * + * { margin-left: 0; }
+.mdl .confirm { padding: 8px 10px; border-radius: 0; }
+
+/* ---------- Match : visionneuse plein écran, qui défile ---------- */
+#viewer:has(.mv.live) { overflow: auto; -webkit-overflow-scrolling: touch; }
+.mv { padding: 10px; }
+.mv .stage { grid-template-columns: 1fr; }
+.score { gap: 6px; grid-template-columns: 1fr auto 1fr; }
+.score .tm, .mv.live .score .tm { padding: 6px 8px; gap: 8px; }
+.score .tm .nm, .mv.live .score .tm .nm { font-size: 14px; }
+.score .big, .mv.live .score .big { font-size: 28px; min-width: 70px; letter-spacing: .02em; }
+.vs { grid-template-columns: 1fr; }
+.dice { font-size: 56px; }
+.mvfoot { flex-wrap: wrap; gap: 8px; }
+
+.mv.live { height: auto; min-height: 100vh; min-height: 100dvh; padding: 8px; display: block; overflow: visible; }
+.mv.live .lgrid { display: flex; flex-direction: column; gap: 10px; grid-template-columns: none; margin-top: 8px; }
+.mv.live .lgrid > div:nth-child(2) { order: -1; min-width: 0; overflow-x: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 6px; }
+.mv.live .lcol { overflow: visible; }
+.mv.live .lctl, .mv.live .lpan { overflow: visible; }
+.mv.live .lctl { font-size: 13px; }
+.mv.live .lctl button.ok, .mv.live .lctl button { min-height: 38px; }
+.mv.live .lchip { padding: 6px 9px; font-size: 12px; }
+/* terrain : plus large que l'écran, on le fait glisser latéralement */
+html body .mv.live .livepitch { flex: none; width: 760px; min-width: 760px; height: 500px; aspect-ratio: auto; }
+.mv.live .livepitch .tok .pcard.nano { width: 56px; height: 76px; font-size: 6.5px; }
+.mv.live .lbanner { min-width: 0; }
+.mv.live .lbench { grid-template-columns: 1fr; min-width: 720px; }
+.mv.live .lbench .lc.benchc { --ch: 72px; }
+.lboard { padding: 8px; }
+.lc { --ch: clamp(70px, 20vw, 100px); }
+.lbg { font-size: 22px; }
+
+/* Animations plein écran (dés, duel des milieux, attaque, but, VAR) */
+#dicefx { padding: 8px; overflow: auto; }
+#dicefx.midfx { overflow: auto; }
+#dicefx .dtitle { font-size: 20px; }
+#dicefx .dgrps { gap: 14px; }
+.die { width: 62px; height: 62px; font-size: 32px; }
+.handfx { font-size: 84px; }
+.mdbox { width: 98vw; }
+.mdtitle { font-size: clamp(16px, 3vh, 24px); }
+.mdtot { font-size: clamp(24px, 5vh, 40px); }
+.mdfoot { flex-direction: column; gap: 6px; }
+.mdres { max-width: none; text-align: center; }
+.mdcards .lc { --ch: clamp(60px, 10vh, 92px); }
+.atkfx .atkt, .atkfx.lastfx .atkt { font-size: 32px; letter-spacing: 2px; }
+.atkfx .atkrow { gap: 8px; --ch: clamp(92px, min(22vh, 33vw), 170px); padding-bottom: 78px; }
+.gbut { font-size: 54px; letter-spacing: 3px; }
+.vbut { font-size: 38px; }
+.goalscene { zoom: .85; }
+.gscore { font-size: 22px; }.gscore b { font-size: 34px; }
+.gcard { width: clamp(110px, 38vw, 170px); height: clamp(154px, 53vw, 238px); }
+.gcwrap { gap: 10px; }
+#goalnote .gn { min-width: 0; max-width: 92vw; padding: 6px 12px; }
+.dbox.ntc { padding: 18px 16px; }
+.ntcb { font-size: 17px; }
+
+/* ---------- Chat : plein écran sur mobile ---------- */
+.chatwin { left: 0 !important; top: 0 !important; width: 100vw !important; height: 100vh !important; height: 100dvh !important; max-width: 100vw; max-height: 100dvh; min-width: 0; border-radius: 0; resize: none; }
+.chathead { padding: 10px 12px; }
+.chatbtns button { min-height: 34px; }
+.chatform { padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px)); }
+.cmsg { max-width: 90%; }
+
+/* ---------- Accueil (liste des parties) : page qui défile ---------- */
+body.onhome main { height: auto; overflow: visible; padding: 10px 10px 90px; }
+.homebox { height: auto; max-width: none; }
+.homebox .hpanel { overflow: visible; padding-right: 0; }
+.homebox .tabs { flex-wrap: wrap; }
+.roomrow { flex-wrap: wrap; }
+.setrow { flex-wrap: wrap; }
+
+/* ---------- Connexion ---------- */
+.card[style*="max-width:480px"] { margin: 16px auto !important; }
+.authlogo img { max-width: 240px; }
+
+/* ---------- Page d'accueil publique ---------- */
+.lp section, .lp .lp-hero { padding: 36px 16px; }
+.lp h2 { font-size: 24px; }
+.lp .lp-sub { font-size: 15px; margin-bottom: 20px; }
+.lp-nav { padding: 8px 12px; gap: 10px; flex-wrap: wrap; }
+.lp-brand { font-size: 17px; }
+.lp-right { gap: 8px; margin-left: auto; }
+.lp-hero { gap: 24px; }
+.lp-hero h1 { font-size: 28px; }
+.lp-hero p { font-size: 16px; }
+.lp-cta { gap: 8px; }
+.lp-cta button { flex: 1 1 140px; }
+.lp-grid3, .lp-grid4, .lp-steps, .lp-shots, .lp-split, .lp-list { grid-template-columns: 1fr; gap: 12px; }
+.lp-logo { max-width: 260px; }
+.lp-lang button { padding: 6px 10px; min-height: 34px; }
+.lp-room { padding-left: 16px; padding-right: 16px; }
+.lang img { width: 26px; height: 18px; }
+
+} /* fin @media (max-width: 900px) */
+
+/* Très petits écrans (≤ 380 px) */
+@media (max-width: 380px) {
+  main, body.onhome main { padding-left: 8px; padding-right: 8px; }
+  .squadboard .pcard { width: 92px; height: 128px; }
+  .goalscene { zoom: .75; }
+  .score .tm .nm, .mv.live .score .tm .nm { font-size: 12px; }
+  .tiles { grid-template-columns: 1fr; }
+}
