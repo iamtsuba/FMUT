@@ -975,6 +975,7 @@ function financePanel() {
       <tr><td>Budget avant la fin de saison</td><td class="right">${M(per.before)} M€</td></tr>
       <tr><td>+ Prime de classement</td><td class="right ok">+${M(per.prize)} M€</td></tr>
       <tr><td>+ Stade (niveau ${g.lvl_stadium})</td><td class="right ok">+${M(per.stadium)} M€</td></tr>
+      ${Math.abs(per.other || 0) > 0.001 ? `<tr><td>${per.other > 0 ? "+" : "−"} Ventes et achats de joueurs (prêts, options, ventes forcées)</td><td class="right ${per.other > 0 ? "ok" : "bad"}">${per.other > 0 ? "+" : "−"}${M(Math.abs(per.other))} M€</td></tr>` : ""}
       <tr><td>− Salaires (${per.squadSize} joueurs)</td><td class="right bad">−${M(per.paid ?? per.wages)} M€</td></tr>
       ${per.loanWages ? `<tr><td class="muted">dont ${M(per.loanWages)} M€ pour les joueurs prêtés la saison passée</td><td></td></tr>` : ""}
       <tr><td><b>Nouveau budget</b></td><td class="right"><b style="font-size:20px">${M(per.after)} M€</b></td></tr></table>

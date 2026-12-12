@@ -491,6 +491,7 @@ async function payWages(game: any) {
   for (const g of gps) {
     const w = wagesOf(pl, g.user_id, F), paid = Math.min(w, Number(g.budget));
     g.budget = r2(Number(g.budget) - paid); await led(game, g, -paid, "Salaires des joueurs");
+    { const q = F.per[g.user_id]; q.other = r2(Number(g.budget) - q.before - q.prize - q.stadium); } // ventes après prêt, options/obligations, ventes forcées…
     Object.assign(F.per[g.user_id], { wages: w, loanWages: loanWagesOf(pl, g.user_id, F), paid, after: g.budget, squadSize: pl.filter((p) => p.owner_id === g.user_id).length });
     await saveGp(g);
     await addLog(game.id, `Finances ${g.club_name} : salaires −${paid} M€${paid < w ? " (plafonnés par le budget)" : ""} → budget ${g.budget} M€`, "finance");
