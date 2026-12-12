@@ -1347,7 +1347,7 @@ function finishedPanel() {
 // ======================================================================
 //  Match en direct : duel des milieux, puis attaques / défenses
 // ======================================================================
-const LIVE = { sel: [], key: "", boost: false, sub: null, sync: {}, intro: false };
+const LIVE = { sel: [], key: "", boost: false, cap: false, sub: null, sync: {}, intro: false };
 const liveOk = (P) => !!P && P.v === 2;
 const waitPick = () => { const P = liveMine(), q = P?.pend?.[0]; return !!q && q.by !== UID(); };
 // Remplacements : 5 remplaçants max, répartis sur 3 sessions (phase d'attaque ou de défense) au plus
@@ -1425,11 +1425,11 @@ function liveTok(P, S2, p, line, i, n, mirror, mine) {
   const used = S2.spent.includes(p.id), role = mine ? liveRole(P) : null, can = role && !used && lineOk(P, S2, role, line), sel = mine && LIVE.sel.includes(p.id);
   const pk = P.pend?.[0]?.by === UID() ? P.pend[0] : null, sid = S2.uid || "ghost", out = S2.out?.[p.id];
   const pickable = pk && sid === pk.of && (pk.kind === "return" ? used && !out : !out && (!used || !!P.cur?.atk?.ids?.includes(p.id)));
-  const spec = !mine && !pickable && specOk(P) && !S2.out?.[p.id], tgt = (mine && (LIVE.boost || LIVE.sub) && !used) || pickable;
+  const spec = !mine && !pickable && specOk(P) && !S2.out?.[p.id], tgt = (mine && (LIVE.boost || LIVE.sub) && !used) || (mine && LIVE.cap && out !== "red") || pickable;
   const xy = slotXY(line, i, n, VIEW_X, S2.formation), x = mirror ? 100 - xy.x : xy.x;
   const cls = ["tok", "lt", used ? "used" : "", sel ? "sel" : "", can || tgt || spec ? "elig" : "", tgt ? "tgt" : "", p.adj > 0 ? "boosted" : ""].join(" ");
   const pen = p.eff < p.rating ? `<span class="pen">−${p.rating - p.eff}</span>` : p.eff > p.rating ? `<span class="pen up">+${p.eff - p.rating}</span>` : "";
-  return `<div class="${cls}" ${pickable ? `data-act="livepick"` : mine ? `data-act="livecard"` : spec ? `data-act="livespec"` : ""} ${mine && P.stage !== "done" && (out !== "red" || line === "gk") ? `draggable="true"` : ""} data-pid="${p.id}" data-line="${line}" data-i="${i}" data-side="${mirror ? "b" : "a"}" style="left:${x}%;top:${xy.y}%">${pen}${pcard({ ...p, owner_id: null, injured: 0 }, { size: "nano", slot: { gk: "GK", def: "DEF", mid: "MID", att: "ATT" }[line], eff: p.eff, jersey: lcol(S2.uid || "ghost"), capc: p.cap > 0 })}${p.adj > 0 ? `<span class="bolt" title="Boost +${p.adj}">⚡</span>` : ""}${out ? `<span class="usedtag out">${{ light: "🩹 blessé", serious: "🚑 blessé", red: "🟥 expulsé" }[out]}</span>` : used ? `<span class="usedtag">joué</span>` : ""}${sel ? `<span class="seltag">✓</span>` : ""}</div>`;
+  return `<div class="${cls}" ${pickable ? `data-act="livepick"` : mine ? `data-act="livecard"` : spec ? `data-act="livespec"` : ""} ${mine && P.stage !== "done" && (out !== "red" || line === "gk") ? `draggable="true"` : ""} data-pid="${p.id}" data-line="${line}" data-i="${i}" data-side="${mirror ? "b" : "a"}" style="left:${x}%;top:${xy.y}%">${pen}${p.cap ? `<span class="capb" title="Capitaine +${p.cap}">C</span>` : ""}${pcard({ ...p, owner_id: null, injured: 0 }, { size: "nano", slot: { gk: "GK", def: "DEF", mid: "MID", att: "ATT" }[line], eff: p.eff, jersey: lcol(S2.uid || "ghost"), capc: p.cap > 0 })}${p.adj > 0 ? `<span class="bolt" title="Boost +${p.adj}">⚡</span>` : ""}${out ? `<span class="usedtag out">${{ light: "🩹 blessé", serious: "🚑 blessé", red: "🟥 expulsé" }[out]}</span>` : used ? `<span class="usedtag">joué</span>` : ""}${sel ? `<span class="seltag">✓</span>` : ""}</div>`;
 }
 // Liens d'une équipe : tous les liens de la formation, ceux des joueurs engagés sont mis en valeur
 function liveLinks(S2, mirror, hi) {
@@ -1533,6 +1533,7 @@ function liveCtl(P) {
     parts.push(`<div class="lsec"><button class="lchip boostbtn" data-act="livevar" ${can ? "" : "disabled"}>📺 Carte VAR ${can ? "— annuler le but encaissé" : "(sur le dernier but encaissé)"}</button></div>`);
   }
   // Carte Boost
+  { const cp = [S2.snap.gk, ...S2.snap.def, ...S2.snap.mid, ...S2.snap.att].find((x) => x.cap); if (cp) parts.push(`<div class="lsec"><button class="lchip boostbtn ${LIVE.cap ? "on" : ""}" data-act="livecapmode">🎖️ Capitaine +${cp.cap} : ${esc(cp.name)} ${LIVE.cap ? "— clique sur le joueur qui reçoit le brassard" : "(déplacer le brassard)"}</button></div>`); }
   if (S2.boost && !S2.boost.used) parts.push(`<div class="lsec"><button class="lchip boostbtn ${LIVE.boost ? "on" : ""}" data-act="liveboostmode">⚡ Carte Boost +${S2.boost.value} ${LIVE.boost ? "— clique sur un de tes joueurs" : "(à poser sur un joueur)"}</button></div>`);
   else if (S2.boost) parts.push(`<div class="lsec muted small">⚡ Boost +${S2.boost.value} posé sur ${esc(liveSnapById(S2, S2.boost.target)?.name || "un joueur")}.</div>`);
   // Game Changer : jouable une fois dans le match, sur la confrontation de son choix
@@ -1663,7 +1664,7 @@ function renderLive() {
     return;
   }
   const key = `${S.G.game.round}:${P.n}:${P.stage}:${P.turn}`;
-  if (key !== LIVE.key) { LIVE.key = key; LIVE.sel = []; LIVE.boost = false; LIVE.sub = null; }
+  if (key !== LIVE.key) { LIVE.key = key; LIVE.sel = []; LIVE.boost = false; LIVE.cap = false; LIVE.sub = null; }
   { const mS = P.side[UID()]; if (mS) LIVE.sel = LIVE.sel.filter((id) => !mS.spent.includes(id)); }
   const html = liveHtml(P);
   if (html === V.liveCache && $viewer.classList.contains("on")) return;
@@ -2247,6 +2248,7 @@ const A = {
   livecard: (el) => {
     const P = liveMine(); if (!liveOk(P) || P.stage === "done") return;
     const S2 = P.side[UID()], pid = el.dataset.pid, line = el.dataset.line, idx = +el.dataset.i, p = liveSnapById(S2, pid);
+    if (LIVE.cap) { LIVE.cap = false; V.liveCache = ""; run(async () => { await api({ action: "live_captain", gameId: S.G.game.id, playerId: pid }); await loadGame(S.G.game.id); }); return; }
     if (LIVE.boost) { askConfirm(`Poser ta carte Boost +${S2.boost.value} sur ${p.name} ?`, "Poser le Boost").then((ok) => { if (!ok) return; LIVE.boost = false; run(async () => { await api({ action: "live_boost", gameId: S.G.game.id, playerId: pid }); await loadGame(S.G.game.id); }); }); return; }
     if (LIVE.sub && S2.out?.[pid] === "red") { LIVE.sub = null; renderLive(); return toast("Un joueur expulsé ne peut pas être remplacé.", true); }
     if (LIVE.sub) { const nb = S.G.pl.find((x) => x.id === LIVE.sub); askConfirm(`Remplacer ${p.name} par ${nb?.name} ? (${subInfo(P, S2).left} remplaçant(s) · ${subInfo(P, S2).sess} session(s) restante(s))`, "Remplacer").then((ok) => { const sp = LIVE.sub; LIVE.sub = null; if (!ok) return renderLive(); run(async () => { await api({ action: "live_sub", gameId: S.G.game.id, line, index: idx, playerId: sp }); await loadGame(S.G.game.id); }); }); return; }
@@ -2266,7 +2268,8 @@ const A = {
     askConfirm(`Offrir +1 à ${p.name} (${S2.name}) pour la fin du match ? Il aura −1 à son prochain match. Tu ne peux le faire qu'une fois par match.`, "Offrir +1").then((ok) => { if (!ok) return; run(async () => { await api({ action: "live_spec", gameId: S.G.game.id, k: S.G.game.state.live.pairs.indexOf(P), playerId: el.dataset.pid }); await loadGame(S.G.game.id); }); });
   },
   livebench: (el) => { if (!myT()) { LIVE.sub = null; return toast(notTurn(), true); } LIVE.sub = LIVE.sub === el.dataset.pid ? null : el.dataset.pid; LIVE.boost = false; V.liveCache = ""; renderLive(); },
-  liveboostmode: () => { if (!myT()) return toast(notTurn(), true); LIVE.boost = !LIVE.boost; LIVE.sub = null; V.liveCache = ""; renderLive(); },
+  livecapmode: () => { if (!myT()) return toast(notTurn(), true); LIVE.cap = !LIVE.cap; LIVE.boost = false; LIVE.sub = null; V.liveCache = ""; renderLive(); },
+  liveboostmode: () => { if (!myT()) return toast(notTurn(), true); LIVE.boost = !LIVE.boost; LIVE.cap = false; LIVE.sub = null; V.liveCache = ""; renderLive(); },
   liveattack: () => run(async () => { await api({ action: "live_attack", gameId: S.G.game.id, ids: [...LIVE.sel] }); LIVE.sel = []; await loadGame(S.G.game.id); }),
   livedefend: () => run(async () => { await api({ action: "live_defend", gameId: S.G.game.id, ids: [...LIVE.sel] }); LIVE.sel = []; await loadGame(S.G.game.id); }),
   livepass: () => run(async () => { await api({ action: "live_pass", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),

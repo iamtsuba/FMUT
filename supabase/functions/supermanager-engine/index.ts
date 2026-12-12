@@ -1175,6 +1175,22 @@ async function liveBoost(game: any, uid: string, pid: string) {
   await addLog(game.id, `⚡ ${S.name} pose sa carte Boost +${S.boost.value} sur ${p?.name ?? "un joueur"}.`, "match");
   await liveAfter(game);
 }
+// Brassard de capitaine : déplaçable à tout moment sur ta composition, quand c'est ton tour (le bonus suit le brassard)
+async function liveCaptain(game: any, uid: string, pid: string) {
+  await liveGuard(game);
+  const P = livePair(game, uid) ?? fail("Tu ne joues pas ce match."), S = P.side[uid];
+  if (P.stage === "done") fail("Ton match est terminé.");
+  if (!game.state.captains?.[uid]) fail("Tu n'as pas de carte Capitaine cette saison.");
+  needTurn(P, uid);
+  const L = S.lineup;
+  if (![L.gk, ...L.def, ...L.mid, ...L.att].includes(pid)) fail("Ce joueur n'est pas sur le terrain.");
+  if (S.out?.[pid] === "red") fail("Un joueur expulsé ne peut pas être capitaine.");
+  if (S.captain === pid) return;
+  S.captain = pid;
+  const pl = await getPlayers(game.id), p = rosterOf(P, uid, pl).find((x: any) => x.id === pid);
+  await addLog(game.id, `🎖️ ${S.name} donne le brassard de capitaine à ${p?.name ?? "un joueur"} (+${game.state.captains[uid]}).`, "match");
+  await liveAfter(game);
+}
 // L'hôte force la suite : les choix manquants sont joués automatiquement
 async function liveForce(game: any) {
   await liveGuard(game);
@@ -2983,6 +2999,7 @@ async function handleInner(user: any, b: any, held: string[]) {
       await rollDice(game, user.id);
       return { ok: true };
     }
+    case "live_captain": { await liveCaptain(game, user.id, String(b.playerId ?? "")); return { ok: true }; }
     case "live_attack": { await liveAttack(game, user.id, Array.isArray(b.ids) ? b.ids.map(String) : []); return { ok: true }; }
     case "live_defend": { await liveDefend(game, user.id, Array.isArray(b.ids) ? b.ids.map(String) : []); return { ok: true }; }
     case "live_pass": { await livePass(game, user.id); return { ok: true }; }
