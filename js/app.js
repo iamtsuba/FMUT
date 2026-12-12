@@ -1538,7 +1538,7 @@ function liveCtl(P) {
     parts.push(`<div class="lsec"><button class="lchip boostbtn" data-act="livevar" ${can ? "" : "disabled"}>📺 Carte VAR ${can ? "— annuler le but encaissé" : "(sur le dernier but encaissé)"}</button></div>`);
   }
   // Carte Boost
-  { const cp = [S2.snap.gk, ...S2.snap.def, ...S2.snap.mid, ...S2.snap.att].find((x) => x.cap); if (cp) parts.push(`<div class="lsec"><button class="lchip boostbtn ${LIVE.cap ? "on" : ""}" data-act="livecapmode">🎖️ Capitaine +${cp.cap} : ${esc(cp.name)} ${LIVE.cap ? "— clique sur le joueur qui reçoit le brassard" : "(déplacer le brassard)"}</button></div>`); }
+  { const cp = [S2.snap.gk, ...S2.snap.def, ...S2.snap.mid, ...S2.snap.att].find((x) => x.cap); if (cp) { const cok = S2.spent.includes(cp.id) || S2.out?.[cp.id]; parts.push(`<div class="lsec"><button class="lchip boostbtn ${LIVE.cap ? "on" : ""}" data-act="livecapmode" ${cok ? "" : "disabled"} title="${cok ? "" : "Le brassard ne peut bouger que si ton capitaine a déjà joué (grisé)"}">🎖️ Capitaine +${cp.cap} : ${esc(cp.name)} ${cok ? (LIVE.cap ? "— clique sur le joueur qui reçoit le brassard" : "(déplacer le brassard)") : "(pas encore joué : brassard bloqué)"}</button></div>`); } }
   if (S2.boost && !S2.boost.used) parts.push(`<div class="lsec"><button class="lchip boostbtn ${LIVE.boost ? "on" : ""}" data-act="liveboostmode">⚡ Carte Boost +${S2.boost.value} ${LIVE.boost ? "— clique sur un de tes joueurs" : "(à poser sur un joueur)"}</button></div>`);
   else if (S2.boost) parts.push(`<div class="lsec muted small">⚡ Boost +${S2.boost.value} posé sur ${esc(liveSnapById(S2, S2.boost.target)?.name || "un joueur")}.</div>`);
   // Game Changer : jouable une fois dans le match, sur la confrontation de son choix
@@ -2288,6 +2288,7 @@ const A = {
   livecard: (el) => {
     const P = liveMine(); if (!liveOk(P) || P.stage === "done") return;
     const S2 = P.side[UID()], pid = el.dataset.pid, line = el.dataset.line, idx = +el.dataset.i, p = liveSnapById(S2, pid);
+    if (LIVE.cap && S2.spent.includes(pid)) return toast("Ce joueur a déjà joué : le brassard ne lui servirait plus.", true);
     if (LIVE.cap) { LIVE.cap = false; V.liveCache = ""; run(async () => { await api({ action: "live_captain", gameId: S.G.game.id, playerId: pid }); await loadGame(S.G.game.id); }); return; }
     if (LIVE.boost) { askConfirm(`Poser ta carte Boost +${S2.boost.value} sur ${p.name} ?`, "Poser le Boost").then((ok) => { if (!ok) return; LIVE.boost = false; run(async () => { await api({ action: "live_boost", gameId: S.G.game.id, playerId: pid }); await loadGame(S.G.game.id); }); }); return; }
     if (LIVE.sub && S2.out?.[pid] === "red") { LIVE.sub = null; renderLive(); return toast("Un joueur expulsé ne peut pas être remplacé.", true); }

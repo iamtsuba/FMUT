@@ -1175,7 +1175,7 @@ async function liveBoost(game: any, uid: string, pid: string) {
   await addLog(game.id, `⚡ ${S.name} pose sa carte Boost +${S.boost.value} sur ${p?.name ?? "un joueur"}.`, "match");
   await liveAfter(game);
 }
-// Brassard de capitaine : déplaçable à tout moment sur ta composition, quand c'est ton tour (le bonus suit le brassard)
+// Brassard de capitaine : déplaçable quand c'est ton tour, seulement si le capitaine actuel a déjà joué (le bonus suit le brassard)
 async function liveCaptain(game: any, uid: string, pid: string) {
   await liveGuard(game);
   const P = livePair(game, uid) ?? fail("Tu ne joues pas ce match."), S = P.side[uid];
@@ -1186,8 +1186,12 @@ async function liveCaptain(game: any, uid: string, pid: string) {
   if (![L.gk, ...L.def, ...L.mid, ...L.att].includes(pid)) fail("Ce joueur n'est pas sur le terrain.");
   if (S.out?.[pid] === "red") fail("Un joueur expulsé ne peut pas être capitaine.");
   if (S.captain === pid) return;
+  const pl = await getPlayers(game.id), cur = lineupOf(game, P, uid, pl).cap;
+  // Le brassard ne change de bras que si le capitaine actuel a déjà joué (grisé) ou n'est plus en état de jouer
+  if (cur && !S.spent.includes(cur.id) && !S.out?.[cur.id]) fail("Ton capitaine n'a pas encore joué : tu ne peux déplacer le brassard que s'il est sur un joueur déjà utilisé.");
+  if (S.spent.includes(pid)) fail("Ce joueur a déjà joué : le brassard ne lui servirait plus.");
   S.captain = pid;
-  const pl = await getPlayers(game.id), p = rosterOf(P, uid, pl).find((x: any) => x.id === pid);
+  const p = rosterOf(P, uid, pl).find((x: any) => x.id === pid);
   await addLog(game.id, `🎖️ ${S.name} donne le brassard de capitaine à ${p?.name ?? "un joueur"} (+${game.state.captains[uid]}).`, "match");
   await liveAfter(game);
 }
