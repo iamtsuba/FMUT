@@ -877,7 +877,7 @@ function engage(game: any, P: any, uid: string, ids: string[], role: "att" | "de
     else gcAuto = role === gcLine && !(futureOf(role) && midLeft); // doublé : dernier appel doublé (milieu + attaque / défense), sinon dernier appel du poste
   }
   // imposée seulement si elle y change quelque chose
-  const gcOn = !!uniq.length && !S.gcUsed && (!!S.gcArm || gcTrig || ((gcAuto || lastAction) && gcRaw !== 0));
+  const gcOn = !!uniq.length && !S.gcUsed && ((!!S.gcArm && gcRaw !== 0) || gcTrig || ((gcAuto || lastAction) && gcRaw !== 0));
   const card = gcOn ? gcRaw : 0;
   const staff = uniq.length ? (S.playing?.mods?.[role] ?? 0) + (S.playing?.reroll ?? 0) : 0;
   return { ids: uniq, parts, sum, links, linkSum, tactic, card, gcOn, gcForced: gcOn && !S.gcArm, staff, total: Math.max(0, round1(sum + linkSum + tactic + card + staff)), tie: !!S.playing?.tie, last: lastChance || undefined };
