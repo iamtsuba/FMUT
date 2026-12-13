@@ -1616,7 +1616,7 @@ async function loanAccept(game: any, uid: string, id: string) {
   if (keep.length < MIN_SQUAD) fail(`Il doit te rester au moins ${MIN_SQUAD} joueurs.`);
   if (!keep.some((x) => x.position === "GK")) fail("Il doit te rester au moins un gardien.");
   if (pl.filter((x) => x.owner_id === borrower).length >= MAX_SQUAD) fail(lend ? "Ton effectif est complet (22 joueurs)." : "L'effectif du demandeur est complet (22 joueurs).");
-  const gps = await getGps(game.id), bonus = loanDuring(r.kind), before = p.rating;
+  const gps = await getGps(game.id), bonus = loanDuring(r.kind, game.phase === "mini"), before = p.rating;
   p.owner_id = borrower;
   const kl = r.kind === "none" ? "sans option" : r.kind === "option" ? `Option : ${r.price} M€` : `Obligation : ${r.price} M€`;
   await loanRate(game, p, bonus, "🤝 Prêt", `${p.name} est prêté à ${clubOf(gps, borrower)} : note ${before} → ${Math.min(10, before + bonus)} (+${bonus} pendant le prêt).`, [r.owner, borrower], { owner_id: borrower, why: `Prêt (${game.phase === "mini" ? "Mini-Mercato" : "Mercato"}, ${kl})` });
@@ -1646,12 +1646,12 @@ async function loanEnd(game: any, l: any, buy: boolean, why = "") {
     await saveGp(B); await saveGp(O);
     await led(game, B, -l.price, `Option d'achat levée : ${p.name} (${p.rating})`); await led(game, O, l.price, `Vente de ${p.name} (${p.rating}) après prêt`);
     setMv(game, p, l.price);
-    { const eb = loanAtEnd(l.kind, true), b0 = p.rating; await loanRate(game, p, eb, "🤝 Achat après prêt", `${p.name} reste à ${B.club_name} : note ${b0} → ${Math.min(10, b0 + eb)} (+${eb} à la levée).`, [l.borrower, l.owner], {}); }
+    { const eb = loanAtEnd(l.kind, true, !!l.mini), b0 = p.rating; if (eb > 0) await loanRate(game, p, eb, "🤝 Achat après prêt", `${p.name} reste à ${B.club_name} : note ${b0} → ${Math.min(10, b0 + eb)} (+${eb} à la levée).`, [l.borrower, l.owner], {}); }
     await must(admin.from(T.pl).update({ why: l.kind === "oblig" ? `Obligation d'achat (${l.price} M€)` : `Option d'achat levée (${l.price} M€)` }).eq("id", p.id));
     await addLog(game.id, `🤝 Fin de prêt : ${B.club_name} lève l'option et garde ${p.name} (${p.position}, ${p.rating}) pour ${l.price} M€.`, "finance");
     return;
   }
-  const before = p.rating, rb = loanAtEnd(l.kind, false);
+  const before = p.rating, rb = loanAtEnd(l.kind, false, !!l.mini);
   await loanRate(game, p, rb, "🤝 Retour de prêt", `${p.name} rentre à ${clubOf(gps, l.owner)} : note ${before} → ${Math.min(10, before + rb)} (+${rb} au retour).`, [l.owner, l.borrower], { owner_id: l.owner, why: `Fin de prêt${why ? ` (${why})` : " (retour)"}` });
   await addLog(game.id, `🤝 Fin de prêt : ${p.name} (${p.position}) retourne à ${clubOf(gps, l.owner)}${why ? ` (${why})` : ""}, note ${before} → ${p.rating}.`, "finance");
 }
@@ -2540,14 +2540,15 @@ function botProposals(game: any, g: any, gps: any[], pl: any[], M: any, quota: n
 }
 
 // ----- Prêts -----
-// Prêt : bonus pendant le prêt (simple +2, option/obligation +1) et bonus de fin de prêt (simple +0 ; option : +1 si levée, +2 si rendu ; obligation : +2)
-const loanDuring = (kind: string) => (kind === "none" ? 2 : 1);
-const loanAtEnd = (kind: string, buy: boolean) => (kind === "none" ? 0 : kind === "option" ? (buy ? 1 : 2) : 2);
+// Prêt. Mercato : pendant le prêt simple +2, option/obligation +1 ; en fin de saison simple +0 ; option +1 si levée, +2 si rendu ; obligation +2.
+// Mini-Mercato : pendant le prêt +1 ; en fin de saison simple +0 ; option +0 si levée, +1 si rendu ; obligation +1.
+const loanDuring = (kind: string, mini = false) => (kind === "none" && !mini ? 2 : 1);
+const loanAtEnd = (kind: string, buy: boolean, mini = false) => (kind === "none" ? 0 : kind === "option" ? (buy ? (mini ? 0 : 1) : (mini ? 1 : 2)) : (mini ? 1 : 2));
 const boosted = (p: any, b: number) => ({ ...p, rating: Math.min(10, p.rating + b), ratings: p.ratings ? { ...p.ratings, [p.position]: Math.min(10, (p.ratings[p.position] ?? p.rating) + b) } : p.ratings });
 // Valeur d'un prêt pour le propriétaire (gO) et pour l'emprunteur (gB), en M€. Le joueur gagne +bonus pendant le prêt et le propriétaire le retrouve avec +bonus.
-function loanGains(p: any, kind: string, price: number, rO: any[], rB: any[], bonus: number, smart: boolean) {
-  const pb = boosted(p, bonus), vAfter = pv(boosted(p, bonus + loanAtEnd(kind, true))), keep = rO.filter((x) => x.id !== p.id);
-  const retBonus = pv(boosted(p, loanAtEnd(kind, false))) - pv(p);
+function loanGains(p: any, kind: string, price: number, rO: any[], rB: any[], bonus: number, smart: boolean, mini = false) {
+  const pb = boosted(p, bonus), vAfter = pv(boosted(p, bonus + loanAtEnd(kind, true, mini))), keep = rO.filter((x) => x.id !== p.id);
+  const retBonus = pv(boosted(p, loanAtEnd(kind, false, mini))) - pv(p);
   if (!smart) { // basique : valeur de marché uniquement
     return { gB: kind === "oblig" ? vAfter - price : 2, gO: kind === "oblig" ? price - pv(p) : kind === "option" ? retBonus * 0.6 + 1 : retBonus };
   }
@@ -2566,18 +2567,18 @@ function loanEval(game: any, r: any, uid: string, gps: any[], pl: any[]) {
   if (loanCount(game, owner, "lend") >= MAX_LOANS || loanCount(game, borrower, "borrow") >= MAX_LOANS) return { ok: false, why: "quota de prêts atteint" };
   const rO = pl.filter((x) => x.owner_id === owner), rB = pl.filter((x) => x.owner_id === borrower), keep = rO.filter((x) => x.id !== p.id);
   if (keep.length < BOT_MIN || !keep.some((x) => x.position === "GK") || rB.length >= MAX_SQUAD) return { ok: false, why: "effectif" };
-  const smart = smKey(game, r.id), bonus = loanDuring(r.kind), price = Number(r.price) || 0;
+  const smart = smKey(game, r.id), bonus = loanDuring(r.kind, game.phase === "mini"), price = Number(r.price) || 0;
   if (uid === borrower ? balWorse(rB, [], [p]) : balWorse(rO, [p.id], [])) return { ok: false, why: "équilibre de l'effectif" };
   const Bg = gps.find((g) => g.user_id === borrower);
   if (uid === borrower && r.kind === "oblig" && Number(Bg.budget) - price < reserveOf(pl, uid, smart)) return { ok: false, why: "finances" };
-  const { gB, gO } = loanGains(p, r.kind, price, rO, rB, bonus, smart);
+  const { gB, gO } = loanGains(p, r.kind, price, rO, rB, bonus, smart, game.phase === "mini");
   const gMe = uid === borrower ? gB : gO, gThem = uid === borrower ? gO : gB;
   const ok = gMe >= (smart ? 1.5 : 1) && gMe >= gThem;
   return { ok, why: ok ? "ok" : gMe < 1 ? "pas intéressant" : "trop favorable à l'autre", gMe, gThem };
 }
 function botLoanProposals(game: any, g: any, gps: any[], pl: any[], quota: number) {
   useLv(game, g.user_id);
-  const uid = g.user_id, mine = pl.filter((p) => p.owner_id === uid), bonus = 2, out: any[] = [];
+  const uid = g.user_id, mine = pl.filter((p) => p.owner_id === uid), bonus = game.phase === "mini" ? 1 : 2, out: any[] = [];
   const loaned = loanedIds(game), exiled = exileIds(game), reqs: any[] = game.state.loanReqs ?? [];
   const used = new Set<string>(reqs.filter((r) => r.from === uid).map((r) => r.pid).concat(((game.state.mini?.refused ?? []) as any[]).filter((r) => r.from === uid && r.loan).flatMap((r) => r.pids)));
   const ok = (p: any) => !loaned.has(p.id) && !exiled.has(p.id) && !p.banned && !used.has(p.id);
@@ -2587,7 +2588,7 @@ function botLoanProposals(game: any, g: any, gps: any[], pl: any[], quota: numbe
     for (const [kind, price] of kinds(pv(boosted(p, 1)))) {
       if (!lend && kind === "oblig" && Number(g.budget) - price < rsv) continue;
       if (lend ? balWorse(rO, [p.id], []) : balWorse(rB, [], [p])) return null;
-      const { gB, gO } = loanGains(p, kind, price, rO, rB, loanDuring(kind), true), gMe = lend ? gO : gB, gThem = lend ? gB : gO;
+      const { gB, gO } = loanGains(p, kind, price, rO, rB, loanDuring(kind, game.phase === "mini"), true, game.phase === "mini"), gMe = lend ? gO : gB, gThem = lend ? gB : gO;
       if (gMe >= 1.5 && gThem >= gMe) return { kind, price };
     }
     return null;
@@ -2638,7 +2639,7 @@ function botInfoAnswer(game: any, uid: string, r: any, gps: any[], pl: any[]) {
     const o = { id: `info:${r.id}`, from: r.from, to: uid, give: { pids: [], money: m }, want: { pids: [p.id], money: 0 }, at: 0 };
     if (evalOffer(game, o, uid, gpsF, pl).ok) { sale = m; break; }
   }
-  const vb = pv(boosted(p, 2));
+  const vb = pv(boosted(p, game.phase === "mini" ? 1 : 2));
   const loan = (kind: string, prices: number[]) => { for (const f of prices) { const price = kind === "none" ? 0 : Math.max(1, Math.ceil(vb * f)); if (loanEval(game, { id: `info:${r.id}:${kind}`, from: r.from, owner: uid, to: uid, pid: p.id, kind, price, at: 0 }, uid, gpsF, pl).ok) return price; } return null; };
   const none = loan("none", [0]) !== null, option = loan("option", [1, 1.2, 1.5, 2]), oblig = loan("oblig", [1, 1.2, 1.5, 2]);
   if (sale == null && !none && option == null && oblig == null) return { unsellable: true };
