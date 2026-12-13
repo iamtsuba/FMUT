@@ -896,7 +896,7 @@ body.withsteps{padding-left:104px}
 .presets h2{margin-bottom:8px}
 .presets .presetnew{flex-direction:column;align-items:stretch;gap:6px}
 .presets .presetnew input,.presets .presetnew button{width:100%;box-sizing:border-box}
-.presets .presetrow{display:grid;grid-template-columns:1fr auto auto;grid-template-areas:"n l d" "f l d";gap:2px 6px;align-items:center}
+.presets .presetrow{display:grid;grid-template-columns:1fr auto auto auto;grid-template-areas:"n l o d" "f l o d";gap:2px 6px;align-items:center}
 .presets .presetrow .grow{display:contents}
 .presets .presetrow b{grid-area:n;overflow-wrap:anywhere;white-space:normal;line-height:1.2}
 .presets .presetrow .pill{grid-area:f;justify-self:start}
@@ -1198,3 +1198,5 @@ label.chk{display:inline-flex;gap:6px;align-items:center;font-weight:400;cursor:
 .scout .srtop{display:flex;gap:6px;flex-wrap:nowrap}.scout .srtop .pcard{zoom:.8}
 .scout h3{margin:0 0 4px}.scout p.small{margin:2px 0}
 @media(max-width:900px){.srgrid{grid-template-columns:1fr!important}}
+
+.presets .presetrow button[data-act="presetover"]{grid-area:o;padding:5px 8px}

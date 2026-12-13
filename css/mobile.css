@@ -144,7 +144,7 @@ html body .fm3 .pitch, html body .fm3 .fm-m .pitch { height: min(150vw, 78vh); m
 .fm3 .bench { max-height: none; }
 .pop.wide .actbar { position: sticky; bottom: 0; left: auto; right: auto; background: #0e1530f2; border: 1px solid var(--line); border-radius: 12px; padding: 8px; margin: 8px 0 0; z-index: 5; }
 .pop.wide .actbar .ok { min-width: 0; flex: 1; }
-.presets .presetrow { grid-template-columns: 1fr auto auto; }
+.presets .presetrow { grid-template-columns: 1fr auto auto auto; }
 
 /* Mini-Mercato / Mercato : colonnes empilées */
 .pop.minipop { display: flex; flex-direction: column; }
