@@ -3076,6 +3076,23 @@ async function handleInner(user: any, b: any, held: string[]) {
   switch (b.action) {
     case "time": return { now: Date.now() };
     case "get_profile": return { pseudo: await myPseudo(user.id) };
+    case "ping": { await admin.from("supermanager_presence").upsert({ user_id: user.id, last_seen: new Date().toISOString() }); return { ok: true }; }
+    case "admin_users": { // Admin Mode : mot de passe vérifié côté base (hash bcrypt), jamais stocké en clair
+      const { data: ok } = await admin.rpc("supermanager_admin_check", { p: String(b.password ?? "") });
+      if (ok !== true) fail("Mot de passe administrateur incorrect (ou trop de tentatives : réessaie dans quelques minutes).");
+      const users: any[] = [];
+      for (let page = 1; page <= 20; page++) {
+        const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+        if (error) throw error;
+        users.push(...(data?.users ?? []));
+        if ((data?.users?.length ?? 0) < 1000) break;
+      }
+      const prof = (await must(admin.from(T.pr).select("user_id,display_name"))) as any[];
+      const pres = (await must(admin.from("supermanager_presence").select("user_id,last_seen"))) as any[];
+      const pn = new Map(prof.map((x) => [x.user_id, x.display_name])), ls = new Map(pres.map((x) => [x.user_id, x.last_seen]));
+      const now = Date.now();
+      return { users: users.map((u: any) => ({ id: u.id, email: u.email ?? null, created_at: u.created_at, pseudo: pn.get(u.id) ?? null, last_seen: ls.get(u.id) ?? null, online: !!ls.get(u.id) && now - new Date(ls.get(u.id)).getTime() < 150000 })).sort((x: any, y: any) => +new Date(y.created_at) - +new Date(x.created_at)) };
+    }
     case "set_pseudo": {
       const p = String(b.pseudo ?? "").trim();
       if (!PSEUDO_RE.test(p)) fail("Pseudo invalide : 3 à 20 caractères (lettres, chiffres, _ . -), sans espace.");

@@ -366,6 +366,7 @@ setInterval(() => {
   if (el) { el.textContent = Math.max(0, Math.ceil(left)); el.className = "mtimer" + (left <= 10 ? " hot" : ""); }
   if (left <= -0.4 && !mClosing) { mClosing = true; new Promise((r) => setTimeout(r, Math.random() * 700)).then(() => api({ action: "mercato_close", gameId: G.game.id })).catch(() => {}).finally(() => setTimeout(async () => { mClosing = false; if (S.G) await loadGame(S.G.game.id); }, 700)); }
 }, 250);
+setInterval(() => { if (S.session?.user && document.visibilityState === "visible") api({ action: "ping" }).catch(() => {}); }, 60000);
 setInterval(() => { if (S.chId && !V.open && document.visibilityState === "visible") loadGame(S.chId); }, 20000);
 // Salon avec date de début : le bouton « Lancer » s'active dès que la date est atteinte
 setInterval(() => { const g = S.G?.game; if (g && g.status === "lobby" && g.settings?.startAt && Date.now() >= g.settings.startAt && S._startShown !== g.id) { S._startShown = g.id; render(); } }, 5000);
@@ -436,7 +437,7 @@ function render() {
   const user = S.session?.user;
   document.getElementById("topright").innerHTML = user ? `<a href="#/"><button class="iconbtn" title="Accueil">🏠</button></a><button class="iconbtn" data-act="setopen" title="Paramètres">⚙️</button>` : langToggle();
   const sp = document.getElementById("setpop");
-  const spHtml = !user ? "" : S.pseudo === "" ? pseudoPop() : S.view.jp ? joinPop() : S.view.set ? settingsPop() : S.view.popup === "rules" && S.G && /^#\/game\//.test(location.hash) ? `<div class="popback" data-act="popclose"><div class="pop rules" data-act="noop"><div class="row sp pophead"><h2>📖 Règles du jeu</h2><button class="ghost" data-act="popclose">✕ Fermer</button></div><div class="popbody">${rulesBody()}</div></div></div>` : "";
+  const spHtml = !user ? "" : S.pseudo === "" ? pseudoPop() : S.view.jp ? joinPop() : S.view.admin ? adminPop() : S.view.set ? settingsPop() : S.view.popup === "rules" && S.G && /^#\/game\//.test(location.hash) ? `<div class="popback" data-act="popclose"><div class="pop rules" data-act="noop"><div class="row sp pophead"><h2>📖 Règles du jeu</h2><button class="ghost" data-act="popclose">✕ Fermer</button></div><div class="popbody">${rulesBody()}</div></div></div>` : "";
   if (sp._h !== spHtml) { sp.innerHTML = spHtml; sp._h = spHtml; if (spHtml && (S.pseudo === "" || S.view.jp)) setTimeout(() => document.getElementById(S.pseudo === "" ? "ps-in" : "jp-club")?.focus(), 0); }
   let rb = document.getElementById("rulesbtn");
   if (!rb) { rb = document.createElement("button"); rb.id = "rulesbtn"; rb.title = "Règles du jeu"; rb.textContent = "📖"; rb.dataset.act = "setrules"; rb.addEventListener("click", onClick); document.body.appendChild(rb); }
@@ -485,7 +486,28 @@ function settingsPop() {
     <div class="popbody"><p class="small"><b>👤 ${esc(S.pseudo || "")}</b></p><p class="muted small">${esc(u.email)}</p>
       <div class="setrow"><button data-act="setrules">📖 Règles du jeu</button></div>
       <div class="setrow"><span>🌐 Langue</span>${langToggle()}</div>
+      <div class="setrow"><button data-act="adminopen">🛡️ Admin Mode</button></div>
       <div class="setrow"><button class="danger" data-act="logout">Déconnexion</button></div></div></div></div>`;
+}
+function adminPop() {
+  const A = (S.admin ||= { pw: "", ok: false, tab: "users", users: null, err: "", busy: false });
+  const tabs = [["users", "👥 Utilisateurs"]];
+  if (!A.ok) return `<div class="popback" data-act="adminclose"><div class="pop setpop" data-act="noop"><div class="row sp pophead"><h2>🛡️ Admin Mode</h2><button class="ghost" data-act="adminclose">✕ Fermer</button></div>
+    <div class="popbody"><label>Mot de passe administrateur</label><input id="admin-pw" type="password" autocomplete="off" value="${esc(A.pw)}"><p class="bad small">${esc(A.err)}</p><p><button class="primary" data-act="adminlogin" ${A.busy ? "disabled" : ""}>${A.busy ? "Vérification…" : "Entrer"}</button></p></div></div></div>`;
+  const fd = (d) => (d ? new Date(d).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "—");
+  let body = "";
+  if (A.tab === "users") {
+    const us = A.users;
+    body = `<div class="row sp"><h2>👥 Utilisateurs${us ? ` (${us.length})` : ""}</h2><button data-act="adminrefresh">↻ Actualiser</button></div>
+      <p class="muted small">En ligne = actif dans les 2 dernières minutes avec la page ouverte.</p>
+      ${us ? `<table class="admtab"><tr><th></th><th>Pseudo</th><th>Email</th><th>Compte créé le</th><th>Dernière activité</th></tr>${us.map((u) => `<tr><td><span class="odot ${u.online ? "on" : "off"}" title="${u.online ? "En ligne" : "Hors ligne"}"></span></td><td>${esc(u.pseudo || "—")}</td><td>${esc(u.email || "—")}</td><td>${fd(u.created_at)}</td><td>${fd(u.last_seen)}</td></tr>`).join("")}</table>` : `<p class="muted">Chargement…</p>`}`;
+  }
+  return `<div class="admfull"><div class="admside"><h3>🛡️ Admin</h3>${tabs.map(([k, l]) => `<button class="admtabbtn ${A.tab === k ? "on" : ""}" data-act="admintab" data-k="${k}">${l}</button>`).join("")}<div style="flex:1"></div><button class="ghost" data-act="adminclose">✕ Quitter</button></div><div class="admmain">${body}</div></div>`;
+}
+async function adminLoad() {
+  const A = S.admin;
+  try { const r = await api({ action: "admin_users", password: A.pw }); A.users = r.users; A.ok = true; A.err = ""; } catch (e) { A.ok = false; A.err = e.message; A.users = null; }
+  A.busy = false; render();
 }
 function landRulesPop() {
   return `<div class="popback" data-act="lpclose"><div class="pop rules" data-act="noop"><div class="row sp pophead"><h2>📖 Règles du jeu</h2><button class="ghost" data-act="lpclose">✕ Fermer</button></div><div class="popbody">${rulesBody()}</div></div></div>`;
@@ -2223,6 +2245,11 @@ const A = {
     const r = await api({ action: "join_game", code: jp.code, clubName: val("jp-club") });
     S.view.jp = null; location.hash = "#/game/" + r.gameId; render();
   }),
+  adminopen: () => { S.view.set = false; S.view.admin = true; S.admin ||= { pw: "", ok: false, tab: "users", users: null, err: "", busy: false }; render(); },
+  adminclose: () => { S.view.admin = false; if (S.admin) { S.admin.pw = ""; S.admin.ok = false; S.admin.users = null; } render(); },
+  adminlogin: () => { const A = S.admin; A.pw = document.getElementById("admin-pw")?.value || ""; A.busy = true; A.err = ""; render(); adminLoad(); },
+  adminrefresh: () => { S.admin.users = null; render(); adminLoad(); },
+  admintab: (el) => { S.admin.tab = el.dataset.k; render(); },
   setopen: () => { S.view.set = true; render(); },
   setclose: () => { S.view.set = false; render(); },
   setrules: () => { S.view.set = false; if (S.G && /^#\/game\//.test(location.hash)) S.view.popup = "rules"; else S.view.lpr = true; render(); },
