@@ -41,6 +41,9 @@ const ACAD = [
   { name: "Centre Régional", lo: 2, hi: 3, slots: 2, cap: 3 },
   { name: "Centre National", lo: 3, hi: 4, slots: 3, cap: 4 },
 ];
+// Modes optionnels (activés par défaut pour les parties créées avant leur introduction)
+const acadOn = (game: any) => game?.settings?.academy !== false;
+const retOn = (game: any) => game?.settings?.retirees !== false;
 const acadOf = (g: any) => ACAD[Math.max(0, Math.min(3, g?.lvl_academy ?? 0))];
 const AUCTION_MS = 30000; // durée d'une enchère du mercato
 const EXTEND_MS = 10000; // une enchère dans les 10 dernières secondes remet le chrono à 10 s
@@ -175,7 +178,7 @@ const led = async (game: any, g: any, amount: number, label: string) => {
 const getGps = async (id: string): Promise<any[]> =>
   await must(admin.from(T.gp).select("*").eq("game_id", id).order("seat"));
 const getPlayers = async (id: string): Promise<any[]> =>
-  ((await must(admin.from(T.pl).select("*").eq("game_id", id))) as any[]).map((p) => (p.banned ? { ...p, injured: Math.max(p.injured ?? 0, 99) } : p.academy ? { ...p, ac: p.owner_id, owner_id: `academy:${p.owner_id}` } : p)); // joueur « demande à partir » : indisponible toute la saison ; joueur au centre de formation : hors effectif (owner « academy:… », p.ac = vrai propriétaire)
+  ((await must(admin.from(T.pl).select("*").eq("game_id", id))) as any[]).map((p) => (p.banned ? { ...p, injured: Math.max(p.injured ?? 0, 99) } : p.academy ? (p.owner_id ? { ...p, ac: p.owner_id, owner_id: `academy:${p.owner_id}` } : { ...p, owner_id: "academy:pool" }) : p)); // joueur « demande à partir » : indisponible toute la saison ; joueur au centre de formation : hors effectif (owner « academy:… », p.ac = vrai propriétaire)
 const saveGame = async (g: any) => {
   await must(admin.from(T.games).update({
     status: g.status, phase: g.phase, season: g.season, round: g.round, state: g.state,
@@ -393,6 +396,7 @@ async function enterPhase(game: any, phase: string) {
   game.phase = phase;
   if (["finance", "training", "scouting", "academy", "invest", "mercato", "deadline"].includes(phase)) game.round = 0;
   if (phase === "academy") await academyStart(game);
+  if (phase === "training") await retireMark(game);
   if (phase === "mercato") {
     game.state.mini = { offers: await exileOffers(game, (game.state.exile?.pids ?? []) as string[]), help: { v: 2, uids: [], by: {} } }; game.state.loanReqs = []; game.state.infoReqs = [];
     await addLog(game.id, "🤝 Mercato ! Avant le dernier jour, proposez des joueurs à prix fixe, des échanges (joueurs + argent) ou des prêts (+2 à la note pendant le prêt) aux autres managers. Le dernier jour du mercato commence quand tout le monde a terminé.", "phase");
@@ -428,6 +432,38 @@ async function genYouth(game: any, lo: number, hi: number, used: Set<string>): P
   }
   return genPlayer(game.id, pickOne(poss), used, lo + rnd(hi - lo + 1), false);
 }
+// ---------- Mode Retraités ----------
+// À partir de la saison 3 : 1 ou 2 joueurs par équipe jouent leur dernière saison (+2, contour gris, invendables au club fantôme)
+async function retireMark(game: any) {
+  if (!retOn(game) || game.season < 3) return;
+  const gps = await getGps(game.id), pl = await getPlayers(game.id), loaned = loanedIds(game);
+  for (const g of gps) {
+    const mine = pl.filter((p) => p.owner_id === g.user_id), already = mine.filter((p) => p.retiring).length;
+    const n = Math.min(1 + rnd(2), Math.max(0, mine.length - BOT_MIN - 1 - already));
+    const gks = mine.filter((p) => p.position === "GK").length;
+    const cands = shuffle(mine.filter((p) => !p.retiring && !loaned.has(p.id) && !(p.position === "GK" && gks <= 2)));
+    for (const p of cands.slice(0, n)) {
+      const before = p.rating;
+      await loanRate(game, p, 2, "👴 Dernière saison", `${p.name} joue sa dernière saison : note ${before} → ${Math.min(10, before + 2)} (+2). Il prendra sa retraite en fin de saison ; il est invendable au club fantôme.`, [g.user_id], { retiring: true, why: "Dernière saison (+2) — retraite en fin de saison" });
+      await addLog(game.id, `👴 ${g.club_name} : ${p.name} (${p.position}) joue sa dernière saison, note ${before} → ${p.rating}.`, "phase");
+    }
+  }
+}
+// Fin de saison : les retraités quittent leur club ; leur carte revient en jeu (« NOM JR », note ÷ 3 arrondie au plus bas), accessible seulement via le centre de formation
+async function retireOut(game: any) {
+  const pl = (await getPlayers(game.id)).filter((p) => p.retiring);
+  if (!pl.length) return;
+  const gps = await getGps(game.id);
+  game.state.loans = loansOf(game).filter((l: any) => !pl.some((p) => p.id === l.pid));
+  game.state.loanReqs = (game.state.loanReqs ?? []).filter((r: any) => !pl.some((p) => p.id === r.pid));
+  for (const p of pl) {
+    const nr = Math.max(1, Math.floor(p.rating / 3)), name = String(p.name).endsWith(" JR") ? p.name : `${p.name} JR`;
+    const ratings = p.ratings ? Object.fromEntries(Object.entries(p.ratings).map(([k, v]: any) => [k, v > 0 ? Math.max(1, Math.floor(v / 3)) : v])) : null;
+    await must(admin.from(T.pl).update({ owner_id: null, academy: true, retiring: false, name, rating: nr, ratings, injured: 0, suspended: false, banned: false, why: `Retraite de ${p.name} (note ${p.rating}) : carte remise en jeu au centre de formation` }).eq("id", p.id));
+    const ow = gps.find((g) => g.user_id === p.owner_id);
+    await addLog(game.id, `👴 Retraite : ${p.name} (${p.position}, ${p.rating}) quitte ${ow?.club_name ?? "son club"}. Sa carte revient en jeu : ${name} (note ${nr}), uniquement via le centre de formation.`, "phase");
+  }
+}
 // Début de la phase « Centre de formation » : chaque centre fait sortir un jeune (s'il reste une place), qui arrive dans le centre.
 async function academyStart(game: any) {
   const gps = await getGps(game.id), pl = await getPlayers(game.id), used = new Set<string>(pl.map((p) => p.name));
@@ -436,8 +472,15 @@ async function academyStart(game: any) {
     const A = acadOf(g);
     if (!A.slots) continue;
     if (pl.filter((p) => p.ac === g.user_id).length >= A.slots) { await addLog(game.id, `🎓 ${g.club_name} : centre de formation plein, aucun jeune ne sort cette saison.`, "phase"); continue; }
-    const card = await genYouth(game, A.lo, A.hi, used);
-    const ins = await must(admin.from(T.pl).insert({ ...card, owner_id: g.user_id, academy: true, why: "Centre de formation (jeune sorti du centre)" }).select().single()) as any;
+    const jrs = pl.filter((p) => p.owner_id === "academy:pool" && p.rating >= A.lo && p.rating <= A.hi);
+    let ins: any;
+    if (jrs.length) { // un retraité « JR » remis en jeu : il n'est accessible que par le centre de formation
+      const jr = pickOne(jrs); pl.splice(pl.indexOf(jr), 1);
+      ins = await must(admin.from(T.pl).update({ owner_id: g.user_id, academy: true, why: "Centre de formation (jeune sorti du centre)" }).eq("id", jr.id).select().single()) as any;
+    } else {
+      const card = await genYouth(game, A.lo, A.hi, used);
+      ins = await must(admin.from(T.pl).insert({ ...card, owner_id: g.user_id, academy: true, why: "Centre de formation (jeune sorti du centre)" }).select().single()) as any;
+    }
     game.state.academy.grads[g.user_id] = ins.id;
     await addLog(game.id, `🎓 ${g.club_name} : ${ins.name} (${ins.position}, note ${ins.rating}) sort du ${A.name}.`, "phase");
   }
@@ -445,9 +488,10 @@ async function academyStart(game: any) {
   const fresh = await getPlayers(game.id);
   for (const g of gps) if (!acadOf(g).slots && !fresh.some((p) => p.ac === g.user_id)) await must(admin.from(T.gp).update({ ready: true }).eq("game_id", game.id).eq("user_id", g.user_id));
 }
-const needsAcademy = (gps: any[], pl: any[]) => gps.some((g) => acadOf(g).slots > 0) || pl.some((p) => p.ac);
+const needsAcademy = (gps: any[], pl: any[], game?: any) => !!game && acadOn(game) && (gps.some((g) => acadOf(g).slots > 0) || pl.some((p) => p.ac));
 // Fin de saison : les joueurs restés au centre prennent +2
 async function academyBoost(game: any) {
+  if (!acadOn(game)) return;
   const pl = (await getPlayers(game.id)).filter((p) => p.ac);
   for (const p of pl) {
     if (p.rating >= 10) continue;
@@ -457,6 +501,7 @@ async function academyBoost(game: any) {
 }
 async function startFinance(game: any) {
   await academyBoost(game);
+  await retireOut(game);
   const gps = await getGps(game.id);
   const prizes: Record<string, any> = Object.fromEntries((game.state.lastSeason?.ranking ?? []).map((r: any) => [r.uid, r]));
   game.state.finance = { stage: "sell", per: {}, need: [], sold: {}, listings: [] };
@@ -1395,6 +1440,7 @@ async function miniSell(game: any, uid: string, pids: string[]) {
   const gps = await getGps(game.id), pl = await getPlayers(game.id), me = gps.find((g) => g.user_id === uid)!;
   if (!dl && me.ready) fail("Tu as déjà terminé ton Mini-Mercato (clique sur « Modifier mes choix » pour continuer).");
   const sold = ids.map((id) => pl.find((p) => p.id === id && p.owner_id === uid) ?? fail("Un des joueurs n'est pas à toi."));
+  if (sold.some((p) => p.retiring)) fail("Un joueur qui joue sa dernière saison est invendable au club fantôme (tu peux le vendre ou le prêter à un manager).");
   if (ids.some((id) => loanedIds(game).has(id))) fail("Un joueur prêté ne peut pas être vendu.");
   if (ids.some((id) => exileIds(game).has(id))) fail("Ce joueur a demandé à partir : il est déjà en vente.");
   const left = pl.filter((p) => p.owner_id === uid && !ids.includes(p.id));
@@ -1569,7 +1615,7 @@ async function loanAccept(game: any, uid: string, id: string) {
   if (keep.length < MIN_SQUAD) fail(`Il doit te rester au moins ${MIN_SQUAD} joueurs.`);
   if (!keep.some((x) => x.position === "GK")) fail("Il doit te rester au moins un gardien.");
   if (pl.filter((x) => x.owner_id === borrower).length >= MAX_SQUAD) fail(lend ? "Ton effectif est complet (22 joueurs)." : "L'effectif du demandeur est complet (22 joueurs).");
-  const gps = await getGps(game.id), bonus = game.phase === "mini" ? 1 : 2, /* Mercato d'intersaison : +2 */ before = p.rating;
+  const gps = await getGps(game.id), bonus = loanDuring(r.kind), before = p.rating;
   p.owner_id = borrower;
   const kl = r.kind === "none" ? "sans option" : r.kind === "option" ? `Option : ${r.price} M€` : `Obligation : ${r.price} M€`;
   await loanRate(game, p, bonus, "🤝 Prêt", `${p.name} est prêté à ${clubOf(gps, borrower)} : note ${before} → ${Math.min(10, before + bonus)} (+${bonus} pendant le prêt).`, [r.owner, borrower], { owner_id: borrower, why: `Prêt (${game.phase === "mini" ? "Mini-Mercato" : "Mercato"}, ${kl})` });
@@ -1599,12 +1645,13 @@ async function loanEnd(game: any, l: any, buy: boolean, why = "") {
     await saveGp(B); await saveGp(O);
     await led(game, B, -l.price, `Option d'achat levée : ${p.name} (${p.rating})`); await led(game, O, l.price, `Vente de ${p.name} (${p.rating}) après prêt`);
     setMv(game, p, l.price);
+    { const eb = loanAtEnd(l.kind, true), b0 = p.rating; await loanRate(game, p, eb, "🤝 Achat après prêt", `${p.name} reste à ${B.club_name} : note ${b0} → ${Math.min(10, b0 + eb)} (+${eb} à la levée).`, [l.borrower, l.owner], {}); }
     await must(admin.from(T.pl).update({ why: l.kind === "oblig" ? `Obligation d'achat (${l.price} M€)` : `Option d'achat levée (${l.price} M€)` }).eq("id", p.id));
     await addLog(game.id, `🤝 Fin de prêt : ${B.club_name} lève l'option et garde ${p.name} (${p.position}, ${p.rating}) pour ${l.price} M€.`, "finance");
     return;
   }
-  const before = p.rating;
-  await loanRate(game, p, l.bonus, "🤝 Retour de prêt", `${p.name} rentre à ${clubOf(gps, l.owner)} : note ${before} → ${Math.min(10, before + l.bonus)} (+${l.bonus} au retour).`, [l.owner, l.borrower], { owner_id: l.owner, why: `Fin de prêt${why ? ` (${why})` : " (retour)"}` });
+  const before = p.rating, rb = loanAtEnd(l.kind, false);
+  await loanRate(game, p, rb, "🤝 Retour de prêt", `${p.name} rentre à ${clubOf(gps, l.owner)} : note ${before} → ${Math.min(10, before + rb)} (+${rb} au retour).`, [l.owner, l.borrower], { owner_id: l.owner, why: `Fin de prêt${why ? ` (${why})` : " (retour)"}` });
   await addLog(game.id, `🤝 Fin de prêt : ${p.name} (${p.position}) retourne à ${clubOf(gps, l.owner)}${why ? ` (${why})` : ""}, note ${before} → ${p.rating}.`, "finance");
 }
 // Appelé au bilan de fin de saison. Renvoie true s'il reste des options à décider par les emprunteurs.
@@ -1764,7 +1811,7 @@ async function resolvePhase(game: any) {
       await saveGp(g);
     }
     game.state.offers = {}; game.state.loanReqs = []; game.state.infoReqs = [];
-    done(); return await enterPhase(game, needsAcademy(await getGps(game.id), await getPlayers(game.id)) ? "academy" : "invest");
+    done(); return await enterPhase(game, needsAcademy(await getGps(game.id), await getPlayers(game.id), game) ? "academy" : "invest");
   }
   if (game.phase === "academy") {
     for (const g of ordered) {
@@ -2116,6 +2163,7 @@ function validate(game: any, g: any, pl: any[], payload: any) {
       const offers: any[] = game.state.offers?.[g.user_id] ?? [];
       if (sell.some((i: string) => !mine.find((p) => p.id === i))) fail("Joueur à vendre inconnu.");
       if (sell.some((i: string) => loanedIds(game).has(i))) fail("Un joueur prêté ne peut pas être vendu.");
+      if (sell.some((i: string) => mine.find((p) => p.id === i)?.retiring)) fail("Un joueur qui joue sa dernière saison est invendable au club fantôme.");
       if (sign.some((i: string) => !offers.find((o) => o.id === i))) fail("Joueur proposé inconnu.");
       const spend = sign.reduce((s: number, i: string) => s + value(offers.find((o) => o.id === i)!.rating), 0);
       const gain = sell.reduce((s: number, i: string) => s + pv(mine.find((p) => p.id === i)!) / 2, 0);
@@ -2144,6 +2192,7 @@ function validate(game: any, g: any, pl: any[], payload: any) {
     }
     case "invest": {
       const build = [...new Set<string>((payload?.build ?? []).filter((b: string) => BUILDINGS[b]))];
+      if (build.includes("academy") && !acadOn(game)) fail("Le Centre de formation n'est pas activé dans cette partie.");
       if (build.length > MAX_BUILDS) fail(`Tu ne peux améliorer que ${MAX_BUILDS} bâtiments par intersaison.`);
       if (build.includes("medical") && build.length > 1) fail("Le Coaching est exclusif : il bloque les autres améliorations.");
       if (game.state.coachOffers?.[g.user_id] && !build.includes("medical")) fail("Tu as choisi le Coaching : ce choix est définitif pour cette intersaison.");
@@ -2355,7 +2404,7 @@ function botScoutDecision(game: any, g: any, pl: any[]) {
     if (roster.length >= MAX_SQUAD) {
       // libère une place : vend le joueur le moins utile
       const b = bestXI(roster), xi = new Set<string>(b?.ids ?? []);
-      const cand = roster.filter((p) => !xi.has(p.id) && !loanedIds(game).has(p.id) && p.position !== "GK").sort((a, c) => a.rating - c.rating)[0];
+      const cand = roster.filter((p) => !xi.has(p.id) && !loanedIds(game).has(p.id) && !p.retiring && p.position !== "GK").sort((a, c) => a.rating - c.rating)[0];
       if (!cand || cand.rating >= o.rating) continue;
       sell.push(cand.id); roster = roster.filter((p) => p.id !== cand.id); budget += pv(cand) / 2;
     }
@@ -2392,7 +2441,8 @@ function botInvest(game: any, g: any, pl: any[]) {
     const opts = Object.keys(lvl).filter((b) => cost(b) <= budget);
     return { build: opts.length && rnd(3) ? [pickOne(opts)] : [], coaching: false };
   }
-  const score: Record<string, number> = { stadium: lvl.stadium < 2 ? 3 : 1.2, training: lvl.training < 2 ? 2 : 0.8, scouting: lvl.scouting < 2 ? 1.5 : 0.6, academy: lvl.academy < 1 ? 1.4 : 0.7 };
+  if (!acadOn(game)) delete lvl.academy;
+  const score: Record<string, number> = { stadium: lvl.stadium < 2 ? 3 : 1.2, training: lvl.training < 2 ? 2 : 0.8, scouting: lvl.scouting < 2 ? 1.5 : 0.6, ...(acadOn(game) ? { academy: lvl.academy < 1 ? 1.4 : 0.7 } : {}) };
   const order = Object.keys(score).filter((b) => cost(b) !== Infinity).sort((a, c) => score[c] - score[a] + (tier(game) >= 3 ? 0 : (Math.random() - 0.5) * 0.4));
   const build: string[] = []; let left = budget - rsv;
   for (const b of order) { if (build.length >= MAX_BUILDS) break; if (cost(b) <= left) { build.push(b); left -= cost(b); } }
@@ -2489,11 +2539,14 @@ function botProposals(game: any, g: any, gps: any[], pl: any[], M: any, quota: n
 }
 
 // ----- Prêts -----
+// Prêt : bonus pendant le prêt (simple +2, option/obligation +1) et bonus de fin de prêt (simple +0 ; option : +1 si levée, +2 si rendu ; obligation : +2)
+const loanDuring = (kind: string) => (kind === "none" ? 2 : 1);
+const loanAtEnd = (kind: string, buy: boolean) => (kind === "none" ? 0 : kind === "option" ? (buy ? 1 : 2) : 2);
 const boosted = (p: any, b: number) => ({ ...p, rating: Math.min(10, p.rating + b), ratings: p.ratings ? { ...p.ratings, [p.position]: Math.min(10, (p.ratings[p.position] ?? p.rating) + b) } : p.ratings });
 // Valeur d'un prêt pour le propriétaire (gO) et pour l'emprunteur (gB), en M€. Le joueur gagne +bonus pendant le prêt et le propriétaire le retrouve avec +bonus.
 function loanGains(p: any, kind: string, price: number, rO: any[], rB: any[], bonus: number, smart: boolean) {
-  const pb = boosted(p, bonus), vAfter = pv(pb), keep = rO.filter((x) => x.id !== p.id);
-  const retBonus = pv(pb) - pv(p);
+  const pb = boosted(p, bonus), vAfter = pv(boosted(p, bonus + loanAtEnd(kind, true))), keep = rO.filter((x) => x.id !== p.id);
+  const retBonus = pv(boosted(p, loanAtEnd(kind, false))) - pv(p);
   if (!smart) { // basique : valeur de marché uniquement
     return { gB: kind === "oblig" ? vAfter - price : 2, gO: kind === "oblig" ? price - pv(p) : kind === "option" ? retBonus * 0.6 + 1 : retBonus };
   }
@@ -2512,7 +2565,7 @@ function loanEval(game: any, r: any, uid: string, gps: any[], pl: any[]) {
   if (loanCount(game, owner, "lend") >= MAX_LOANS || loanCount(game, borrower, "borrow") >= MAX_LOANS) return { ok: false, why: "quota de prêts atteint" };
   const rO = pl.filter((x) => x.owner_id === owner), rB = pl.filter((x) => x.owner_id === borrower), keep = rO.filter((x) => x.id !== p.id);
   if (keep.length < BOT_MIN || !keep.some((x) => x.position === "GK") || rB.length >= MAX_SQUAD) return { ok: false, why: "effectif" };
-  const smart = smKey(game, r.id), bonus = game.phase === "mini" ? 1 : 2, price = Number(r.price) || 0;
+  const smart = smKey(game, r.id), bonus = loanDuring(r.kind), price = Number(r.price) || 0;
   if (uid === borrower ? balWorse(rB, [], [p]) : balWorse(rO, [p.id], [])) return { ok: false, why: "équilibre de l'effectif" };
   const Bg = gps.find((g) => g.user_id === borrower);
   if (uid === borrower && r.kind === "oblig" && Number(Bg.budget) - price < reserveOf(pl, uid, smart)) return { ok: false, why: "finances" };
@@ -2523,17 +2576,17 @@ function loanEval(game: any, r: any, uid: string, gps: any[], pl: any[]) {
 }
 function botLoanProposals(game: any, g: any, gps: any[], pl: any[], quota: number) {
   useLv(game, g.user_id);
-  const uid = g.user_id, mine = pl.filter((p) => p.owner_id === uid), bonus = game.phase === "mini" ? 1 : 2, out: any[] = [];
+  const uid = g.user_id, mine = pl.filter((p) => p.owner_id === uid), bonus = 2, out: any[] = [];
   const loaned = loanedIds(game), exiled = exileIds(game), reqs: any[] = game.state.loanReqs ?? [];
   const used = new Set<string>(reqs.filter((r) => r.from === uid).map((r) => r.pid).concat(((game.state.mini?.refused ?? []) as any[]).filter((r) => r.from === uid && r.loan).flatMap((r) => r.pids)));
   const ok = (p: any) => !loaned.has(p.id) && !exiled.has(p.id) && !p.banned && !used.has(p.id);
   const kinds = (v: number): [string, number][] => [["none", 0], ["option", Math.ceil(v * 1.3)], ["oblig", Math.ceil(v * 1.15)], ["oblig", Math.ceil(v * 1.4)]];
   const rsv = reserveOf(pl, uid, true);
   const tryDeal = (p: any, rO: any[], rB: any[], lend: boolean) => {
-    for (const [kind, price] of kinds(pv(boosted(p, bonus)))) {
+    for (const [kind, price] of kinds(pv(boosted(p, 1)))) {
       if (!lend && kind === "oblig" && Number(g.budget) - price < rsv) continue;
       if (lend ? balWorse(rO, [p.id], []) : balWorse(rB, [], [p])) return null;
-      const { gB, gO } = loanGains(p, kind, price, rO, rB, bonus, true), gMe = lend ? gO : gB, gThem = lend ? gB : gO;
+      const { gB, gO } = loanGains(p, kind, price, rO, rB, loanDuring(kind), true), gMe = lend ? gO : gB, gThem = lend ? gB : gO;
       if (gMe >= 1.5 && gThem >= gMe) return { kind, price };
     }
     return null;
@@ -2584,7 +2637,7 @@ function botInfoAnswer(game: any, uid: string, r: any, gps: any[], pl: any[]) {
     const o = { id: `info:${r.id}`, from: r.from, to: uid, give: { pids: [], money: m }, want: { pids: [p.id], money: 0 }, at: 0 };
     if (evalOffer(game, o, uid, gpsF, pl).ok) { sale = m; break; }
   }
-  const bonus = game.phase === "mini" ? 1 : 2, vb = pv(boosted(p, bonus));
+  const vb = pv(boosted(p, 2));
   const loan = (kind: string, prices: number[]) => { for (const f of prices) { const price = kind === "none" ? 0 : Math.max(1, Math.ceil(vb * f)); if (loanEval(game, { id: `info:${r.id}:${kind}`, from: r.from, owner: uid, to: uid, pid: p.id, kind, price, at: 0 }, uid, gpsF, pl).ok) return price; } return null; };
   const none = loan("none", [0]) !== null, option = loan("option", [1, 1.2, 1.5, 2]), oblig = loan("oblig", [1, 1.2, 1.5, 2]);
   if (sale == null && !none && option == null && oblig == null) return { unsellable: true };
@@ -2651,7 +2704,7 @@ function botMiniPlan(game: any, gps: any[], pl: any[], humansReady: boolean): an
     if (!mem.sold && sm(game) && Number(g.budget) < rsv && game.phase === "mercato") {
       mem.sold = true;
       const mine = pl.filter((p) => p.owner_id === uid), xi = new Set<string>(bestXI(mine)?.ids ?? []);
-      const s = mine.filter((p) => !xi.has(p.id) && !loanedIds(game).has(p.id) && p.position !== "GK").sort((a, b) => a.rating - b.rating)[0];
+      const s = mine.filter((p) => !xi.has(p.id) && !loanedIds(game).has(p.id) && !p.retiring && p.position !== "GK").sort((a, b) => a.rating - b.rating)[0];
       if (s && mine.length > BOT_MIN) { acts.push({ bot: uid, bodies: [{ action: "mini_sell", pids: [s.id] }] }); continue; }
     }
     // 5. terminé : seulement quand les humains ont fini (pour pouvoir répondre à leurs dernières offres)
@@ -3044,6 +3097,8 @@ async function handleInner(user: any, b: any, held: string[]) {
         visibility: (s.visibility === "private" ? "private" : "public") as string,
         roomName: "" as string,
         startAt: null as number | null, // salon public : date de début programmée (ms) — la partie ne peut pas être lancée avant
+        academy: s.academy !== false, // mode « Centre de formation »
+        retirees: s.retirees !== false, // mode « Retraités »
         solo: false as boolean, // partie solo : 1 humain contre 3 managers IA
         ai: null as string | null, // niveau de l'IA : weak | medium | strong | legend
       };

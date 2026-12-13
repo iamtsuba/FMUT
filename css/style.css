@@ -1134,3 +1134,7 @@ body.onhome main{height:calc(100vh - 56px);padding:16px 28px;box-sizing:border-b
 .acslot{display:inline-flex;align-items:center;justify-content:center;width:110px;height:150px;border:2px dashed #4a5a8a;border-radius:10px;color:#8a93a8;font-size:12px;margin:4px}
 .acpc{display:inline-block;cursor:grab}.acpc.dim{opacity:.45}
 td.sub-ok{color:#8fd9a8}td.sub-bad{color:#f0a0a0}
+/* Mode Retraités : dernière saison */
+.pcard.retiring{border-color:#8b8f99 !important;box-shadow:0 0 0 2px #8b8f99, 0 0 10px #8b8f9988;filter:grayscale(.55)}
+.pcard .retb{position:absolute;right:2px;bottom:2px;font-size:11px;background:#555c;border-radius:8px;padding:0 3px}
+label.chk{display:inline-flex;gap:6px;align-items:center;font-weight:400;cursor:pointer}

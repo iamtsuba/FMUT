@@ -121,8 +121,8 @@ Quand un manager choisit le Coaching pendant l'investissement (choix **gratuit, 
 - **Calendrier** : chaque manager affronte chacun des autres **une fois à l'aller**, puis **une fois au retour** (plus d'équipe fantôme). À 3 joueurs : aller J1-J2, J1-J3, J2-J3, puis retour dans le même ordre. Les matchs d'une même journée se jouent en parallèle.
 - **Spectateur** (nombre impair de managers) : le manager qui ne joue pas la journée est prêt d'office et assiste au match. **Une fois par match**, il clique sur un titulaire d'une des deux équipes : ce joueur gagne **+1** pour le reste de ce match (une fenêtre prévient tout le monde et nomme le manager). À son **prochain match**, ce même joueur aura **−1** (uniquement pour ce match).
 - **Mini-Mercato** (entre l'aller et le retour) : chaque manager peut proposer un joueur à **prix fixe** à tout le monde (le premier qui accepte l'achète) ou faire une offre d'**échange** à un manager précis : un ou plusieurs joueurs + de l'argent contre un ou plusieurs joueurs + de l'argent (acceptée ou refusée par le destinataire). Après un accord, chaque club garde 11 à 22 joueurs dont un gardien, et personne n'est dans le rouge. Les matchs retour commencent quand tous les managers ont cliqué sur « J'ai terminé ». Sur l'accueil, deux boutons fixes : **Entrer dans le Mini Mercato** (ouvre une grande fenêtre) et **Terminer le Mini Mercato**. La fenêtre : à gauche (1/4) le marché des transferts (bouton coloré = vert vente, orange prêt + obligation, jaune prêt + option, bleu clair prêt simple) ; au centre (2/4) mon équipe en haut et les équipes adverses en bas ; à droite (1/4) l'offre construite selon la sélection (vente, achat, prêt, échange) puis les offres reçues et faites.
-- **Mercato** (intersaison, étape 8) : même écran que le Mini-Mercato (ventes, échanges, prêts), avec **+2** à la note d'un joueur prêté. Il précède le **Dernier jour du mercato** (étape 9) puis la **Saison** (étape 10).
-- **Prêts** (Mini-Mercato, **3 joueurs prêtés et 3 joueurs empruntés au maximum par saison et par manager**, comptés séparément) : un manager demande un joueur d'un autre en prêt pour la saison (au Mini-Mercato, le propriétaire peut aussi proposer son joueur en prêt à un manager ou à tout le marché), sans option, avec option ou avec obligation d'achat (prix proposé par le demandeur). Si le propriétaire accepte, le joueur gagne **+2** (+1 en Mini-Mercato). En fin de saison : sans option il rentre ; obligation = achat automatique (sinon retour) ; option = l'emprunteur choisit. Un joueur qui rentre regagne **+2** (+1). Un joueur prêté ne peut être ni vendu ni échangé. Note max 10.
+- **Mercato** (intersaison, étape 8) : même écran que le Mini-Mercato (ventes, échanges, prêts), avec les mêmes bonus de prêt qu'au Mini-Mercato. Il précède le **Dernier jour du mercato** (étape 9) puis la **Saison** (étape 10).
+- **Prêts** (Mini-Mercato, **3 joueurs prêtés et 3 joueurs empruntés au maximum par saison et par manager**, comptés séparément) : un manager demande un joueur d'un autre en prêt pour la saison (au Mini-Mercato, le propriétaire peut aussi proposer son joueur en prêt à un manager ou à tout le marché), sans option, avec option ou avec obligation d'achat (prix proposé par le demandeur). Si le propriétaire accepte, le joueur gagne **+2** (prêt simple) ou **+1** (option / obligation). En fin de saison : sans option il rentre ; obligation = achat automatique (sinon retour) ; option = l'emprunteur choisit. Au retour : prêt simple **+0** ; option non levée **+2** ; option levée **+1** (le joueur reste) ; obligation **+2**. Un joueur prêté ne peut être ni vendu ni échangé. Note max 10.
 
 
 ## Page « Règles » dans le jeu
@@ -162,7 +162,7 @@ Le prix de base d'un joueur dépend de sa note. Mais dès qu'un joueur est vendu
 
 ## Nouveautés (mise à jour des règles)
 
-- **Prêts** : 3 joueurs prêtés et 3 empruntés maximum par saison et par manager (comptés séparément). Bonus de note : +2 pendant le prêt et +2 au retour au Mercato ; +1 et +1 au Mini-Mercato.
+- **Prêts** : 3 joueurs prêtés et 3 empruntés maximum par saison et par manager (comptés séparément). Bonus de note (Mercato et Mini-Mercato) : prêt simple +2 puis +0 au retour ; option +1 puis +1 (levée) ou +2 (rendu) ; obligation +1 puis +2.
 - **Mercato / Mini-Mercato** : même écran (vente, échange, prêt). Le journal distingue toujours les deux.
 - **Contre-offre** (bouton ↔) : sur une offre reçue où l'argent n'est que d'un seul côté, on peut proposer un autre montant ; elle remplace l'offre d'origine.
 - **Game Changer** : 20 cartes. Jouable une fois ; sinon déclenchée d'office au dernier appel du poste concerné (ou dernier appel doublé). Les cartes du gardien se déclenchent dès que le gardien défend.
@@ -170,3 +170,9 @@ Le prix de base d'un joueur dépend de sa note. Mais dès qu'un joueur est vendu
 - **Hors de son poste** : la note prend la couleur du poste occupé, entourée de la couleur du poste d'origine.
 - **« Modifier mes choix »** n'est plus possible une fois que tous les managers ont validé.
 - **Salons** : 3 salons ouverts et 15 parties non terminées max par hôte ; 5 mots de passe erronés = blocage 10 min ; chat limité à 500 caractères.
+
+
+## Modes optionnels (choisis à la création)
+- **Centre de formation** : voir la section dédiée (investissement à 4 niveaux, phase entre Recrutement et Investissements).
+- **Retraités** : à partir de la saison 3, 1 ou 2 joueurs par équipe jouent leur dernière saison (+2, contour gris, invendables au club fantôme mais prêtables et vendables à un manager). En fin de saison ils quittent leur club ; la carte revient en jeu « NOM JR » avec note ÷ 3 (arrondie au plus bas), accessible uniquement via le centre de formation.
+- Les parties déjà en cours ont les deux modes activés.
