@@ -1375,7 +1375,7 @@ function scoutReport() {
   const f = side?.formation, F = f && FORMS[f];
   let pitch = `<p class="muted small">Pas encore de match joué : formation inconnue.</p>`;
   if (lu && F) {
-    const tok = (p, line, i, n) => { const { x, y } = slotXY(line, i, n, EDIT_X, f); return `<div class="tok" style="left:${x}%;top:${y}%">${pcard(p, { size: "tiny", owner_id: opp, eff: p.eff })}</div>`; };
+    const tok = (p, line, i, n) => { const { x, y } = slotXY(line, i, n, EDIT_X, f); return `<div class="tok" data-lk="E:${LK(line, i)}" style="left:${x}%;top:${y}%">${pcard(p, { size: "tiny", owner_id: opp, eff: p.eff })}</div>`; };
     pitch = `<div class="pitch srpitch">${pitchLines()}${linksSvg(lu, f, EDIT_X, false, "E")}${[tok(lu.gk, "gk", 0, 1), ...lu.def.map((p, i) => tok(p, "def", i, lu.def.length)), ...lu.mid.map((p, i) => tok(p, "mid", i, lu.mid.length)), ...lu.att.map((p, i) => tok(p, "att", i, lu.att.length))].join("")}</div><p class="muted small">Dernière composition (S${lm.season} J${lm.round}) : <b>${esc(f)}</b>${side.tactic && TACTICS[side.tactic] ? ` · ${TACTICS[side.tactic].ico} ${esc(TACTICS[side.tactic].name)}` : ""}</p>`;
   }
   const top3 = pl.filter((p) => p.owner_id === opp).sort((a, b) => b.rating - a.rating).slice(0, 3);
@@ -2752,7 +2752,12 @@ document.addEventListener("mouseover", (e) => {
       dr.classList.add("zblur");
       z.className = "pz"; z.style.cssText = `left:${r.left + (r.width - w) / 2}px;top:${top + (bot - top - h) / 2}px;width:${w}px;height:${h}px;font-size:${Math.min(w * 0.075, h / 18.7)}px`;
     }
-    const sc = !tk && !fm && !mm && !dr && (S.G?.game.phase === "scouting" || S.G?.game.phase === "deadline" || S.view.tab === "squad") && !c.closest(".pop") && document.querySelector(".lside .clubcard"); // Recrutement : carte agrandie dans la colonne de gauche, à la place des bâtiments
+    const rp = !tk && !fm && !mm && !dr && c.closest(".scout") && document.querySelector(".scout .srcol:nth-child(3)"); // Rapport adversaire : carte agrandie dans la colonne de droite, sans flou
+    if (rp) {
+      const r = rp.getBoundingClientRect(), sr = document.querySelector(".scout").getBoundingClientRect(), top = sr.top + 8, hh = sr.height - 16, w = Math.min(r.width, hh / 1.4), h = w * 1.4;
+      z.className = "pz"; z.style.cssText = `left:${r.left + (r.width - w) / 2}px;top:${top + (hh - h) / 2}px;width:${w}px;height:${h}px;font-size:${Math.min(w * 0.075, h / 18.7)}px`;
+    }
+    const sc = !tk && !fm && !mm && !dr && !rp && (S.G?.game.phase === "scouting" || S.G?.game.phase === "deadline" || S.view.tab === "squad") && !c.closest(".pop") && document.querySelector(".lside .clubcard"); // Recrutement : carte agrandie dans la colonne de gauche, à la place des bâtiments
     if (sc) {
       const cr = sc.getBoundingClientRect(), bc = [...document.querySelectorAll(".lside .bcard")], w = cr.width;
       const top = bc.length ? bc[0].getBoundingClientRect().top : cr.bottom + 10, h = bc.length ? bc[bc.length - 1].getBoundingClientRect().bottom - top : Math.min(w * 1.4, 420);
