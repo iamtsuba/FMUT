@@ -968,6 +968,11 @@ function financePanel() {
   }
   if (g.ready) return waitBox();
   const rk = ls?.ranking || [], per = F.per?.[UID()];
+  // Ventes / achats de joueurs de l'intersaison (journal des opérations), hors stade et salaires
+  const ops = per ? (S.G.led || []).filter((x) => x.user_id === UID() && x.season === S.G.game.season && x.phase === "finance" && !/^(Recettes du stade|Salaires des joueurs)/.test(x.label)).map((x) => ({ label: x.label, amount: Number(x.amount) })).reverse() : [];
+  if (per) { const rest = r2n(Number(per.after ?? me().budget) - per.before - per.prize - per.stadium + (per.paid ?? per.wages) - ops.reduce((t, o) => t + o.amount, 0)); if (Math.abs(rest) > 0.001) ops.push({ label: "Autres ventes / achats de joueurs", amount: rest }); }
+  const opsTot = ops.reduce((t, o) => t + o.amount, 0);
+  const loanN = per ? Object.values(F.loanPay || {}).filter((l) => l.borrower === UID()).length - Object.entries(F.loanPay || {}).filter(([pid, l]) => l.borrower === UID() && S.G.pl.find((p) => p.id === pid)?.owner_id === UID()).length : 0;
   return `<div class="card"><h2>🏁 Classement final de la saison ${ls?.season ?? ""}</h2>
     <table><tr><th>#</th><th>Club</th><th>Points</th><th>Buts +/−</th><th>Gloire</th><th>Prime</th><th>Carte Staff</th></tr>
     ${rk.map((r) => { const c = gpOf(r.uid); return `<tr class="${r.uid === UID() ? "me" : ""}"><td><b>${r.rank}</b>${r.rank === 1 ? " 🏆" : ""}</td><td><span class="dot" style="background:${esc(c?.color)}"></span>${esc(c?.club_name)}</td><td>${r.pts}</td><td>${r.gf} / ${r.ga}</td><td><b class="ok">+${r.gloireGain}</b></td><td><b class="ok">+${r.prize ?? 0} M€</b></td><td>${r.captain ? `🎖️ Capitaine +${r.captain}` : "—"}</td></tr>`; }).join("")}</table></div>
@@ -975,9 +980,10 @@ function financePanel() {
       <tr><td>Budget avant la fin de saison</td><td class="right">${M(per.before)} M€</td></tr>
       <tr><td>+ Prime de classement</td><td class="right ok">+${M(per.prize)} M€</td></tr>
       <tr><td>+ Stade (niveau ${g.lvl_stadium})</td><td class="right ok">+${M(per.stadium)} M€</td></tr>
-      ${Math.abs(per.other || 0) > 0.001 ? `<tr><td>${per.other > 0 ? "+" : "−"} Ventes et achats de joueurs (prêts, options, ventes forcées)</td><td class="right ${per.other > 0 ? "ok" : "bad"}">${per.other > 0 ? "+" : "−"}${M(Math.abs(per.other))} M€</td></tr>` : ""}
-      <tr><td>− Salaires (${per.squadSize} joueurs)</td><td class="right bad">−${M(per.paid ?? per.wages)} M€</td></tr>
-      ${per.loanWages ? `<tr><td class="muted">dont ${M(per.loanWages)} M€ pour les joueurs prêtés la saison passée</td><td></td></tr>` : ""}
+      <tr><td>− Salaires</td><td class="right bad">−${M(per.paid ?? per.wages)} M€</td></tr>
+      <tr><td class="muted">&nbsp;&nbsp;• Joueurs (${per.squadSize})</td><td class="right bad">−${M((per.paid ?? per.wages) - (per.loanWages || 0))} M€</td></tr>
+      <tr><td class="muted">&nbsp;&nbsp;• Joueurs prêtés la saison passée (${loanN})</td><td class="right ${per.loanWages ? "bad" : "muted"}">${per.loanWages ? "−" : ""}${M(per.loanWages || 0)} M€</td></tr>
+      ${ops.length ? `<tr><td>${opsTot > 0 ? "+" : "−"} Ventes et achats de joueurs</td><td class="right ${opsTot > 0 ? "ok" : "bad"}">${opsTot > 0 ? "+" : "−"}${M(Math.abs(opsTot))} M€</td></tr>${ops.map((o) => `<tr><td class="muted">&nbsp;&nbsp;• ${esc(o.label)}</td><td class="right ${o.amount > 0 ? "ok" : "bad"}">${o.amount > 0 ? "+" : "−"}${M(Math.abs(o.amount))} M€</td></tr>`).join("")}` : ""}
       <tr><td><b>Nouveau budget</b></td><td class="right"><b style="font-size:20px">${M(per.after)} M€</b></td></tr></table>
       ${per.captain ? `<p>🎖️ Tu as gagné une carte <b>Capitaine +${per.captain}</b> : elle donne +${per.captain} à un joueur de ton choix pour chaque match de la saison à venir.</p>` : ""}</div>` : ""}
     <div class="actbar">${readyBtn("Continuer vers l'intersaison")} ${hostForce()}</div>`;
@@ -1303,6 +1309,7 @@ function staffBox(g) {
     <div class="staffs">${inv.map((c) => `<div class="staff on"><div class="sn">${esc(c.name)}</div><div class="sr">${esc(c.role)}</div><div class="sx">${esc(c.text)}</div></div>`).join("")}</div></div>`;
 }
 const PH_LAB = { lobby: "Départ", order: "Ordre", draft: "Draft", finance: "Finances", training: "Entraînement", scouting: "Recrutement", academy: "Centre de formation", invest: "Investissements", mercato: "Mercato", deadline: "Dernier jour", mini: "Mini-Mercato", match: "Saison" };
+const r2n = (v) => Math.round(v * 100) / 100;
 function budgetPanel() {
   const g = me(), rows = (S.G.led || []).filter((x) => x.user_id === UID());
   const seasons = [...new Set(rows.map((x) => x.season))].sort((a, b) => b - a);
