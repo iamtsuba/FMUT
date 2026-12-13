@@ -1415,10 +1415,57 @@ function matchEditor(locked = false) {
     <div class="actbar">${locked ? `<span class="muted small">🔒 Choix validés : clique sur « Modifier mes choix » (en haut) pour les changer.</span>` : game.phase === "match" ? readyBtn("3 · Valider ma composition", !valid || staffTotal() > Number(g.budget)) : `<span class="muted small">Composition préparée : tu la valideras avant ton prochain match.</span>`} ${valid ? "" : `<span class="bad small"> Il faut 11 joueurs différents sur le terrain.</span>`}</div>`;
 }
 
+// ---------- Temps forts de fin de partie (animation plein écran, hors cycle de rendu) ----------
+const HL = { list: null, loading: false, seen: {}, idx: 0, timer: null, raf: 0, key: "" };
+async function hlLoad() {
+  if (HL.list || HL.loading) return HL.list;
+  HL.loading = true;
+  try { HL.list = (await api({ action: "highlights", gameId: S.G.game.id })).highlights || []; } catch (e) { HL.list = []; }
+  HL.loading = false; return HL.list;
+}
+function hlAuto() {
+  const gid = S.G?.game?.id;
+  if (!gid || S.G.game.phase !== "finished" || HL.seen[gid] || document.getElementById("hlroot")) return;
+  HL.seen[gid] = true; hlOpen();
+}
+async function hlOpen() {
+  HL.key = S.G.game.id; const list = await hlLoad();
+  if (!list.length) return toast("Pas encore de statistiques à afficher.", true);
+  document.getElementById("hlroot")?.remove();
+  const w = gpOf(S.G.game.state.winner);
+  HL.slides = [{ intro: true }, ...list, { outro: true, w }];
+  const root = document.createElement("div"); root.id = "hlroot"; document.body.appendChild(root);
+  root.addEventListener("click", (e) => { const a = e.target.closest("[data-hl]")?.dataset.hl; if (a === "close") hlClose(); else if (a === "prev") hlShow(HL.idx - 1); else hlShow(HL.idx + 1); });
+  hlShow(0);
+}
+function hlClose() { clearTimeout(HL.timer); cancelAnimationFrame(HL.raf); document.getElementById("hlroot")?.remove(); }
+function hlShow(i) {
+  const root = document.getElementById("hlroot"); if (!root) return;
+  clearTimeout(HL.timer); cancelAnimationFrame(HL.raf);
+  if (i >= HL.slides.length) return hlClose();
+  HL.idx = Math.max(0, i); const s = HL.slides[HL.idx], n = HL.slides.length, last = HL.idx === n - 1;
+  const col = s.winner?.color || s.w?.color || "#4f8cff";
+  let body;
+  if (s.intro) body = `<div class="hl-ico">🎬</div><h1>Les grands moments de la partie</h1><p class="hl-sub">Toutes saisons confondues</p>`;
+  else if (s.outro) body = `<div class="hl-ico">🏆</div><h1>Vainqueur : ${esc(s.w?.club || "")}</h1><p class="hl-sub">${esc(s.w?.display_name || "")} remporte la partie !</p>`;
+  else body = `<div class="hl-ico">${s.ico}</div><h2>${esc(s.title)}</h2>
+      <div class="hl-win" style="--c:${esc(col)}">${s.player ? `<div class="hl-pl">${esc(s.player)}</div>` : ""}<div class="hl-club">${esc(s.winner.club)}</div>${s.winner.manager ? `<div class="hl-mgr">${esc(s.winner.manager)}</div>` : ""}</div>
+      <div class="hl-num"><span id="hlnum" data-to="${esc(s.value)}">0</span> <small>${esc(s.unit)}</small></div>
+      <div class="hl-rank">${s.rank.map((r, k) => `<div class="hl-r" style="animation-delay:${1.4 + k * 0.35}s"><b>${k + 1}.</b> ${esc(r.player ? `${r.player} (${r.club})` : r.club)} <span>${esc(r.value)}</span></div>`).join("")}</div>`;
+  root.innerHTML = `<div class="hl-back" style="--c:${esc(col)}"><div class="hl-bar"><i style="animation-duration:${s.intro || s.outro ? 4.5 : 8}s"></i></div>
+    <div class="hl-top"><span>${HL.idx + 1} / ${n}</span><button data-hl="close">✕ Passer</button></div>
+    <div class="hl-card" key="${HL.idx}">${body}</div>
+    <div class="hl-nav"><button data-hl="prev" ${HL.idx ? "" : "disabled"}>◀</button><button class="primary" data-hl="${last ? "close" : "next"}">${last ? "Terminer" : "Suivant ▶"}</button></div></div>`;
+  const el = document.getElementById("hlnum");
+  if (el) { const to = parseFloat(el.dataset.to), dec = String(el.dataset.to).includes(".") ? 1 : 0, t0 = performance.now(); const step = (t) => { const k = Math.min(1, (t - t0) / 1200); el.textContent = (to * (1 - Math.pow(1 - k, 3))).toFixed(dec); if (k < 1) HL.raf = requestAnimationFrame(step); else el.textContent = el.dataset.to; }; HL.raf = requestAnimationFrame(step); }
+  if (!last) HL.timer = setTimeout(() => hlShow(HL.idx + 1), (s.intro || s.outro ? 4.5 : 8) * 1000);
+}
+
 function finishedPanel() {
   const w = gpOf(S.G.game.state.winner);
+  setTimeout(hlAuto, 600);
   return `<div class="card center"><h2 style="font-size:32px">🏆 ${esc(w?.club_name)}</h2><p style="font-size:20px">${esc(w?.display_name)} remporte Football Manager Ultimate Team (FMUT) !</p>
-    <p class="muted">${w?.gloire} points de gloire · ${w?.titles} titre(s)</p></div>` + resultsPanel();
+    <p class="muted">${w?.gloire} points de gloire · ${w?.titles} titre(s)</p><p><button class="primary" data-act="hlopen">🎬 Revoir les temps forts de la partie</button></p></div>` + resultsPanel();
 }
 
 // ======================================================================
@@ -2246,6 +2293,7 @@ const A = {
     const r = await api({ action: "join_game", code: jp.code, clubName: val("jp-club") });
     S.view.jp = null; location.hash = "#/game/" + r.gameId; render();
   }),
+  hlopen: () => hlOpen(),
   adminopen: () => { S.view.set = false; S.view.admin = true; S.admin ||= { pw: "", ok: false, tab: "users", users: null, err: "", busy: false }; render(); },
   adminclose: () => { S.view.admin = false; if (S.admin) { S.admin.pw = ""; S.admin.ok = false; S.admin.users = null; } render(); },
   adminlogin: () => { const A = S.admin; A.pw = document.getElementById("admin-pw")?.value || ""; A.busy = true; A.err = ""; render(); adminLoad(); },

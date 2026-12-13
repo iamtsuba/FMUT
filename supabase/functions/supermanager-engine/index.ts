@@ -432,6 +432,76 @@ async function genYouth(game: any, lo: number, hi: number, used: Set<string>): P
   }
   return genPlayer(game.id, pickOne(poss), used, lo + rnd(hi - lo + 1), false);
 }
+// ---------- Temps forts de la partie (fin de partie) ----------
+async function computeHighlights(gameId: string) {
+  const gps = (await must(admin.from(T.gp).select("user_id,club_name,display_name,color").eq("game_id", gameId))) as any[];
+  const byUid = new Map(gps.map((g) => [g.user_id, g])), byClub = new Map(gps.map((g) => [g.club_name, g]));
+  const who = (g: any) => (g ? { club: g.club_name, manager: g.display_name, color: g.color } : { club: "—", manager: "" });
+  const matches = (await must(admin.from(T.ma).select("season,home_id,away_id,goals_home,goals_away,detail").eq("game_id", gameId))) as any[];
+  const logs = (await must(admin.from(T.log).select("text").eq("game_id", gameId).in("kind", ["match", "phase"]).limit(20000))) as any[];
+  const led = (await must(admin.from(T.led).select("user_id,label,amount").eq("game_id", gameId))) as any[];
+  const hist = (await must(admin.from("supermanager_pl_hist").select("player_id,owner_id").eq("game_id", gameId).limit(50000))) as any[];
+  const pls = (await must(admin.from(T.pl).select("id,name,is_star,owner_id").eq("game_id", gameId))) as any[];
+  const plById = new Map(pls.map((p) => [p.id, p]));
+  const tops = (m: Map<string, number>, n = 3) => [...m.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, n);
+  const inc = (m: Map<string, number>, k: string, v = 1) => m.set(k, (m.get(k) ?? 0) + v);
+  const gf = new Map<string, number>(), ga = new Map<string, number>();
+  for (const m of matches) { if (!byUid.has(m.home_id) || !byUid.has(m.away_id)) continue; inc(gf, m.home_id, m.goals_home); inc(gf, m.away_id, m.goals_away); inc(ga, m.home_id, m.goals_away); inc(ga, m.away_id, m.goals_home); }
+  const spent = new Map<string, number>();
+  for (const l of led) if (Number(l.amount) < 0 && byUid.has(l.user_id)) inc(spent, l.user_id, -Number(l.amount));
+  const owners = new Map<string, Set<string>>();
+  for (const h of hist) if (h.owner_id && byUid.has(h.owner_id)) { if (!owners.has(h.owner_id)) owners.set(h.owner_id, new Set()); owners.get(h.owner_id)!.add(h.player_id); }
+  const nPl = new Map<string, number>([...owners.entries()].map(([k, v]) => [k, v.size]));
+  const d1 = new Map<string, number>(), inj = new Map<string, number>(), red = new Map<string, number>();
+  for (const l of logs) {
+    const t = String(l.text);
+    let m = /^🎲 (.+) \(dé 1\) :/.exec(t); if (m && byClub.has(m[1])) inc(d1, byClub.get(m[1]).user_id);
+    m = /^(?:🩹 blessure légère|🚑 blessure grave[^:]*) : .+ \((.+)\) quitte la partie/.exec(t); if (m && byClub.has(m[1])) inc(inj, byClub.get(m[1]).user_id);
+    m = /^🟥 carton rouge[^:]*: .+ \((.+)\) quitte la partie/.exec(t); if (m && byClub.has(m[1])) inc(red, byClub.get(m[1]).user_id);
+  }
+  const played = new Map<string, number>(), seasonsOf = new Map<string, Set<number>>(), lastClub = new Map<string, string>();
+  for (const m of [...matches].sort((a, b) => a.season - b.season)) {
+    for (const side of ["a", "b"]) {
+      const S = m.detail?.[side]; if (!S?.lineup) continue;
+      const lu = S.lineup, ids = [lu.gk, ...(lu.def ?? []), ...(lu.mid ?? []), ...(lu.att ?? [])].filter(Boolean).map((x: any) => x.id);
+      for (const id of new Set<string>(ids)) { inc(played, id); if (!seasonsOf.has(id)) seasonsOf.set(id, new Set()); seasonsOf.get(id)!.add(m.season); lastClub.set(id, S.name); }
+    }
+  }
+  const starSeasons = new Map<string, number>(), starOf = [...seasonsOf.entries()].filter(([id]) => plById.get(id)?.is_star);
+  for (const [id, set] of starOf) starSeasons.set(id, set.size);
+  const priceM = new Map<string, { v: number; uid: string; name: string }>();
+  for (const l of led) {
+    const a = Number(l.amount); if (a >= 0 || !byUid.has(l.user_id)) continue;
+    const lab = String(l.label); if (lab.includes(" / ") || /Entraînement|Salaires|Investissement|Staff/.test(lab)) continue;
+    const m = /(?:reçoit |levée : |Recrutement[^:]*: |Dernier jour[^:]*: |Coup de pouce[^:]*: )(.+?)\s*(?:\(\d+\))?\s*$/.exec(lab); if (!m) continue;
+    const nm = m[1].trim(), cur = priceM.get(nm);
+    if (!cur || -a > cur.v) priceM.set(nm, { v: -a, uid: l.user_id, name: nm });
+  }
+  const mgr = (m: Map<string, number>, key: string, ico: string, title: string, unit: string, fmt?: (v: number) => string) => {
+    const t = tops(m); if (!t.length) return null;
+    return { key, ico, title, unit, winner: who(byUid.get(t[0][0])), value: fmt ? fmt(t[0][1]) : String(t[0][1]), rank: t.map(([id, v]) => ({ ...who(byUid.get(id)), value: fmt ? fmt(v) : String(v) })) };
+  };
+  const out: any[] = [
+    mgr(ga, "ga", "🥅", "La défense passoire", "buts encaissés"),
+    mgr(gf, "gf", "⚽", "La meilleure attaque", "buts marqués"),
+    mgr(spent, "spent", "💸", "Le plus dépensier", "M€ dépensés", (v) => String(Math.round(v * 10) / 10)),
+    mgr(nPl, "players", "👥", "Le plus de joueurs différents", "joueurs"),
+    mgr(d1, "d1", "🎲", "Le roi du dé n°1", "lancers"),
+    mgr(inj, "inj", "🚑", "L'infirmerie pleine", "blessures (légères + graves)"),
+    mgr(red, "red", "🟥", "Le plus de cartons rouges", "cartons rouges"),
+  ];
+  const pl = (key: string, ico: string, title: string, unit: string, m: Map<string, number>, extra?: (id: string) => string) => {
+    const t = tops(m); if (!t.length) return null;
+    const row = (id: string, v: number) => ({ club: lastClub.get(id) ?? "—", manager: "", player: plById.get(id)?.name ?? "?", value: String(v), extra: extra?.(id) ?? "" });
+    const w = row(t[0][0], t[0][1]);
+    return { key, ico, title, unit, winner: { club: w.club, manager: "", color: byClub.get(w.club)?.color }, player: w.player, value: w.value, extra: w.extra, rank: t.map(([id, v]) => row(id, v)) };
+  };
+  out.push(pl("star", "⭐", "Le joueur star le plus fidèle", "saisons jouées", starSeasons));
+  const pt = [...priceM.values()].sort((a, b) => b.v - a.v).slice(0, 3);
+  out.push(pt.length ? { key: "price", ico: "💰", title: "Le joueur bankroll", unit: "M€", winner: who(byUid.get(pt[0].uid)), player: pt[0].name, value: String(pt[0].v), rank: pt.map((x) => ({ ...who(byUid.get(x.uid)), player: x.name, value: String(x.v) })) } : null);
+  out.push(pl("matches", "🏟️", "Le joueur qui a le plus joué", "matchs joués", played));
+  return out.filter(Boolean);
+}
 // ---------- Mode Retraités ----------
 // À partir de la saison 3 : 1 ou 2 joueurs par équipe jouent leur dernière saison (+2, contour gris, invendables au club fantôme)
 async function retireMark(game: any) {
@@ -3078,6 +3148,12 @@ async function handleInner(user: any, b: any, held: string[]) {
   switch (b.action) {
     case "time": return { now: Date.now() };
     case "get_profile": return { pseudo: await myPseudo(user.id) };
+    case "highlights": {
+      const gid = String(b.gameId ?? "");
+      const { data: me } = await admin.from(T.gp).select("user_id").eq("game_id", gid).eq("user_id", user.id).maybeSingle();
+      if (!me) fail("Tu ne participes pas à cette partie.");
+      return { highlights: await computeHighlights(gid) };
+    }
     case "ping": { await admin.from("supermanager_presence").upsert({ user_id: user.id, last_seen: new Date().toISOString() }); return { ok: true }; }
     case "admin_users": { // Admin Mode : mot de passe vérifié côté base (hash bcrypt), jamais stocké en clair
       const { data: ok } = await admin.rpc("supermanager_admin_check", { p: String(b.password ?? "") });

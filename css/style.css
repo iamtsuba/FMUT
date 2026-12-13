@@ -1154,3 +1154,19 @@ label.chk{display:inline-flex;gap:6px;align-items:center;font-weight:400;cursor:
 .admmain{flex:1;padding:24px;overflow:auto}
 .admtab{width:100%;border-collapse:collapse}.admtab th,.admtab td{text-align:left;padding:8px 10px;border-bottom:1px solid #26305a}
 .odot{display:inline-block;width:12px;height:12px;border-radius:50%}.odot.on{background:#2fb344;box-shadow:0 0 6px #2fb344}.odot.off{background:#e5484d}
+/* Temps forts de fin de partie */
+#hlroot{position:fixed;inset:0;z-index:3000}
+.hl-back{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--c) 45%,#0b1020) 0%,#0b1020 70%);color:#fff;text-align:center;padding:20px;overflow:auto}
+.hl-bar{position:absolute;top:0;left:0;right:0;height:4px;background:#fff2}.hl-bar i{display:block;height:100%;background:#fff;animation:hlbar linear forwards}
+@keyframes hlbar{from{width:0}to{width:100%}}
+.hl-top{position:absolute;top:14px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;opacity:.85}
+.hl-card{display:flex;flex-direction:column;align-items:center;gap:12px;max-width:640px;animation:hlin .6s ease both}
+@keyframes hlin{from{opacity:0;transform:translateY(30px) scale(.94)}to{opacity:1;transform:none}}
+.hl-ico{font-size:84px;animation:hlpop .8s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes hlpop{from{transform:scale(0) rotate(-40deg)}to{transform:none}}
+.hl-card h1{font-size:34px;margin:0}.hl-card h2{font-size:26px;margin:0;opacity:.95}.hl-sub{opacity:.8;font-size:18px;margin:0}
+.hl-win{margin-top:6px;padding:12px 26px;border-radius:16px;border:2px solid var(--c);background:#0006;animation:hlin .7s .5s ease both}
+.hl-club{font-size:30px;font-weight:800;color:#fff;text-shadow:0 0 14px var(--c)}.hl-pl{font-size:22px;font-weight:700;color:#ffe08a}.hl-mgr{opacity:.75}
+.hl-num{font-size:64px;font-weight:900;line-height:1;animation:hlin .7s .8s ease both}.hl-num small{font-size:20px;font-weight:600;opacity:.8}
+.hl-rank{display:flex;flex-direction:column;gap:4px;font-size:15px;opacity:.9}.hl-r{animation:hlin .5s ease both}.hl-r span{margin-left:8px;font-weight:700;color:#ffe08a}
+.hl-nav{display:flex;gap:12px;margin-top:10px}
