@@ -1405,7 +1405,7 @@ function presetBox() {
   return `<div class="card presets"><h2>💾 Mes compositions</h2>
     <div class="row presetnew"><input id="presetName" maxlength="24" placeholder="Nom (ex. ASSE)" value="${esc(S.ui.presetName || "")}"><button class="ok" data-act="presetsave">Enregistrer</button></div>
     <p class="muted small">Enregistre la formation, les 11 joueurs, la tactique et le capitaine actuels sous ce nom. Un nom déjà utilisé est remplacé.</p>
-    ${list.length ? list.map((p) => `<div class="presetrow"><div class="grow"><b>${esc(p.name)}</b> <span class="pill">${esc(p.formation)}</span></div><button data-act="presetload" data-id="${p.id}">Charger</button><button class="danger" data-act="presetdel" data-id="${p.id}" title="Supprimer">✕</button></div>`).join("") : `<p class="muted small">Aucune composition enregistrée.</p>`}</div>`;
+    ${list.length ? list.map((p) => `<div class="presetrow"><div class="grow"><b>${esc(p.name)}</b> <span class="pill">${esc(p.formation)}</span></div><button data-act="presetload" data-id="${p.id}">Charger</button><button data-act="presetover" data-id="${p.id}" title="Enregistrer la composition actuelle par-dessus « ${esc(p.name)} »">💾</button><button class="danger" data-act="presetdel" data-id="${p.id}" title="Supprimer">✕</button></div>`).join("") : `<p class="muted small">Aucune composition enregistrée.</p>`}</div>`;
 }
 function matchEditor(locked = false) {
   const { game } = S.G, g = me();
@@ -2534,6 +2534,12 @@ const A = {
     if (error) return toast("Enregistrement impossible : " + error.message, true);
     S.G.pre = [...(S.G.pre || []).filter((p) => p.id !== data.id), data]; S.ui.presetName = ""; toast(`Composition « ${name} » enregistrée ✓`); render();
   }),
+  presetover: (el) => { const p = (S.G.pre || []).find((x) => x.id === el.dataset.id); if (!p) return; askConfirm(`Remplacer la composition « ${p.name} » par la composition actuelle ?`, "Remplacer").then((ok) => { if (!ok) return; run(async () => {
+    const L = S.ui.lineup, row = { game_id: S.G.game.id, user_id: UID(), name: p.name, formation: S.ui.formation, tactic: S.ui.tactic || "balance", captain: S.ui.captain || null, lineup: { gk: L.gk, def: [...L.def], mid: [...L.mid], att: [...L.att] } };
+    const { data, error } = await sb.from("supermanager_presets").upsert(row, { onConflict: "game_id,user_id,name" }).select().single();
+    if (error) return toast("Enregistrement impossible : " + error.message, true);
+    S.G.pre = [...(S.G.pre || []).filter((x) => x.id !== data.id), data]; toast(`Composition « ${p.name} » mise à jour ✓`); render();
+  }); }); },
   presetload: (el) => { const p = (S.G.pre || []).find((x) => x.id === el.dataset.id); if (!p || !FORMS[p.formation]) return; S.ui.formation = p.formation; S.ui.tactic = p.tactic || "balance"; S.ui.captain = p.captain || null; S.ui.lineup = keepLineup(p.lineup, myRoster(), p.formation); S.ui.selSlot = S.ui.selCard = null; toast(`Composition « ${p.name} » chargée (joueurs indisponibles remplacés).`); render(); },
   sqpick: (el) => { S.ui.sqSel = S.ui.sqSel === el.dataset.id ? null : el.dataset.id; render(); },
   presetdel: (el) => { const p = (S.G.pre || []).find((x) => x.id === el.dataset.id); if (!p) return; askConfirm(`Supprimer la composition « ${p.name} » ?`, "Supprimer").then((ok) => { if (!ok) return; run(async () => { await sb.from("supermanager_presets").delete().eq("id", p.id); S.G.pre = S.G.pre.filter((x) => x.id !== p.id); render(); }); }); },
