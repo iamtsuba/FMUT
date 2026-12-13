@@ -1355,14 +1355,52 @@ function calendarPanel() {
   const { game } = S.G;
   return `<div class="card"><h2>📅 Calendrier de la saison ${game.season}</h2>${game.state.schedule ? seasonTimeline() : `<p class="muted">Le calendrier sera publié au début de la saison.</p>`}</div>`;
 }
+// Rapport sur le prochain adversaire (Accueil, avant un match)
+function nextOpp() {
+  const { game } = S.G, pair = (game.state.schedule?.[game.round - 1] || []).find(([a, b]) => a === UID() || b === UID());
+  return pair ? (pair[0] === UID() ? pair[1] : pair[0]) : null;
+}
+function scoutReport() {
+  const { game, gps, ma, pl } = S.G, opp = nextOpp(), og = opp && gpOf(opp);
+  if (!og) return "";
+  const done = ma.filter((m) => !(m.season === game.season && m.round >= game.round)).sort((a, b) => b.id - a.id);
+  const of = (m, u) => m.home_id === u || m.away_id === u;
+  const nm = (u) => gpOf(u)?.club_name || "?";
+  const res = (m, u) => { const h = m.home_id === u, f = h ? m.goals_home : m.goals_away, a = h ? m.goals_away : m.goals_home, o = h ? m.away_id : m.home_id; return { f, a, o, k: f > a ? "V" : f < a ? "D" : "N" }; };
+  const KC = { V: "ok", N: "wait", D: "bad" };
+  const row = (m, u, vs) => { const r = res(m, u); return `<div class="srrow"><span class="pill ${KC[r.k]}">${r.k}</span><b>${r.f} - ${r.a}</b><span class="muted small">${vs ? "S" + m.season + " J" + m.round : "vs " + esc(nm(r.o))} </span></div>`; };
+  const last5 = done.filter((m) => of(m, opp)).slice(0, 5);
+  const h2h = done.filter((m) => of(m, opp) && of(m, UID())).slice(0, 5);
+  const lm = last5[0], side = lm && (lm.detail?.a?.uid === opp ? lm.detail.a : lm.detail?.b?.uid === opp ? lm.detail.b : null), lu = side?.lineup;
+  const f = side?.formation, F = f && FORMS[f];
+  let pitch = `<p class="muted small">Pas encore de match joué : formation inconnue.</p>`;
+  if (lu && F) {
+    const tok = (p, line, i, n) => { const { x, y } = slotXY(line, i, n, EDIT_X, f); return `<div class="tok" style="left:${x}%;top:${y}%">${pcard(p, { size: "tiny", owner_id: opp, eff: p.eff })}</div>`; };
+    pitch = `<div class="pitch srpitch">${pitchLines()}${[tok(lu.gk, "gk", 0, 1), ...lu.def.map((p, i) => tok(p, "def", i, lu.def.length)), ...lu.mid.map((p, i) => tok(p, "mid", i, lu.mid.length)), ...lu.att.map((p, i) => tok(p, "att", i, lu.att.length))].join("")}</div><p class="muted small">Dernière composition (S${lm.season} J${lm.round}) : <b>${esc(f)}</b>${side.tactic && TACTICS[side.tactic] ? ` · ${TACTICS[side.tactic].ico} ${esc(TACTICS[side.tactic].name)}` : ""}</p>`;
+  }
+  const top3 = pl.filter((p) => p.owner_id === opp).sort((a, b) => b.rating - a.rating).slice(0, 3);
+  const bs = [...gps].sort((a, b) => b.season_pts - a.season_pts || (b.season_gf - b.season_ga) - (a.season_gf - a.season_ga) || b.season_gf - a.season_gf), rs = bs.findIndex((g) => g.user_id === opp) + 1;
+  const ba = [...gps].sort((a, b) => b.gloire - a.gloire || b.titles - a.titles || Number(b.budget) - Number(a.budget)), ra = ba.findIndex((g) => g.user_id === opp) + 1;
+  const sup = (n) => (n === 1 ? "er" : "e");
+  return `<div class="card scout"><h2>🕵️ Rapport : <span class="dot" style="background:${esc(og.color)}"></span>${esc(og.club_name)} <span class="muted small">${esc(og.display_name || "")}</span></h2>
+    <div class="srgrid">
+      <div class="srcol srwide"><h3>Dernière formation</h3>${pitch}</div>
+      <div class="srcol"><h3>5 derniers résultats</h3>${last5.length ? last5.map((m) => row(m, opp)).join("") : `<p class="muted small">Aucun match.</p>`}
+        <h3 style="margin-top:12px">5 dernières confrontations</h3>${h2h.length ? h2h.map((m) => `<div class="srrow">${(() => { const r = res(m, UID()); return `<span class="pill ${KC[r.k]}">${r.k}</span><b>${r.f} - ${r.a}</b><span class="muted small">S${m.season} J${m.round} · vu de ton côté</span>`; })()}</div>`).join("") : `<p class="muted small">Jamais affrontés.</p>`}
+        <h3 style="margin-top:12px">Classements</h3>
+        <div class="srrow"><span class="pill">${rs}${sup(rs)}</span><span class="small">Saison ${game.season} · <b>${og.season_pts}</b> pts · diff ${sign(og.season_gf - og.season_ga)}</span></div>
+        <div class="srrow"><span class="pill">${ra}${sup(ra)}</span><span class="small">Gloire générale · <b>${og.gloire}</b> pts · ${og.titles} titre(s)</span></div></div>
+    </div>
+    <h3>⭐ Ses 3 meilleurs joueurs</h3><div class="cards nozoom srtop">${top3.map((p) => pcard(p, { size: "tiny" })).join("")}</div></div>`;
+}
 const resting = () => { const { game } = S.G; return game.phase === "match" && !(game.state.schedule?.[game.round - 1] || []).some(([a, b]) => a === UID() || b === UID()); };
 function matchStatus() {
   const { game } = S.G, g = me();
   if (resting()) return `<div class="card center"><h2>👀 Tu ne joues pas cette journée</h2><p class="muted">Tu assistes au match en spectateur.</p>${!g.ready && !game.state.live ? `<button class="ok" data-act="specsubmit">✅ Valider mes choix (spectateur)</button>` : ""}${game.state.live ? `<button class="ok" data-act="livereturn">👀 Regarder le match</button>` : `<p class="muted small">En attente du coup d'envoi…</p>`}</div>`;
   if (liveMine()) return `<div class="card center"><h2>⚽ Match en cours</h2><p class="muted">${liveMine().stage === "done" ? "Ton match est terminé. En attente des autres matchs de la journée…" : "Ton match se joue en direct."}</p><button class="ok" data-act="livereturn">Revenir au match</button></div>`;
-  if (g.ready) return waitBox();
+  if (g.ready) return waitBox() + scoutReport();
   return `<div class="card"><h2>⚽ Journée ${game.round} : prépare ton match</h2><p class="muted">Formation, composition, remplaçants et tactique se règlent dans la fenêtre « Formation » (panneau à gauche). Tout reste secret jusqu'au coup d'envoi.</p></div>
-    <div class="actbar"><button class="ok" data-act="openform">🏟️ Ouvrir ma formation</button></div>`;
+    ${scoutReport()}<div class="actbar"><button class="ok" data-act="openform">🏟️ Ouvrir ma formation</button></div>`;
 }
 function presetBox() {
   const list = (S.G.pre || []).filter((p) => p.user_id === UID());
