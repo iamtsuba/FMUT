@@ -1200,3 +1200,6 @@ label.chk{display:inline-flex;gap:6px;align-items:center;font-weight:400;cursor:
 @media(max-width:900px){.srgrid{grid-template-columns:1fr!important}}
 
 .presets .presetrow button[data-act="presetover"]{grid-area:o;padding:5px 8px}
+
+.hl-back{--c:#4f8cff}
+#contpop .hl-back{background:radial-gradient(circle at 50% 35%,#1d2a55 0%,#0b1020 75%)}

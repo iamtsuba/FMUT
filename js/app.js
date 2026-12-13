@@ -1460,16 +1460,17 @@ async function hlLoad() {
   if (HL.key !== S.G.game.id) { HL.list = null; HL.key = S.G.game.id; }
   if (HL.list || HL.loading) return HL.list;
   HL.loading = true;
-  try { HL.list = (await api({ action: "highlights", gameId: S.G.game.id })).highlights || []; } catch (e) { HL.list = []; }
+  try { HL.list = (await api({ action: "highlights", gameId: S.G.game.id })).highlights || []; if (!HL.list.length) HL.list = null; } catch (e) { HL.list = null; }
   HL.loading = false; return HL.list;
 }
 function hlAuto() {
   const gid = S.G?.game?.id;
   if (!gid || S.G.game.phase !== "finished" || document.getElementById("hlroot") || document.getElementById("contpop")) return;
   if (HL.seen[gid]) return;
+  if (V.open || S.hold || document.querySelector(".popback,.mv")) { if (!HL.wait) { HL.wait = true; setTimeout(() => { HL.wait = false; hlAuto(); }, 1200); } return; } // un écran de match est encore ouvert : on attend qu'il soit fermé
+  if (hlSeenGet(gid)) { HL.seen[gid] = true; contOpen(); return; } // animation déjà vue : seulement la question du solo, si elle est encore en attente
   HL.seen[gid] = true;
-  if (hlSeenGet(gid)) { contOpen(); return; } // animation déjà vue : seulement la question du solo, si elle est encore en attente
-  hlSeenSet(gid); hlOpen();
+  hlOpen().then((ok) => { if (ok) hlSeenSet(gid); else HL.seen[gid] = false; });
 }
 // Solo : après l'animation, proposer de continuer en doublant l'objectif de gloire
 function contOpen() {
@@ -1483,13 +1484,13 @@ function contOpen() {
 }
 async function hlOpen() {
   HL.key = S.G.game.id; const list = await hlLoad();
-  if (!list.length) return toast("Pas encore de statistiques à afficher.", true);
+  if (!list?.length) { toast("Pas encore de statistiques à afficher.", true); return false; }
   document.getElementById("hlroot")?.remove();
   const w = gpOf(S.G.game.state.winner);
   HL.slides = [{ intro: true }, ...list, { outro: true, w }];
   const root = document.createElement("div"); root.id = "hlroot"; document.body.appendChild(root);
   root.addEventListener("click", (e) => { const a = e.target.closest("[data-hl]")?.dataset.hl; if (a === "close") hlClose(); else if (a === "prev") hlShow(HL.idx - 1); else hlShow(HL.idx + 1); });
-  hlShow(0);
+  hlShow(0); return true;
 }
 function hlClose() { clearTimeout(HL.timer); cancelAnimationFrame(HL.raf); document.getElementById("hlroot")?.remove(); contOpen(); }
 function hlShow(i) {
