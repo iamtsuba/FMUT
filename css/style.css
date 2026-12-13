@@ -1175,3 +1175,8 @@ label.chk{display:inline-flex;gap:6px;align-items:center;font-weight:400;cursor:
 .hlc-h{font-weight:700;margin-bottom:6px}.hlc-p{color:#ffe08a;font-weight:700}.hlc-w{font-size:18px;font-weight:800}.hlc-v{font-size:28px;font-weight:900}.hlc-v small{font-size:13px;font-weight:500;opacity:.8}.hlc-r{font-size:12px;opacity:.75;margin-top:6px}
 #contpop{position:fixed;inset:0;z-index:3100}
 .tabs.sub{margin:0 0 10px}
+
+.hseg{display:inline-flex;float:right;margin:0 0 10px 12px;padding:3px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid var(--line,rgba(255,255,255,.12))}
+.homebox .hseg button{border:0;background:transparent;border-radius:999px;padding:4px 12px;font-size:12px;color:var(--muted,#9aa6c4)}
+.homebox .hseg button.on{background:rgba(255,255,255,.16);color:#fff}
+.hseg+table,.hseg+p{clear:both}
