@@ -981,9 +981,9 @@ function financePanel() {
       <tr><td>+ Prime de classement</td><td class="right ok">+${M(per.prize)} M€</td></tr>
       <tr><td>+ Stade (niveau ${g.lvl_stadium})</td><td class="right ok">+${M(per.stadium)} M€</td></tr>
       <tr><td>− Salaires</td><td class="right bad">−${M(per.paid ?? per.wages)} M€</td></tr>
-      <tr><td class="muted">&nbsp;&nbsp;• Joueurs (${per.squadSize})</td><td class="right bad">−${M((per.paid ?? per.wages) - (per.loanWages || 0))} M€</td></tr>
-      <tr><td class="muted">&nbsp;&nbsp;• Joueurs prêtés la saison passée (${loanN})</td><td class="right ${per.loanWages ? "bad" : "muted"}">${per.loanWages ? "−" : ""}${M(per.loanWages || 0)} M€</td></tr>
-      ${ops.length ? `<tr><td>${opsTot > 0 ? "+" : "−"} Ventes et achats de joueurs</td><td class="right ${opsTot > 0 ? "ok" : "bad"}">${opsTot > 0 ? "+" : "−"}${M(Math.abs(opsTot))} M€</td></tr>${ops.map((o) => `<tr><td class="muted">&nbsp;&nbsp;• ${esc(o.label)}</td><td class="right ${o.amount > 0 ? "ok" : "bad"}">${o.amount > 0 ? "+" : "−"}${M(Math.abs(o.amount))} M€</td></tr>`).join("")}` : ""}
+      <tr><td class="muted">&nbsp;&nbsp;• Joueurs (${per.squadSize})</td><td class="right sub-bad">−${M((per.paid ?? per.wages) - (per.loanWages || 0))} M€</td></tr>
+      <tr><td class="muted">&nbsp;&nbsp;• Joueurs prêtés la saison passée (${loanN})</td><td class="right ${per.loanWages ? "sub-bad" : "muted"}">${per.loanWages ? "−" : ""}${M(per.loanWages || 0)} M€</td></tr>
+      ${ops.length ? `<tr><td>${opsTot > 0 ? "+" : "−"} Ventes et achats de joueurs</td><td class="right ${opsTot > 0 ? "ok" : "bad"}">${opsTot > 0 ? "+" : "−"}${M(Math.abs(opsTot))} M€</td></tr>${ops.map((o) => `<tr><td class="muted">&nbsp;&nbsp;• ${esc(o.label)}</td><td class="right ${o.amount > 0 ? "sub-ok" : "sub-bad"}">${o.amount > 0 ? "+" : "−"}${M(Math.abs(o.amount))} M€</td></tr>`).join("")}` : ""}
       <tr><td><b>Nouveau budget</b></td><td class="right"><b style="font-size:20px">${M(per.after)} M€</b></td></tr></table>
       ${per.captain ? `<p>🎖️ Tu as gagné une carte <b>Capitaine +${per.captain}</b> : elle donne +${per.captain} à un joueur de ton choix pour chaque match de la saison à venir.</p>` : ""}</div>` : ""}
     <div class="actbar">${readyBtn("Continuer vers l'intersaison")} ${hostForce()}</div>`;
