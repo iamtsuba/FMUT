@@ -1663,6 +1663,7 @@ async function loanRequest(game: any, uid: string, b: any) {
   const to: string | null = lend && b.to ? String(b.to) : null;
   if (to && (to === uid || !gps.find((g) => g.user_id === to))) fail("Manager inconnu.");
   if (loanedIds(game).has(p.id)) fail("Ce joueur est déjà prêté.");
+  if (p.retiring) fail("Un joueur qui joue sa dernière saison ne peut pas être prêté (ni avec option, ni avec obligation).");
   if (exileIds(game).has(p.id) || p.banned) fail("Ce joueur a demandé à partir : il ne peut pas être prêté.");
   if (loanCount(game, uid, lend ? "lend" : "borrow") >= MAX_LOANS) fail(lend ? `Tu as déjà prêté tes ${MAX_LOANS} joueurs de la saison.` : `Tu as déjà emprunté tes ${MAX_LOANS} joueurs de la saison.`);
   const kind = ["none", "option", "oblig"].includes(b.kind) ? String(b.kind) : fail("Type de prêt inconnu.");
@@ -1686,6 +1687,7 @@ async function loanAccept(game: any, uid: string, id: string) {
   const borrower: string = lend ? uid : r.from;
   const pl = await getPlayers(game.id), p = pl.find((x) => x.id === r.pid && x.owner_id === r.owner) ?? fail("Ce joueur a changé de club : la proposition n'est plus valable.");
   if (loanedIds(game).has(p.id)) fail("Ce joueur est déjà prêté.");
+  if (p.retiring) fail("Un joueur qui joue sa dernière saison ne peut pas être prêté.");
   if (loanCount(game, r.owner, "lend") >= MAX_LOANS) fail(r.owner === uid ? `Tu as déjà prêté tes ${MAX_LOANS} joueurs de la saison.` : `Le prêteur a déjà prêté ses ${MAX_LOANS} joueurs de la saison.`);
   if (loanCount(game, borrower, "borrow") >= MAX_LOANS) fail(borrower === uid ? `Tu as déjà emprunté tes ${MAX_LOANS} joueurs de la saison.` : `L'emprunteur a déjà emprunté ses ${MAX_LOANS} joueurs de la saison.`);
   const keep = pl.filter((x) => x.owner_id === r.owner && x.id !== p.id);
@@ -2657,7 +2659,7 @@ function botLoanProposals(game: any, g: any, gps: any[], pl: any[], quota: numbe
   const uid = g.user_id, mine = pl.filter((p) => p.owner_id === uid), bonus = game.phase === "mini" ? 1 : 2, out: any[] = [];
   const loaned = loanedIds(game), exiled = exileIds(game), reqs: any[] = game.state.loanReqs ?? [];
   const used = new Set<string>(reqs.filter((r) => r.from === uid).map((r) => r.pid).concat(((game.state.mini?.refused ?? []) as any[]).filter((r) => r.from === uid && r.loan).flatMap((r) => r.pids)));
-  const ok = (p: any) => !loaned.has(p.id) && !exiled.has(p.id) && !p.banned && !used.has(p.id);
+  const ok = (p: any) => !loaned.has(p.id) && !exiled.has(p.id) && !p.banned && !p.retiring && !used.has(p.id);
   const kinds = (v: number): [string, number][] => [["none", 0], ["option", Math.ceil(v * 1.3)], ["oblig", Math.ceil(v * 1.15)], ["oblig", Math.ceil(v * 1.4)]];
   const rsv = reserveOf(pl, uid, true);
   const tryDeal = (p: any, rO: any[], rB: any[], lend: boolean) => {

@@ -1199,7 +1199,7 @@ function loanBox() {
     return act.length ? loanActive(act) : `<p class="muted">Les prêts se demandent pendant le Mercato et le Mini-Mercato.</p>`;
   }
   const loaned = loanedSet(), others = gps.filter((x) => x.user_id !== UID());
-  const partner = u.to ? pl.filter((p) => p.owner_id === u.to && !loaned.has(p.id)).sort((a, b) => POS_ORDER.indexOf(a.position) - POS_ORDER.indexOf(b.position) || b.rating - a.rating) : [];
+  const partner = u.to ? pl.filter((p) => p.owner_id === u.to && !loaned.has(p.id) && !p.retiring).sort((a, b) => POS_ORDER.indexOf(a.position) - POS_ORDER.indexOf(b.position) || b.rating - a.rating) : [];
   const reqs = game.state.loanReqs || [], inc = reqs.filter((r) => r.owner === UID() && r.from !== UID()), out = reqs.filter((r) => r.from === UID() && r.from !== r.owner);
   const pn = (id) => pl.find((p) => p.id === id), who = (id) => esc(clubName(id));
   const row = (r) => { const p = pn(r.pid); return p ? `${esc(p.name)} (${POS_LABEL[p.position]?.slice(0, -1) || p.position}, note ${p.rating})` : "joueur"; };
@@ -1263,13 +1263,13 @@ function miniBoard() {
   let form;
   if (!nG && !nW) form = `<p class="muted">Clique sur des joueurs de ton équipe (en haut) et/ou d'une équipe adverse (en bas) pour composer une offre : vente, achat, prêt ou échange.</p>`;
   else {
-    const needLoan = !swap && u.type !== "buy", bad = needLoan && !loanOk;
+    const needLoan = !swap && u.type !== "buy", retLoan = needLoan && [...u.give, ...u.want].some((id) => byId(id)?.retiring), bad = needLoan && (!loanOk || retLoan);
     form = `${nG ? `<div class="small"><span class="muted">Je donne :</span> ${names(u.give)}</div>` : ""}${nW ? `<div class="small"><span class="muted">Je veux (${esc(vn)}) :</span> ${names(u.want)}</div>` : ""}
       ${swap ? `<div class="mdesc"><b>🔄 Échange avec ${esc(vn)}</b></div><div class="row"><label class="small">J'ajoute <input id="mgm" type="number" min="0" step="1" value="${esc(u.gm)}" style="width:70px"> M€</label><label class="small">Je demande <input id="mwm" type="number" min="0" step="1" value="${esc(u.wm)}" style="width:70px"> M€</label></div>`
       : `<div class="mktypes">${types.map(([k, l, c]) => `<button class="mkbtn ${c} ${u.type === k ? "on" : ""}" data-act="mtype" data-t="${k}">${l}</button>`).join("")}</div>
         ${nG ? `<div class="row"><span class="muted small">À :</span><select id="mto" data-act="noop"><option value="">Tout le monde (marché)</option>${others.map((x) => `<option value="${x.user_id}" ${u.to === x.user_id ? "selected" : ""}>${esc(x.club_name)}</option>`).join("")}</select></div>` : `<div class="small muted">À ${esc(vn)}</div>`}
         ${u.type !== "none" ? `<label class="small">${u.type === "buy" ? (nG ? "Prix demandé" : "Je propose") : u.type === "option" ? "Prix de l'option d'achat" : "Prix de l'obligation d'achat"} <input id="mlp" type="number" min="1" step="1" value="${esc(u.price)}" style="width:80px"> M€</label>` : ""}
-        ${bad ? `<p class="small" style="color:var(--gold,#f5c542)">Un prêt concerne un seul joueur.</p>` : ""}`}
+        ${bad ? `<p class="small" style="color:var(--gold,#f5c542)">${retLoan ? "Un joueur qui joue sa dernière saison (retraité) ne peut pas être prêté." : "Un prêt concerne un seul joueur."}</p>` : ""}`}
       <div class="row"><button class="ok" data-act="msend2" ${g.ready || bad ? "disabled" : ""}>📨 Envoyer l'offre</button><button data-act="mclear">Vider</button></div>
       ${nW && !nG ? `<div class="row"><button data-act="infoask" ${g.ready ? "disabled" : ""} title="Demande à ${esc(vn)} à quel prix ${nW > 1 ? "ces joueurs pourraient" : "ce joueur pourrait"} être vendu${nW > 1 ? "s" : ""} ou prêté${nW > 1 ? "s" : ""}, ou s'il est invendable">ℹ️ Information (prix ?)</button></div>` : ""}
       ${nG && !nW ? `<div class="row"><button class="danger" data-act="minisell" ${g.ready || [...u.give].some((id) => byId(id)?.retiring) ? "disabled" : ""} title="${[...u.give].some((id) => byId(id)?.retiring) ? "Un joueur retraité est invendable en vente rapide" : "Vente immédiate au club fantôme, à 50 % du prix estimé de la carte"}">💸 Vendre tout de suite (${M([...u.give].reduce((t, id) => { const q = byId(id); return t + (q ? pvF(q) : 0) / 2; }, 0))} M€)</button></div>` : ""}`;
