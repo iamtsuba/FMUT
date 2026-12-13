@@ -555,6 +555,7 @@ async function forcedSell(game: any, uid: string, ids: string[]) {
   if (list.length < 1 || list.length > 5) fail("Choisis entre 1 et 5 joueurs à vendre.");
   if (list.some((id) => !mine.find((p) => p.id === id))) fail("Joueur inconnu.");
   if (list.some((id) => loanedIds(game).has(id))) fail("Un joueur prêté ne peut pas être vendu.");
+  if (list.some((id) => mine.find((p) => p.id === id)?.retiring)) fail("Un joueur retraité est invendable (vente rapide).");
   if (mine.length - list.length < MIN_SQUAD) fail(`Il doit te rester au moins ${MIN_SQUAD} joueurs.`);
   const gps = await getGps(game.id);
   for (const id of list) {
@@ -605,7 +606,7 @@ async function autoForcedSell(game: any) {
   const F = game.state.finance;
   for (const u of [...F.need]) {
     if (F.sold[u]) continue;
-    const mine = (await getPlayers(game.id)).filter((p) => p.owner_id === u).sort((a, b) => a.rating - b.rating);
+    const mine = (await getPlayers(game.id)).filter((p) => p.owner_id === u && !p.retiring).sort((a, b) => a.rating - b.rating);
     await forcedSell(game, u, mine.slice(0, Math.max(1, Math.min(3, mine.length - MIN_SQUAD))).map((p) => p.id));
   }
 }
@@ -669,7 +670,7 @@ async function endSeason(game: any) {
   game.state.exile = null;
   const champ = ranked[0];
   if (champ.titles > 0 && champ.titles % 3 === 0) {
-    const mine = (await getPlayers(game.id)).filter((p) => p.owner_id === champ.user_id && p.rating >= 6 && p.rating <= 10 && !loanedIds(game).has(p.id));
+    const mine = (await getPlayers(game.id)).filter((p) => p.owner_id === champ.user_id && p.rating >= 6 && p.rating <= 10 && !loanedIds(game).has(p.id) && !p.retiring);
     const pick = shuffle(mine).slice(0, 3);
     if (pick.length) {
       game.state.exile = { uid: champ.user_id, pids: pick.map((p: any) => p.id) };
@@ -1792,7 +1793,7 @@ async function resolvePhase(game: any) {
       const c = ch[g.user_id] ?? {};
       for (const id of new Set<string>(c.sell ?? [])) {
         const p = pl.find((x) => x.id === id && x.owner_id === g.user_id);
-        if (!p || loanedIds(game).has(p.id)) continue;
+        if (!p || loanedIds(game).has(p.id) || p.retiring) continue;
         const price = r2(pv(p) / 2);
         g.budget = Number(g.budget) + price; p.owner_id = null; await led(game, g, price, `Vente de ${p.name} (${p.rating})`);
         await must(admin.from(T.pl).update({ owner_id: null, why: `Vente (Recrutement, ${price} M€)` }).eq("id", p.id));
@@ -2333,7 +2334,7 @@ function botForcedSell(game: any, pl: any[], g: any) {
   const need = Math.max(0, wagesOf(pl, uid, F) - Number(F?.per?.[uid]?.before ?? 0));
   const b = bestXI(mine), xi = new Set<string>(b?.ids ?? []);
   const gks = mine.filter((p) => p.position === "GK").length;
-  const free = mine.filter((p) => !loaned.has(p.id) && !(p.position === "GK" && gks <= 1));
+  const free = mine.filter((p) => !loaned.has(p.id) && !p.retiring && !(p.position === "GK" && gks <= 1));
   const order = sm(game)
     ? [...free].sort((a, c) => (xi.has(a.id) ? 1 : 0) - (xi.has(c.id) ? 1 : 0) || value(a.rating) - value(c.rating)) // d'abord le banc, du moins cher au plus cher
     : [...free].sort((a, c) => a.rating - c.rating);

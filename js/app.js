@@ -967,7 +967,7 @@ function forcedSellBox() {
   return `<div class="popback"><div class="pop" style="max-width:1000px"><h2>⚠️ Tu ne peux pas payer tes salaires</h2>
     <p>Budget : <b>${M(g.budget)} M€</b> · salaires de la saison : <b>${M(per.wages)} M€</b> · il manque <b class="bad">${M(per.wages - Number(g.budget))} M€</b>.</p>
     <p class="muted">Choisis <b>1 à 5 joueurs</b> à vendre (il doit t'en rester au moins 11). Ils seront proposés aux autres managers à <b>75 %</b> de leur valeur ; les invendus partiront au club fantôme à <b>50 %</b>.</p>
-    <div class="cards" style="margin:12px 0">${roster.map((p) => pcard(p, { size: "tiny", click: true, act: "toggle", data: { set: "sell", id: p.id, max: 5 }, sel: sel.has(p.id), tag: sel.has(p.id) ? "VENTE" : "" })).join("")}</div>
+    <div class="cards" style="margin:12px 0">${roster.map((p) => p.retiring ? pcard(p, { size: "tiny", dim: true, tag: "RETRAITE" }) : pcard(p, { size: "tiny", click: true, act: "toggle", data: { set: "sell", id: p.id, max: 5 }, sel: sel.has(p.id), tag: sel.has(p.id) ? "VENTE" : "" })).join("")}</div>
     <div class="row sp"><div>${chosen.length}/5 sélectionné(s) · salaires après vente : <b>${M(wagesAfter)} M€</b></div><button class="ok" data-act="forcedsell" ${ok ? "" : "disabled"}>Valider la vente</button></div></div></div>`;
 }
 
@@ -1046,6 +1046,7 @@ function scoutingPanel() {
       return pcard(p, { click: can, dim: !can, act: "toggle", data: { set: "sign", id: o.id, max: 99 }, sel: on, sub: `${value(o.rating)} M€${can ? "" : !fund ? " · fonds insuffisants" : " · effectif complet"}`, tag: on ? "ACHAT" : "" }); }).join("") || `<p class="muted">Aucun joueur tiré pour l'instant.</p>`}</div></div>
     <div class="card"><h2>Mon effectif — joueurs à vendre <span class="muted small">(${r.length}/22)</span></h2><div class="cards">${r.map((p) => { const on = S.ui.sell.has(p.id);
       if (onLoan.has(p.id)) return pcard(p, { dim: true, sub: "en prêt", tag: "PRÊT" });
+      if (p.retiring) return pcard(p, { dim: true, sub: "invendable", tag: "RETRAITE" });
       return pcard(p, { click: true, act: "toggle", data: { set: "sell", id: p.id, max: 99 }, sel: on, sub: `+${M(pvF(p) / 2)} M€`, tag: on ? "VENDU" : "" }); }).join("")}</div>
     <div class="actbar">${readyBtn()}</div></div>`;
 }
@@ -1270,7 +1271,7 @@ function miniBoard() {
         ${bad ? `<p class="small" style="color:var(--gold,#f5c542)">Un prêt concerne un seul joueur.</p>` : ""}`}
       <div class="row"><button class="ok" data-act="msend2" ${g.ready || bad ? "disabled" : ""}>📨 Envoyer l'offre</button><button data-act="mclear">Vider</button></div>
       ${nW && !nG ? `<div class="row"><button data-act="infoask" ${g.ready ? "disabled" : ""} title="Demande à ${esc(vn)} à quel prix ${nW > 1 ? "ces joueurs pourraient" : "ce joueur pourrait"} être vendu${nW > 1 ? "s" : ""} ou prêté${nW > 1 ? "s" : ""}, ou s'il est invendable">ℹ️ Information (prix ?)</button></div>` : ""}
-      ${nG && !nW ? `<div class="row"><button class="danger" data-act="minisell" ${g.ready ? "disabled" : ""} title="Vente immédiate au club fantôme, à 50 % du prix estimé de la carte">💸 Vendre tout de suite (${M([...u.give].reduce((t, id) => { const q = byId(id); return t + (q ? pvF(q) : 0) / 2; }, 0))} M€)</button></div>` : ""}`;
+      ${nG && !nW ? `<div class="row"><button class="danger" data-act="minisell" ${g.ready || [...u.give].some((id) => byId(id)?.retiring) ? "disabled" : ""} title="${[...u.give].some((id) => byId(id)?.retiring) ? "Un joueur retraité est invendable en vente rapide" : "Vente immédiate au club fantôme, à 50 % du prix estimé de la carte"}">💸 Vendre tout de suite (${M([...u.give].reduce((t, id) => { const q = byId(id); return t + (q ? pvF(q) : 0) / 2; }, 0))} M€)</button></div>` : ""}`;
   }
   const act = (game.state.loans || []).filter((l) => l.owner === UID() || l.borrower === UID());
   const help = M0.help?.v === 2 ? (M0.help.by?.[UID()] ?? []) : [];
@@ -2308,7 +2309,7 @@ const A = {
   minidone: () => run(async () => { await api({ action: "mini_done", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   motab: (el) => { miniSync(); mini().otab = el.dataset.tab; render(); },
   minibuyfree: (el) => run(async () => { await api({ action: "mini_buy_free", gameId: S.G.game.id, id: el.dataset.id }); toast("Joueur recruté ✓"); await loadGame(S.G.game.id); }),
-  minisell: () => { const u = mini(); if (u.give.size) { S.view.cfm = { pids: [...u.give], clear: true }; render(); } },
+  minisell: () => { const u = mini(); if ([...u.give].some((id) => S.G.pl.find((p) => p.id === id)?.retiring)) return toast("Un joueur retraité est invendable en vente rapide.", true); if (u.give.size) { S.view.cfm = { pids: [...u.give], clear: true }; render(); } },
   dlsell: (el) => { if (S.G.pl.find((x) => x.id === el.dataset.id)) { S.view.cfm = { pids: [el.dataset.id] }; render(); } },
   cfmno: () => { S.view.cfm = null; render(); },
   cfmok: () => run(async () => { const c = S.view.cfm, gid = S.G.game.id; if (!c) return; const tot = c.pids.reduce((t, id) => { const q = S.G.pl.find((p) => p.id === id); return t + (q ? pvF(q) : 0) / 2; }, 0); S.view.cfm = null; await api({ action: "mini_sell", gameId: gid, pids: c.pids }); if (c.clear) mini().give.clear(); toast(`Vente effectuée : +${M(tot)} M€ ✓`); await loadGame(gid); }),
@@ -2408,6 +2409,7 @@ const A = {
   pick: (el) => run(async () => { S.view.draftSel = null; await api({ action: "draft_pick", gameId: S.G.game.id, playerId: el.dataset.id }); await loadGame(S.G.game.id); }),
   toggle: (el) => {
     const set = S.ui[el.dataset.set], id = el.dataset.id, ds = el.dataset.set;
+    if (ds === "sell" && S.G.pl.find((p) => p.id === id)?.retiring) return toast("Un joueur retraité est invendable en vente rapide.", true);
     if (set.has(id)) {
       if (ds === "sell" && myRoster().length - (S.ui.sell.size - 1) + S.ui.sign.size > 22) return toast("Si tu ne vends pas ce joueur, ton effectif dépasserait 22 joueurs : décoche d'abord un achat.", true);
       set.delete(id);
