@@ -2340,8 +2340,24 @@ const K_PT = 10; // M€ par point de composition (un point de note dans le onze
 const BOT_MEM = new Map<string, any>();
 const memOf = (key: string) => { let m = BOT_MEM.get(key); if (!m) { m = {}; BOT_MEM.set(key, m); if (BOT_MEM.size > 400) BOT_MEM.delete(BOT_MEM.keys().next().value as string); } return m; };
 
+// Réordonne les joueurs de chaque ligne (échanges deux à deux) pour maximiser les liens du schéma ; modifie les tableaux en place
+function arrangeXI(f: string, def: any[], mid: any[], att: any[], gk: any) {
+  const pairs = lkPairs(f), nd = def.length, nm = mid.length, xi = [gk, ...def, ...mid, ...att], n = xi.length;
+  const cc = xi.map(countryOfP), ck = xi.map(clubOfP);
+  const lk = (a: number, b: number) => { const sc = cc[a] === cc[b], sk = ck[a] === ck[b]; return sc && sk ? 2 : sc || sk ? 1 : 0; };
+  const val = () => { let s = 0; for (const [a, b] of pairs) s += lk(a, b); return s; };
+  const swap = (i: number, j: number) => { [xi[i], xi[j]] = [xi[j], xi[i]]; [cc[i], cc[j]] = [cc[j], cc[i]]; [ck[i], ck[j]] = [ck[j], ck[i]]; };
+  const ranges: [number, number][] = [[1, nd], [nd + 1, nd + nm], [nd + nm + 1, n - 1]];
+  let cur = val();
+  for (let pass = 0; pass < 3; pass++) {
+    let imp = false;
+    for (const [lo, hi] of ranges) for (let i = lo; i <= hi; i++) for (let j = i + 1; j <= hi; j++) { swap(i, j); const v = val(); if (v > cur) { cur = v; imp = true; } else swap(i, j); }
+    if (!imp) break;
+  }
+  def.splice(0, nd, ...xi.slice(1, 1 + nd)); mid.splice(0, nm, ...xi.slice(1 + nd, 1 + nd + nm)); att.splice(0, att.length, ...xi.slice(1 + nd + nm));
+}
 // Meilleur onze d'un effectif (toutes formations) : somme des notes effectives + liens
-function bestXI(roster: any[], only?: string) {
+function bestXI(roster: any[], only?: string): any {
   const ok = roster.filter((p) => p.injured <= 0);
   let best: any = null;
   for (const f of only ? [only] : Object.keys(FORMS)) {
@@ -2360,6 +2376,7 @@ function bestXI(roster: any[], only?: string) {
     used.add(gk.id);
     const att = take("ATT", na), mid = take("MID", nm), def = take("DEF", nd);
     if (att.length < na || mid.length < nm || def.length < nd) continue;
+    arrangeXI(f, def, mid, att, gk); // mêmes joueurs, placés pour maximiser les liens (valeur stable pour les achats / échanges)
     const L = { gk, def, mid, att }, ids = [gk, ...def, ...mid, ...att].map((p: any) => p.id);
     const base = eff(gk, "GK") + def.reduce((s, p) => s + eff(p, "DEF"), 0) + mid.reduce((s, p) => s + eff(p, "MID"), 0) + att.reduce((s, p) => s + eff(p, "ATT"), 0);
     const links = pairLinks(f, L, ids).reduce((s, l) => s + l.v, 0);
@@ -2399,7 +2416,7 @@ function botDraftPick(game: any, pl: any[], uid: string) {
     let s = Math.pow(c.rating, 1.25);
     s += n < MINS[c.position] ? 2.5 : n < target[c.position] ? 1 : -1.5;
     const sameClub = mine.filter((p) => clubOfP(p) === clubOfP(c)).length, sameCountry = mine.filter((p) => countryOfP(p) === countryOfP(c)).length;
-    s += Math.min(1.2, sameClub * 0.25 + sameCountry * 0.15);
+    s += tier(game) >= 3 ? Math.min(2.4, sameClub * 0.45 + sameCountry * 0.25) : Math.min(1.2, sameClub * 0.25 + sameCountry * 0.15); // Légendaire : les liens comptent beaucoup
     return s + (tier(game) >= 3 ? 0 : Math.random() * 0.3);
   };
   return [...pool].sort((a, b) => score(b) - score(a))[0];
@@ -2841,7 +2858,8 @@ function botLineup(game: any, g: any, pl: any[], oppUid: string | null) {
   useLv(game, g.user_id);
   const roster = pl.filter((p) => p.owner_id === g.user_id), smart = sm(game);
   const ok = roster.filter((p) => p.injured <= 0);
-  let best = smart ? bestXI(roster) : bestXI(roster, ["4-4-2", "4-3-3", "3-5-2", "4-5-1"][rnd(4)]) ?? bestXI(roster);
+  const wl = tier(game) >= 3 ? 1.4 : tier(game) >= 2 ? 1 : 0; // poids des liens dans le choix du onze
+  let best = smart ? (wl ? bestXILinks(roster, wl) ?? bestXI(roster) : bestXI(roster)) : bestXI(roster, ["4-4-2", "4-3-3", "3-5-2", "4-5-1"][rnd(4)]) ?? bestXI(roster);
   let formation = best?.f, lineup: any;
   if (best) lineup = { gk: best.L.gk.id, def: best.L.def.map((p: any) => p.id), mid: best.L.mid.map((p: any) => p.id), att: best.L.att.map((p: any) => p.id) };
   else { formation = "4-4-2"; lineup = idsOfLineup(buildLineup(ok, formation)); best = null; }
@@ -2858,7 +2876,13 @@ function botLineup(game: any, g: any, pl: any[], oppUid: string | null) {
     }
   }
   const starters = [lineup.gk, ...lineup.def, ...lineup.mid, ...lineup.att].map((id: string) => ok.find((p) => p.id === id)).filter(Boolean) as any[];
-  const captain = starters.sort((a, b) => b.rating - a.rating)[0]?.id ?? null;
+  let captain = [...starters].sort((a, b) => b.rating - a.rating)[0]?.id ?? null;
+  if (smart && wl && best) {
+    // Brassard : de préférence un milieu (il compte dans le duel des milieux et dans une confrontation) bien relié à ses voisins
+    const xi: any[] = [best.L.gk, ...best.L.def, ...best.L.mid, ...best.L.att], pr = lkPairs(best.f), mids = new Set<string>(best.L.mid.map((p: any) => p.id));
+    const sc = (p: any, i: number) => (mids.has(p.id) ? 2 : 0) + 0.5 * p.rating + pr.reduce((s, [a, b]) => s + (a === i || b === i ? lkVal(xi[a], xi[b]) : 0), 0);
+    captain = xi.map((p, i) => ({ id: p.id, v: i === 0 ? -9 : sc(p, i) })).sort((a, b) => b.v - a.v)[0]?.id ?? captain;
+  }
   return { formation, tactic, lineup, captain };
 }
 const subsOf = <A>(arr: A[], kmin: number, kmax: number): A[][] => {
@@ -2867,8 +2891,71 @@ const subsOf = <A>(arr: A[], kmin: number, kmax: number): A[][] => {
   rec(0, []);
   return res;
 };
+// ----- Liens : composition et jeu en direct des IA (Fort : poids 1, Légendaire : poids 1,4) -----
+// Les liens (même pays / même club entre deux joueurs voisins du schéma) s'ajoutent au total d'une attaque ou d'une défense
+// quand les deux joueurs sont engagés ensemble : une IA qui les ignore perd des points à chaque confrontation.
+const LK_ORDER = (f: string) => { const [nd, nm, na] = FORMS[f]; return ["G", ...Array.from({ length: nd }, (_, i) => "D" + (i + 1)), ...Array.from({ length: nm }, (_, i) => "M" + (i + 1)), ...Array.from({ length: na }, (_, i) => "A" + (i + 1))]; };
+const LK_PAIRS = new Map<string, [number, number][]>();
+const lkPairs = (f: string) => {
+  let r = LK_PAIRS.get(f);
+  if (!r) { const names = LK_ORDER(f), ix = new Map(names.map((n, i) => [n, i] as [string, number])); r = (FLINKS[f] || "").split(",").filter(Boolean).map((s) => s.split("-")).filter(([a, b]) => ix.has(a) && ix.has(b)).map(([a, b]) => [ix.get(a)!, ix.get(b)!] as [number, number]); LK_PAIRS.set(f, r); }
+  return r;
+};
+const lkVal = (a: any, b: any) => { const sc = countryOfP(a) === countryOfP(b), sk = clubOfP(a) === clubOfP(b); return sc && sk ? 2 : sc || sk ? 1 : 0; };
+const isGkP = (p: any) => p.position === "GK" || (p.ratings?.GK ?? 0) > 0;
+// Meilleur onze « liens compris » : part du meilleur onze par poste, puis améliore par échanges de postes et remplacements tant que (notes + liens) augmente
+function bestXILinks(roster: any[], wl: number) {
+  const ok = roster.filter((p) => p.injured <= 0);
+  if (!ok.some(isGkP) || ok.filter((p) => p.position !== "GK").length < 10) return null;
+  let best: any = null;
+  for (const f of Object.keys(FORMS)) {
+    const [nd, nm, na] = FORMS[f], pairs = lkPairs(f), lines = ["GK", ...Array(nd).fill("DEF"), ...Array(nm).fill("MID"), ...Array(na).fill("ATT")];
+    const fits = (p: any, i: number) => (i === 0 ? isGkP(p) : p.position !== "GK" && eff(p, lines[i]) > 0);
+    const seed = bestXI(roster, f); if (!seed) continue;
+    const xi: any[] = [seed.L.gk, ...seed.L.def, ...seed.L.mid, ...seed.L.att];
+    if (xi.some((p, i) => !fits(p, i))) continue;
+    const val = () => { let v = 0, lk = 0; for (let i = 0; i < 11; i++) v += eff(xi[i], lines[i]); for (const [a, b] of pairs) lk += lkVal(xi[a], xi[b]) * (a === 0 || b === 0 ? 0.5 : 1); return { v: v + wl * lk, base: v, lk }; };
+    let cur = val();
+    for (let pass = 0; pass < 8; pass++) {
+      let improved = false;
+      for (let i = 0; i < 11; i++) {
+        const inXI = new Set(xi.map((p) => p.id));
+        for (const b of ok) {
+          if (inXI.has(b.id) || !fits(b, i)) continue;
+          const old = xi[i]; xi[i] = b; const n = val();
+          if (n.v > cur.v + 1e-9) { cur = n; improved = true; inXI.delete(old.id); inXI.add(b.id); } else xi[i] = old;
+        }
+        for (let j = i + 1; j < 11; j++) {
+          if (!fits(xi[j], i) || !fits(xi[i], j)) continue;
+          [xi[i], xi[j]] = [xi[j], xi[i]]; const n = val();
+          if (n.v > cur.v + 1e-9) { cur = n; improved = true; } else [xi[i], xi[j]] = [xi[j], xi[i]];
+        }
+      }
+      if (!improved) break;
+    }
+    if (!best || cur.v > best.score) best = { f, L: { gk: xi[0], def: xi.slice(1, 1 + nd), mid: xi.slice(1 + nd, 1 + nd + nm), att: xi.slice(1 + nd + nm) }, ids: xi.map((p) => p.id), base: cur.base, links: cur.lk, score: cur.v };
+  }
+  return best;
+}
+// Valeur d'un ensemble de joueurs engagés : notes effectives + liens entre eux
+function setVal(formation: string, L: any, line: Record<string, string>, ids: string[]) {
+  const by = new Map<string, any>([L.gk, ...L.def, ...L.mid, ...L.att].map((p: any) => [p.id, p]));
+  return ids.reduce((s, id) => s + eff(by.get(id), line[id]), 0) + pairLinks(formation, L, ids).reduce((s, l) => s + l.v, 0);
+}
+// Meilleur ensemble (1 à 3 joueurs encore disponibles) pour attaquer ou défendre, liens compris
+function freshBest(S: any, byId: Map<string, any>, role: "att" | "def", lineup: any = S.lineup) {
+  const L = { gk: byId.get(lineup.gk), def: lineup.def.map((id: string) => byId.get(id)), mid: lineup.mid.map((id: string) => byId.get(id)), att: lineup.att.map((id: string) => byId.get(id)) };
+  if (!L.gk || [...L.def, ...L.mid, ...L.att].some((p: any) => !p)) return 0;
+  const line: Record<string, string> = { [L.gk.id]: "GK" };
+  L.def.forEach((p: any) => (line[p.id] = "DEF")); L.mid.forEach((p: any) => (line[p.id] = "MID")); L.att.forEach((p: any) => (line[p.id] = "ATT"));
+  const ids = (role === "att" ? [...L.mid, ...L.att] : [L.gk, ...L.def, ...L.mid]).map((p: any) => p.id).filter((id: string) => !S.spent.includes(id) && !S.out?.[id]);
+  ids.sort((a: string, b: string) => eff(byId.get(b), line[b]) - eff(byId.get(a), line[a]));
+  let best = 0;
+  for (const set of subsOf(ids.slice(0, 7), 1, 3)) best = Math.max(best, setVal(S.formation, L, line, set));
+  return best;
+}
 // Choix d'engagement (attaque ou défense) de l'IA : l'ensemble le moins coûteux qui gagne ; sinon on économise ses joueurs
-function botChoose(game: any, P: any, uid: string, role: "att" | "def", pl: any[], smart: boolean): { ids: string[]; card: string | null } {
+function botChoose(game: any, P: any, uid: string, role: "att" | "def", pl: any[], smart: boolean): { ids: string[]; card: string | null; w?: boolean } {
   const S = P.side[uid], opp = otherId(P, uid), elg = elig(P, uid, role);
   if (!elg.length) return { ids: [], card: null };
   const auto = () => ({ ids: autoPick(game, P, uid, role, pl, role === "def" ? P.cur.atk.total : undefined), card: null as string | null });
@@ -2898,13 +2985,13 @@ function botChoose(game: any, P: any, uid: string, role: "att" | "def", pl: any[
     return good.sort((a, b) => cost(a.s) - cost(b.s))[0]?.s ?? null;
   };
   let pick = best(sets);
-  if (pick) return { ids: pick, card: S.playing?.k ?? null };
+  if (pick) return { ids: pick, card: S.playing?.k ?? null, w: true };
   // essaie avec une carte Staff
   for (const c of (tier(game) >= 1 ? [...S.staff] : []).filter((x: Staff) => x.k !== "var").sort((a: Staff, b: Staff) => a.cost - b.cost)) {
     const prev = S.playing; S.playing = c;
     pick = best(sets);
     S.playing = prev;
-    if (pick) return { ids: pick, card: c.k };
+    if (pick) return { ids: pick, card: c.k, w: true };
   }
   if (role === "def") return auto(); // attaque trop forte : on sacrifie les plus faibles
   // attaque impossible à passer à coup sûr : on met la pression avec des joueurs peu coûteux
@@ -2970,6 +3057,23 @@ function botLivePlan(game: any, pl: any[]): any[] {
           }
         }
       }
+      // Légendaire : un titulaire grisé cède sa place (donc ses voisins de liens) à un remplaçant qui renforce le mieux la prochaine attaque ou défense, liens compris
+      if (!seq.length && smart && tier(game) >= 3 && S.subs < MAX_SUBS && canSub(P, uid, pl)) {
+        const inL = new Set<string>(fieldIds(S)), bench = roster.filter((p: any) => p.injured <= 0 && !inL.has(p.id) && !S.spent.includes(p.id) && p.position !== "GK");
+        const byAll = new Map<string, any>(roster.map((p: any) => [p.id, p]));
+        const base = freshBest(S, byAll, "att") + freshBest(S, byAll, "def");
+        let bs: any = null;
+        for (const line of ["def", "mid", "att"] as const) S.lineup[line].forEach((id: string, i: number) => {
+          if (!S.spent.includes(id) || S.out?.[id]) return;
+          for (const b of bench) {
+            if (eff(b, line.toUpperCase()) <= 0) continue;
+            const lu = { gk: S.lineup.gk, def: [...S.lineup.def], mid: [...S.lineup.mid], att: [...S.lineup.att] }; lu[line][i] = b.id;
+            const gain = freshBest(S, byAll, "att", lu) + freshBest(S, byAll, "def", lu) - base;
+            if (gain >= 1.5 && (!bs || gain > bs.gain)) bs = { line, i, id: b.id, gain };
+          }
+        });
+        if (bs) seq.push({ action: "live_sub", line: bs.line, index: bs.i, playerId: bs.id });
+      }
       // remplacement tactique : un titulaire déjà engagé (grisé) cède sa place à un remplaçant frais, s'il apporte quelque chose à ce poste
       if (!seq.length && S.subs < (smart ? MAX_SUBS : 2) && (smart || rnd(3) === 0) && canSub(P, uid, pl)) {
         const inL = new Set<string>(fieldIds(S));
@@ -2993,8 +3097,25 @@ function botLivePlan(game: any, pl: any[]): any[] {
       S.dice ??= {};
       if (tier(game) >= 1 && !S.dice.d2 && (isGhost(opp) || O.dice?.d1) && (smart || rnd(2) === 0)) { entry({ action: "live_die", which: 2 }); continue; }
       if (tier(game) >= 1 && !S.dice.d1 && smart && trailing && aiP(game) >= 0.5) { entry({ action: "live_die", which: 1 }); continue; }
-      const ch = botChoose(game, P, uid, role, pl, smart);
+      let ch = botChoose(game, P, uid, role, pl, smart);
       const bodies: any[] = [];
+      // Brassard : quand le capitaine a déjà joué (grisé), il passe au joueur qui va s'engager (le bonus suit le brassard)
+      if (smart && tier(game) >= 2 && game.state.captains?.[uid]) {
+        let cur: string | null = null; try { cur = lineupOf(game, P, uid, pl).cap?.id ?? null; } catch { cur = null; }
+        const grey = !cur || S.spent.includes(cur) || !!S.out?.[cur];
+        if (grey) {
+          let target: string | null = null;
+          const rank = (ids: string[]) => [...ids].filter((id) => !S.out?.[id] && !S.spent.includes(id)).sort((a, b) => (byId.get(b)?.rating ?? 0) - (byId.get(a)?.rating ?? 0));
+          if (ch.ids.length && ch.w) target = rank(ch.ids)[0] ?? null;
+          else if (tier(game) >= 3) {
+            // pas d'ensemble gagnant : le bonus du brassard peut-il changer l'issue ?
+            const orig = S.captain;
+            try { for (const cand of rank(elig(P, uid, role)).slice(0, 4)) { S.captain = cand; const r = botChoose(game, P, uid, role, pl, smart); if (r.w && r.ids.length) { ch = r; target = cand; break; } } } finally { S.captain = orig; }
+          }
+          if (!target && ch.ids.length) target = rank(ch.ids)[0] ?? null;
+          if (target && S.captain !== target) bodies.push({ action: "live_captain", playerId: target });
+        }
+      }
       if (ch.card && S.playing?.k !== ch.card) bodies.push({ action: "live_staff", key: ch.card });
       // Game Changer : joué dès qu'il rapporte quelque chose sur cette confrontation (sinon il sera imposé sur la dernière action)
       if (!S.gcUsed && !S.card?.trig && tier(game) >= 1 && ch.ids.length) {

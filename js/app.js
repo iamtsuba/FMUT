@@ -2752,7 +2752,7 @@ document.addEventListener("mouseover", (e) => {
       dr.classList.add("zblur");
       z.className = "pz"; z.style.cssText = `left:${r.left + (r.width - w) / 2}px;top:${top + (bot - top - h) / 2}px;width:${w}px;height:${h}px;font-size:${Math.min(w * 0.075, h / 18.7)}px`;
     }
-    const rp = !tk && !fm && !mm && !dr && c.closest(".scout") && document.querySelector(".scout .srcol:nth-child(3)"); // Rapport adversaire : carte agrandie dans la colonne de droite, sans flou
+    const rp = !tk && !fm && !mm && !dr && c.closest(".scout") && document.querySelector(".scout .srcol:nth-child(2)"); // Rapport adversaire : carte agrandie dans la colonne du milieu (résultats), sans flou
     if (rp) {
       const r = rp.getBoundingClientRect(), sr = document.querySelector(".scout").getBoundingClientRect(), top = sr.top + 8, hh = sr.height - 16, w = Math.min(r.width, hh / 1.4), h = w * 1.4;
       z.className = "pz"; z.style.cssText = `left:${r.left + (r.width - w) / 2}px;top:${top + (hh - h) / 2}px;width:${w}px;height:${h}px;font-size:${Math.min(w * 0.075, h / 18.7)}px`;
