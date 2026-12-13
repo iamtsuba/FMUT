@@ -3085,8 +3085,10 @@ async function handleInner(user: any, b: any, held: string[]) {
       const prof = (await must(admin.from(T.pr).select("user_id,display_name"))) as any[];
       const pres = (await must(admin.from("supermanager_presence").select("user_id,last_seen"))) as any[];
       const pn = new Map(prof.map((x) => [x.user_id, x.display_name])), ls = new Map(pres.map((x) => [x.user_id, x.last_seen]));
+      const inGame = new Set<string>(((await must(admin.from(T.gp).select("user_id"))) as any[]).map((x) => x.user_id));
+      const botName = (e: string | null) => { const m = /^bot\.([a-z]+)@bots\./i.exec(e ?? ""); return m ? m[1][0].toUpperCase() + m[1].slice(1) : null; };
       const now = Date.now();
-      return { users: (users as any[]).map((u: any) => ({ id: u.id, email: u.email ?? null, created_at: u.created_at, pseudo: pn.get(u.id) ?? null, last_seen: ls.get(u.id) ?? null, online: !!ls.get(u.id) && now - new Date(ls.get(u.id)).getTime() < 150000 })).sort((x: any, y: any) => +new Date(y.created_at) - +new Date(x.created_at)) };
+      return { users: (users as any[]).filter((u: any) => pn.has(u.id) || inGame.has(u.id)).map((u: any) => ({ id: u.id, email: u.email ?? null, created_at: u.created_at, pseudo: pn.get(u.id) ?? botName(u.email), bot: !!botName(u.email), last_seen: ls.get(u.id) ?? null, online: !!ls.get(u.id) && now - new Date(ls.get(u.id)).getTime() < 150000 })).sort((x: any, y: any) => +new Date(y.created_at) - +new Date(x.created_at)) };
     }
     case "set_pseudo": {
       const p = String(b.pseudo ?? "").trim();

@@ -500,7 +500,7 @@ function adminPop() {
     const us = A.users;
     body = `<div class="row sp"><h2>👥 Utilisateurs${us ? ` (${us.length})` : ""}</h2><button data-act="adminrefresh">↻ Actualiser</button></div>
       <p class="muted small">En ligne = actif dans les 2 dernières minutes avec la page ouverte.</p>
-      ${us ? `<table class="admtab"><tr><th></th><th>Pseudo</th><th>Email</th><th>Compte créé le</th><th>Dernière activité</th></tr>${us.map((u) => `<tr><td><span class="odot ${u.online ? "on" : "off"}" title="${u.online ? "En ligne" : "Hors ligne"}"></span></td><td>${esc(u.pseudo || "—")}</td><td>${esc(u.email || "—")}</td><td>${fd(u.created_at)}</td><td>${fd(u.last_seen)}</td></tr>`).join("")}</table>` : `<p class="muted">Chargement…</p>`}`;
+      ${us ? `<table class="admtab"><tr><th></th><th>Pseudo</th><th>Email</th><th>Compte créé le</th><th>Dernière activité</th></tr>${us.map((u) => `<tr><td><span class="odot ${u.online ? "on" : "off"}" title="${u.online ? "En ligne" : "Hors ligne"}"></span></td><td>${esc(u.pseudo || "—")}${u.bot ? " 🤖" : ""}</td><td>${esc(u.email || "—")}</td><td>${fd(u.created_at)}</td><td>${fd(u.last_seen)}</td></tr>`).join("")}</table>` : `<p class="muted">Chargement…</p>`}`;
   }
   return `<div class="admfull"><div class="admside"><h3>🛡️ Admin</h3>${tabs.map(([k, l]) => `<button class="admtabbtn ${A.tab === k ? "on" : ""}" data-act="admintab" data-k="${k}">${l}</button>`).join("")}<div style="flex:1"></div><button class="ghost" data-act="adminclose">✕ Quitter</button></div><div class="admmain">${body}</div></div>`;
 }
