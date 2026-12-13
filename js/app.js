@@ -1376,22 +1376,20 @@ function scoutReport() {
   let pitch = `<p class="muted small">Pas encore de match joué : formation inconnue.</p>`;
   if (lu && F) {
     const tok = (p, line, i, n) => { const { x, y } = slotXY(line, i, n, EDIT_X, f); return `<div class="tok" style="left:${x}%;top:${y}%">${pcard(p, { size: "tiny", owner_id: opp, eff: p.eff })}</div>`; };
-    pitch = `<div class="pitch srpitch">${pitchLines()}${[tok(lu.gk, "gk", 0, 1), ...lu.def.map((p, i) => tok(p, "def", i, lu.def.length)), ...lu.mid.map((p, i) => tok(p, "mid", i, lu.mid.length)), ...lu.att.map((p, i) => tok(p, "att", i, lu.att.length))].join("")}</div><p class="muted small">Dernière composition (S${lm.season} J${lm.round}) : <b>${esc(f)}</b>${side.tactic && TACTICS[side.tactic] ? ` · ${TACTICS[side.tactic].ico} ${esc(TACTICS[side.tactic].name)}` : ""}</p>`;
+    pitch = `<div class="pitch srpitch">${pitchLines()}${linksSvg(lu, f, EDIT_X, false, "E")}${[tok(lu.gk, "gk", 0, 1), ...lu.def.map((p, i) => tok(p, "def", i, lu.def.length)), ...lu.mid.map((p, i) => tok(p, "mid", i, lu.mid.length)), ...lu.att.map((p, i) => tok(p, "att", i, lu.att.length))].join("")}</div><p class="muted small">Dernière composition (S${lm.season} J${lm.round}) : <b>${esc(f)}</b>${side.tactic && TACTICS[side.tactic] ? ` · ${TACTICS[side.tactic].ico} ${esc(TACTICS[side.tactic].name)}` : ""}</p>`;
   }
   const top3 = pl.filter((p) => p.owner_id === opp).sort((a, b) => b.rating - a.rating).slice(0, 3);
   const bs = [...gps].sort((a, b) => b.season_pts - a.season_pts || (b.season_gf - b.season_ga) - (a.season_gf - a.season_ga) || b.season_gf - a.season_gf), rs = bs.findIndex((g) => g.user_id === opp) + 1;
   const ba = [...gps].sort((a, b) => b.gloire - a.gloire || b.titles - a.titles || Number(b.budget) - Number(a.budget)), ra = ba.findIndex((g) => g.user_id === opp) + 1;
   const sup = (n) => (n === 1 ? "er" : "e");
-  return `<div class="card scout"><h2>🕵️ Rapport : <span class="dot" style="background:${esc(og.color)}"></span>${esc(og.club_name)} <span class="muted small">${esc(og.display_name || "")}</span></h2>
-    <div class="srgrid">
-      <div class="srcol srwide"><h3>Dernière formation</h3>${pitch}</div>
-      <div class="srcol"><h3>5 derniers résultats</h3>${last5.length ? last5.map((m) => row(m, opp)).join("") : `<p class="muted small">Aucun match.</p>`}
-        <h3 style="margin-top:12px">5 dernières confrontations</h3>${h2h.length ? h2h.map((m) => `<div class="srrow">${(() => { const r = res(m, UID()); return `<span class="pill ${KC[r.k]}">${r.k}</span><b>${r.f} - ${r.a}</b><span class="muted small">S${m.season} J${m.round} · vu de ton côté</span>`; })()}</div>`).join("") : `<p class="muted small">Jamais affrontés.</p>`}
-        <h3 style="margin-top:12px">Classements</h3>
+  const c2 = `<h3>5 derniers résultats</h3>${last5.length ? last5.map((m) => row(m, opp)).join("") : `<p class="muted small">Aucun match.</p>`}
+        <h3 style="margin-top:10px">5 dernières confrontations</h3>${h2h.length ? h2h.map((m) => { const r = res(m, UID()); return `<div class="srrow"><span class="pill ${KC[r.k]}">${r.k}</span><b>${r.f} - ${r.a}</b><span class="muted small">S${m.season} J${m.round} · ton côté</span></div>`; }).join("") : `<p class="muted small">Jamais affrontés.</p>`}`;
+  const c3 = `<h3>Classements</h3>
         <div class="srrow"><span class="pill">${rs}${sup(rs)}</span><span class="small">Saison ${game.season} · <b>${og.season_pts}</b> pts · diff ${sign(og.season_gf - og.season_ga)}</span></div>
-        <div class="srrow"><span class="pill">${ra}${sup(ra)}</span><span class="small">Gloire générale · <b>${og.gloire}</b> pts · ${og.titles} titre(s)</span></div></div>
-    </div>
-    <h3>⭐ Ses 3 meilleurs joueurs</h3><div class="cards nozoom srtop">${top3.map((p) => pcard(p, { size: "tiny" })).join("")}</div></div>`;
+        <div class="srrow"><span class="pill">${ra}${sup(ra)}</span><span class="small">Gloire · <b>${og.gloire}</b> pts · ${og.titles} titre(s)</span></div>
+        <h3 style="margin-top:10px">⭐ Ses 3 meilleurs joueurs</h3><div class="srtop">${top3.map((p) => pcard(p, { size: "tiny" })).join("")}</div>`;
+  return `<div class="card scout"><h2>🕵️ Rapport : <span class="dot" style="background:${esc(og.color)}"></span>${esc(og.club_name)} <span class="muted small">${esc(og.display_name || "")}</span></h2>
+    <div class="srgrid"><div class="srcol"><h3>Dernière formation</h3>${pitch}</div><div class="srcol">${c2}</div><div class="srcol">${c3}</div></div></div>`;
 }
 const resting = () => { const { game } = S.G; return game.phase === "match" && !(game.state.schedule?.[game.round - 1] || []).some(([a, b]) => a === UID() || b === UID()); };
 function matchStatus() {
