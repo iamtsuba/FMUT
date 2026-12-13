@@ -537,8 +537,9 @@ function homeView() {
   const P = (k, html) => `<div class="hpanel ${ht === k ? "" : "off"}" data-hp="${k}">${html}</div>`;
   return `<div class="card homebox"><div class="tabs">${tabs.map(([k, l]) => `<button data-act="htab" data-k="${k}" class="${ht === k ? "on" : ""}">${l}</button>`).join("")}</div>
     ${P("mine", `
-      ${S.home === null ? `<p class="muted">Chargement…</p>` : S.home.length ? `<table><tr><th>Code</th><th>Club</th><th>Mode</th><th>État</th><th></th></tr>
-        ${S.home.map((r) => { const g = r.supermanager_games; return `<tr><td><b>${esc(g.code)}</b></td><td>${esc(r.club_name)}</td><td><span class="pill ${g.settings?.solo ? "mode-solo" : "mode-multi"}">${g.settings?.solo ? "🤖 Solo" : "👥 Multi"}</span></td><td>${esc(GUIDE[g.phase]?.title.split(" — ")[0].split(" : ")[0] || g.phase)}${g.season ? ` · saison ${g.season}` : ""}</td><td class="right"><a href="#/game/${g.id}"><button>Ouvrir</button></a>${g.host_id === UID() ? ` <button class="danger" data-act="delgame" data-id="${g.id}" data-code="${esc(g.code)}">🗑 Supprimer</button>` : ""}</td></tr>`; }).join("")}</table>` : `<p class="muted">Aucune partie pour l'instant.</p>`}
+      ${S.home === null ? `<p class="muted">Chargement…</p>` : `<div class="tabs sub"><button data-act="hfilter" data-k="active" class="${(S.homeFilter || "active") === "active" ? "on" : ""}">▶ En cours (${S.home.filter((r) => r.supermanager_games.status !== "finished").length})</button><button data-act="hfilter" data-k="archived" class="${S.homeFilter === "archived" ? "on" : ""}">🗄 Archivé (${S.home.filter((r) => r.supermanager_games.status === "finished").length})</button></div>`}
+      ${S.home === null ? "" : S.home.filter((r) => (S.homeFilter === "archived") === (r.supermanager_games.status === "finished")).length ? `<table><tr><th>Code</th><th>Club</th><th>Mode</th><th>État</th><th></th></tr>
+        ${S.home.filter((r) => (S.homeFilter === "archived") === (r.supermanager_games.status === "finished")).map((r) => { const g = r.supermanager_games; return `<tr><td><b>${esc(g.code)}</b></td><td>${esc(r.club_name)}</td><td><span class="pill ${g.settings?.solo ? "mode-solo" : "mode-multi"}">${g.settings?.solo ? "🤖 Solo" : "👥 Multi"}</span></td><td>${esc(GUIDE[g.phase]?.title.split(" — ")[0].split(" : ")[0] || g.phase)}${g.season ? ` · saison ${g.season}` : ""}</td><td class="right"><a href="#/game/${g.id}"><button>Ouvrir</button></a>${g.host_id === UID() ? ` <button class="danger" data-act="delgame" data-id="${g.id}" data-code="${esc(g.code)}">🗑 Supprimer</button>` : ""}</td></tr>`; }).join("")}</table>` : `<p class="muted">${S.homeFilter === "archived" ? "Aucune partie archivée." : "Aucune partie en cours."}</p>`}
     `)}
     ${P("rooms", `
       <div class="row sp" style="margin-bottom:8px"><h2 style="margin:0">🌐 Salons publics</h2><button data-act="refreshrooms">↻ Actualiser</button></div>
@@ -1417,7 +1418,10 @@ function matchEditor(locked = false) {
 
 // ---------- Temps forts de fin de partie (animation plein écran, hors cycle de rendu) ----------
 const HL = { list: null, loading: false, seen: {}, idx: 0, timer: null, raf: 0, key: "" };
+const hlSeenGet = (gid) => { try { return localStorage.getItem("fmut-hl-" + gid) === "1"; } catch { return !!HL.seen[gid]; } };
+const hlSeenSet = (gid) => { HL.seen[gid] = true; try { localStorage.setItem("fmut-hl-" + gid, "1"); } catch {} };
 async function hlLoad() {
+  if (HL.key !== S.G.game.id) { HL.list = null; HL.key = S.G.game.id; }
   if (HL.list || HL.loading) return HL.list;
   HL.loading = true;
   try { HL.list = (await api({ action: "highlights", gameId: S.G.game.id })).highlights || []; } catch (e) { HL.list = []; }
@@ -1425,8 +1429,21 @@ async function hlLoad() {
 }
 function hlAuto() {
   const gid = S.G?.game?.id;
-  if (!gid || S.G.game.phase !== "finished" || HL.seen[gid] || document.getElementById("hlroot")) return;
-  HL.seen[gid] = true; hlOpen();
+  if (!gid || S.G.game.phase !== "finished" || document.getElementById("hlroot") || document.getElementById("contpop")) return;
+  if (HL.seen[gid]) return;
+  HL.seen[gid] = true;
+  if (hlSeenGet(gid)) { contOpen(); return; } // animation déjà vue : seulement la question du solo, si elle est encore en attente
+  hlSeenSet(gid); hlOpen();
+}
+// Solo : après l'animation, proposer de continuer en doublant l'objectif de gloire
+function contOpen() {
+  const g = S.G?.game;
+  if (!g || !g.settings?.solo || !g.state?.pendingContinue || g.host_id !== UID() || document.getElementById("contpop")) return;
+  const d = document.createElement("div"); d.id = "contpop";
+  d.innerHTML = `<div class="hl-back"><div class="hl-card"><div class="hl-ico">🔁</div><h2>Continuer la partie ?</h2><p class="hl-sub">L'objectif de gloire passerait de <b>${g.settings.targetGloire ?? 40}</b> à <b>${(g.settings.targetGloire ?? 40) * 2}</b>. Sinon la partie est terminée et archivée.</p><div class="hl-nav"><button class="primary" data-c="yes">✅ Oui, doubler la gloire</button><button data-c="no">Non, terminer</button></div></div></div>`;
+  d.addEventListener("click", async (e) => { const c = e.target.closest("[data-c]")?.dataset.c; if (!c) return; d.remove();
+    try { await api({ action: c === "yes" ? "solo_continue" : "solo_end", gameId: g.id }); toast(c === "yes" ? "La partie continue : objectif de gloire doublé !" : "Partie terminée et archivée."); await loadGame(g.id); } catch (er) { toast(er.message, true); } });
+  document.body.appendChild(d);
 }
 async function hlOpen() {
   HL.key = S.G.game.id; const list = await hlLoad();
@@ -1438,7 +1455,7 @@ async function hlOpen() {
   root.addEventListener("click", (e) => { const a = e.target.closest("[data-hl]")?.dataset.hl; if (a === "close") hlClose(); else if (a === "prev") hlShow(HL.idx - 1); else hlShow(HL.idx + 1); });
   hlShow(0);
 }
-function hlClose() { clearTimeout(HL.timer); cancelAnimationFrame(HL.raf); document.getElementById("hlroot")?.remove(); }
+function hlClose() { clearTimeout(HL.timer); cancelAnimationFrame(HL.raf); document.getElementById("hlroot")?.remove(); contOpen(); }
 function hlShow(i) {
   const root = document.getElementById("hlroot"); if (!root) return;
   clearTimeout(HL.timer); cancelAnimationFrame(HL.raf);
@@ -1461,11 +1478,17 @@ function hlShow(i) {
   if (!last) HL.timer = setTimeout(() => hlShow(HL.idx + 1), (s.intro || s.outro ? 4.5 : 8) * 1000);
 }
 
+function hlGrid() {
+  if (HL.key !== S.G.game.id) { HL.list = null; }
+  if (!HL.list && !HL.loading) { hlLoad().then(() => render()); }
+  if (!HL.list) return `<div class="card"><p class="muted">Chargement des records…</p></div>`;
+  return `<div class="card"><h2>🏅 Les 10 records de la partie <span class="muted small">(toutes saisons confondues)</span></h2><div class="hlgrid">${HL.list.map((r) => `<div class="hlc" style="--c:${esc(r.winner.color || "#4f8cff")}"><div class="hlc-h">${r.ico} ${esc(r.title)}</div>${r.player ? `<div class="hlc-p">${esc(r.player)}</div>` : ""}<div class="hlc-w">${esc(r.winner.club)}${r.winner.manager ? ` <small>(${esc(r.winner.manager)})</small>` : ""}</div><div class="hlc-v">${esc(r.value)} <small>${esc(r.unit)}</small></div><div class="hlc-r">${r.rank.slice(1).map((x, k) => `${k + 2}. ${esc(x.player ? `${x.player} (${x.club})` : x.club)} — ${esc(x.value)}`).join("<br>")}</div></div>`).join("")}</div></div>`;
+}
 function finishedPanel() {
   const w = gpOf(S.G.game.state.winner);
   setTimeout(hlAuto, 600);
   return `<div class="card center"><h2 style="font-size:32px">🏆 ${esc(w?.club_name)}</h2><p style="font-size:20px">${esc(w?.display_name)} remporte Football Manager Ultimate Team (FMUT) !</p>
-    <p class="muted">${w?.gloire} points de gloire · ${w?.titles} titre(s)</p><p><button class="primary" data-act="hlopen">🎬 Revoir les temps forts de la partie</button></p></div>` + resultsPanel();
+    <p class="muted">${w?.gloire} points de gloire · ${w?.titles} titre(s)</p><p><button class="primary" data-act="hlopen">🎬 Revoir l'animation</button></p></div>${hlGrid()}` + resultsPanel();
 }
 
 // ======================================================================
@@ -2294,6 +2317,7 @@ const A = {
     S.view.jp = null; location.hash = "#/game/" + r.gameId; render();
   }),
   hlopen: () => hlOpen(),
+  hfilter: (el) => { S.homeFilter = el.dataset.k; render(); },
   adminopen: () => { S.view.set = false; S.view.admin = true; S.admin ||= { pw: "", ok: false, tab: "users", users: null, err: "", busy: false }; render(); },
   adminclose: () => { S.view.admin = false; if (S.admin) { S.admin.pw = ""; S.admin.ok = false; S.admin.users = null; } render(); },
   adminlogin: () => { const A = S.admin; A.pw = document.getElementById("admin-pw")?.value || ""; A.busy = true; A.err = ""; render(); adminLoad(); },

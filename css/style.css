@@ -1170,3 +1170,8 @@ label.chk{display:inline-flex;gap:6px;align-items:center;font-weight:400;cursor:
 .hl-num{font-size:64px;font-weight:900;line-height:1;animation:hlin .7s .8s ease both}.hl-num small{font-size:20px;font-weight:600;opacity:.8}
 .hl-rank{display:flex;flex-direction:column;gap:4px;font-size:15px;opacity:.9}.hl-r{animation:hlin .5s ease both}.hl-r span{margin-left:8px;font-weight:700;color:#ffe08a}
 .hl-nav{display:flex;gap:12px;margin-top:10px}
+.hlgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:10px}
+.hlc{border:2px solid var(--c);border-radius:14px;padding:12px;background:#0f1630}
+.hlc-h{font-weight:700;margin-bottom:6px}.hlc-p{color:#ffe08a;font-weight:700}.hlc-w{font-size:18px;font-weight:800}.hlc-v{font-size:28px;font-weight:900}.hlc-v small{font-size:13px;font-weight:500;opacity:.8}.hlc-r{font-size:12px;opacity:.75;margin-top:6px}
+#contpop{position:fixed;inset:0;z-index:3100}
+.tabs.sub{margin:0 0 10px}

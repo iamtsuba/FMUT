@@ -182,6 +182,7 @@ const getPlayers = async (id: string): Promise<any[]> =>
 const saveGame = async (g: any) => {
   await must(admin.from(T.games).update({
     status: g.status, phase: g.phase, season: g.season, round: g.round, state: g.state,
+    ...(g.settingsDirty ? { settings: g.settings } : {}),
     updated_at: new Date().toISOString(),
   }).eq("id", g.id));
 };
@@ -721,13 +722,18 @@ async function endSeason(game: any) {
 
   const target = game.settings.targetGloire ?? 40;
   const done = ranked.filter((g) => g.gloire >= target);
-  if (done.length || game.season >= MAX_SEASONS) {
+  if (done.length || game.season >= (game.settings?.maxSeasons ?? MAX_SEASONS)) {
     const w = [...gps].sort((a, b) => b.gloire - a.gloire || b.titles - a.titles || Number(b.budget) - Number(a.budget))[0];
     game.status = "finished"; game.phase = "finished"; game.state.winner = w.user_id;
+    game.state.pendingContinue = !!game.settings?.solo; game.state.champUid = ranked[0].user_id; // solo : on propose de continuer en doublant la gloire
     await saveGame(game);
     await addLog(game.id, `🎉 ${w.club_name} (${w.display_name}) gagne la partie avec ${w.gloire} points de gloire et ${w.titles} titre(s) !`, "end");
     return;
   }
+  await seasonTail(game, gps, ranked);
+}
+// Suite de la fin de saison (aussi utilisée quand un solo continue après la victoire)
+async function seasonTail(game: any, gps: any[], ranked: any[]) {
   // Les joueurs « qui demandaient à partir » et invendus perdent 2 points, puis peuvent rejouer
   const bn = await must(admin.from(T.pl).select("*").eq("game_id", game.id).eq("banned", true)) as any[];
   for (const p of bn) {
@@ -3315,6 +3321,22 @@ async function handleInner(user: any, b: any, held: string[]) {
     case "roll_order": {
       const value = await rollOrder(game, user.id);
       return { ok: true, value };
+    }
+    case "solo_continue": {
+      if (!game.settings?.solo || game.phase !== "finished" || !game.state.pendingContinue) fail("Cette partie ne peut pas être prolongée.");
+      if (game.host_id !== user.id) fail("Seul le créateur de la partie peut la prolonger.");
+      const gps = await getGps(game.id), champ = gps.find((g: any) => g.user_id === game.state.champUid) ?? gps[0];
+      game.settings.targetGloire = (game.settings.targetGloire ?? 40) * 2;
+      game.settings.maxSeasons = (game.settings.maxSeasons ?? MAX_SEASONS) + MAX_SEASONS;
+      game.settingsDirty = true;
+      game.status = "active"; game.state.winner = null; game.state.pendingContinue = false;
+      await addLog(game.id, `🔁 La partie continue : objectif de gloire doublé (${game.settings.targetGloire}).`, "phase");
+      await seasonTail(game, gps, [champ]);
+      return { ok: true };
+    }
+    case "solo_end": {
+      if (game.phase === "finished" && game.state.pendingContinue) { game.state.pendingContinue = false; await saveGame(game); }
+      return { ok: true };
     }
     case "roll_dice": {
       await rollDice(game, user.id);
