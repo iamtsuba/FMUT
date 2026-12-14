@@ -2212,8 +2212,8 @@ async function playDiceEvents() {
   const id = G.game.id, L = G.game.state?.diceLog || [], max = L.length ? L[L.length - 1].n : 0;
   if (DQ.seen[id] === undefined) { DQ.seen[id] = max; await playGoals(); return; }
   const all = L.filter((e) => e.n > DQ.seen[id] && (!e.to || e.to.includes(UID())));
-  // Retours de prêt (fin de saison) : on attend que le résumé du dernier match soit fermé
-  const isLoan = (e) => e.card && /prêt/i.test(e.title || "");
+  // Retours de prêt et progression du centre de formation (fin de saison) : on attend que le résumé du dernier match soit fermé (au moment du bilan)
+  const isLoan = (e) => e.card && /prêt|centre de formation/i.test(e.title || "");
   const hold = !!V.open || freshMatches().length > 0;
   DQ.held ??= [];
   let todo;
