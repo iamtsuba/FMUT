@@ -28,7 +28,7 @@ const BUILD = {
   stadium: { ico: "🏟️", name: "Stade", desc: "Revenus en début de saison : +15 M€ au niveau 1, +30 M€ au niveau 2, +45 M€ au niveau 3." },
   training: { ico: "🏋️", name: "Centre d'entraînement", desc: "+1 joueur entraîné à chaque intersaison." },
   scouting: { ico: "🔭", name: "Recruteurs", desc: "+1 joueur proposé (tirage) à chaque intersaison." },
-  academy: { ico: "🎓", name: "Centre de formation", desc: "Chaque saison, un jeune sort du centre (niv. 1 : note 1-2, 1 place · niv. 2 : note 2-3, 2 places · niv. 3 : note 3-4, 3 places). Tu peux y laisser des joueurs de ton effectif (note max = celle du niveau) : hors des 22, indisponibles pour les matchs, ils prennent +2 en fin de saison." },
+  academy: { ico: "🎓", name: "Centre de formation", desc: "Chaque saison, des jeunes te sont proposés (gratuit : 1 · 20 M€ : 2 · 35 M€ : 2 · 50 M€ : 2) et tu remplis les places du centre (1 · 2 · 3 · 3), avec des jeunes ou des joueurs de ton effectif (note 1 à 5). Chaque place donne un bonus de fin de saison (+1 à +3) et permet de revendre le joueur (70 % à 120 % de sa valeur estimée). Hors des 22, indisponibles pour les matchs." },
   medical: { ico: "🧢", name: "Coaching", desc: "Choix exclusif et définitif : 2 cartes Staff te sont proposées, tu peux en acheter 0 ou 1. Pas de niveau. Elle reste à toi jusqu'à ce que tu la joues en match." },
 };
 const LINE_NAME = { mid: "milieu", att: "attaque", def: "défense" };
@@ -44,7 +44,7 @@ const PRIZES = [100, 90, 80, 70, 60, 50, 50, 50];
 const trainCost = (r) => Math.ceil((r + 1) * 1.5);
 const buildCost = (lvl) => 5 + 15 * (lvl + 1);
 
-const STEPS = [["order", "Tirage"], ["colors", "Couleurs"], ["draft", "Draft"], ["finance", "Bilan"], ["training", "Entraînement"], ["scouting", "Recrutement"], ["academy", "Centre de formation"], ["invest", "Investissements"], ["mercato", "Mercato"], ["deadline", "Dernier jour du Mercato"], ["match", "Saison"]];
+const STEPS = [["order", "Tirage"], ["colors", "Couleurs"], ["draft", "Draft"], ["finance", "Bilan"], ["training", "Entraînement"], ["scouting", "Recrutement"], ["academy", "Formation"], ["invest", "Investissements"], ["mercato", "Mercato"], ["deadline", "Dernier jour du Mercato"], ["match", "Saison"]];
 
 const GUIDE = {
   lobby: { ico: "🚪", title: "Le salon : on attend les managers", what: "Partage le code d'invitation. Chaque manager choisit son club. Quand tout le monde est là, l'hôte lance la partie.", todo: "Envoie le code (ou le lien) à tes amis, puis clique sur « Lancer la partie » (2 managers minimum).", more: ["Le jeu se joue de 2 à 6 managers.", "Une partie = plusieurs saisons. Le but est d'accumuler de la gloire ou de gagner 3 titres de champion.", "Tout est sauvegardé : vous pouvez jouer en direct ou chacun à votre rythme."] },
@@ -54,7 +54,7 @@ const GUIDE = {
   finance: { ico: "💶", title: "Bilan de la saison, primes et salaires", what: "La saison est finie. Le classement rapporte des points de gloire, une prime en argent (100, 90, 80, 70, 60, 50, 50, 50 M€) et, pour les 3 premiers, une carte Capitaine (+3, +2, +1). Puis chaque club encaisse les revenus de son stade et paie les salaires de ses joueurs.", todo: "Vérifie ton bilan. Si tu ne peux pas payer tes salaires, tu devras vendre 1 à 5 joueurs.", more: ["Salaire par saison selon la note : 1 → 0,25 M€ · 2 → 0,5 · 3 → 1 · 4 → 2 · 5 → 3 · 6 → 4 · 7 → 5 · 8 → 7,5 · 9 → 10 · 10 → 15 M€ (💶 sur la carte).", "Valeur marchande selon la note : 2,5 · 5 · 7,5 · 10 · 15 · 30 · 40 · 50 · 75 · 100 M€ (💰 sur la carte).", "Vente forcée : les joueurs sont proposés aux autres managers à 75 % de leur valeur, sinon un club fantôme les rachète à 50 %.", "Il est impossible d'être dans le rouge."] },
   training: { ico: "🏋️", title: "Intersaison · étape 2/7 — Entraînement", what: "Tes joueurs travaillent leurs points faibles. Pour chaque joueur entraîné, 2 dés sont lancés : le résultat décide s'il progresse, stagne ou régresse. La note maximale est 10.", todo: "Clique sur les cartes des joueurs à entraîner (dans la limite de tes places), puis valide. Les dés sont lancés quand tout le monde est prêt.", more: ["Total des 2 dés ≤ note du joueur : +0. Total au-dessus de sa note et jusqu'à 10 : +1.", "Total de 11 : −1 (le joueur se blesse à l'entraînement). Total de 12 : +2.", "Plus un joueur est fort, plus il est dur de le faire progresser (exemple : à 4, un total de 5 à 10 donne +1 ; à 9, seul un 10 donne +1).", "Coût : 1,5 M€ × nouvelle note, payé même si le joueur ne progresse pas.", "Le centre d'entraînement permet d'entraîner un joueur de plus par niveau."] },
   scouting: { ico: "🔎", title: "Intersaison · étape 3/7 — Recrutement", what: "Tes recruteurs te proposent des joueurs au hasard. Tu choisis le poste du joueur à tirer, tu découvres sa note, puis tu décides de l'acheter ou non. Chaque manager reçoit des joueurs différents.", todo: "Choisis un poste pour tirer un joueur, coche ceux que tu veux acheter, éventuellement vends des joueurs, puis valide.", more: ["Tu as 1 tirage, +1 par niveau de recruteurs.", "Un joueur proposé coûte sa valeur (note² ÷ 4 M€). Un joueur vendu rapporte la moitié de sa valeur.", "Effectif maximum : 22 joueurs.", "Les joueurs proposés que tu n'achètes pas disparaissent."] },
-  academy: { ico: "🎓", title: "Intersaison · étape 4/7 — Centre de formation", what: "Ton centre de formation fait sortir un jeune (note selon le niveau). Tu peux aussi y laisser des joueurs de ton effectif : ils ne comptent plus dans tes 22 joueurs et ne jouent pas de la saison, mais ils prennent +2 en fin de saison. Tu peux reprendre ou laisser tes joueurs d'une saison à l'autre.", todo: "Clique (ou glisse-dépose) un joueur entre ton effectif et le centre, puis valide.", more: ["Niveau 1 : jeune de note 1-2 et 1 place · niveau 2 : note 2-3 et 2 places · niveau 3 : note 3-4 et 3 places.", "Seuls les joueurs de note ≤ plafond du niveau (2, 3 ou 4) peuvent entrer au centre ; ceux qui y sont déjà peuvent y rester même après leur +2.", "Le salaire des joueurs du centre est payé normalement.", "Pour récupérer un joueur du centre avec 22 joueurs dans l'effectif, il faut d'abord en vendre un ou en envoyer un au centre (place libre)."] },
+  academy: { ico: "🎓", title: "Intersaison · étape 4/7 — Formation", what: "Ton centre de formation te propose des jeunes (nombre et notes selon le niveau). Tu remplis les places du centre avec les jeunes de ton choix ou des joueurs de ton effectif (note 1 à 5) ; les jeunes non retenus sont remis en jeu. Au centre : hors des 22, indisponible pour les matchs, bonus de la place en fin de saison.", todo: "Clique (ou glisse-dépose) un joueur sur une place du centre, puis valide. Un joueur déjà au centre peut être revendu (💰).", more: ["Gratuit : 1 jeune (note 1-2), 1 place (+1, revente 70 %) · 20 M€ : 2 jeunes (1-2 et 2-3), 2 places (+1/+2, revente 85 %)", "35 M€ : 2 jeunes (2-3 et 3-4), 3 places (+1/+2/+2, revente 100 %) · 50 M€ : 2 jeunes (2-4 et 3-5), 3 places (+2/+2/+3, revente 120 %)"] },
   invest: { ico: "🏗️", title: "Intersaison · étape 5/7 — Investissements", what: "Améliore les infrastructures de ton club. Ce sont des gains durables : 2 bâtiments au maximum parmi Stade, Entraînement, Recruteurs et Centre de formation, ou bien le Coaching seul.", todo: "Coche au maximum 2 bâtiments à améliorer, ou choisis le Coaching (choix définitif qui bloque les autres), puis valide.", more: ["Coût : 20 M€ (niveau 1), 35 M€ (niveau 2), 50 M€ (niveau 3).", "Stade : +15 M€ de revenus par saison et par niveau (0, 15, 30, 45). Entraînement : plus de joueurs entraînés. Recruteurs : plus de tirages de joueurs.", "Coaching : sans niveau et sans coût d'amélioration. Le choisir est définitif et bloque Stade, Entraînement et Recruteurs pour cette intersaison. On te propose alors 2 cartes Staff : tu peux en acheter 0 ou 1 ; elle reste à toi tant que tu ne l'as pas jouée.", "Niveau maximum des autres bâtiments : 3."] },
   mercato: { ico: "🤝", title: "Intersaison · étape 6/7 — Mercato : acheter, vendre, échanger, prêter", what: "Avant le dernier jour du mercato, les managers se vendent des joueurs à prix fixe, s'échangent des joueurs (avec ou sans argent) et se prêtent des joueurs : un joueur prêté gagne un bonus de note (simple +2 ; option ou obligation +1 puis un bonus en fin de saison).", todo: "Clique sur « Entrer dans le Mercato » pour faire et recevoir des offres, puis sur « Terminer le Mercato » quand tu as fini.", more: [] },
   deadline: { ico: "⚡", title: "Intersaison · étape 7/7 — Dernier jour du mercato", what: "Chaque manager choisit à son tour un poste : un joueur (note de 1 à 10) est alors mis aux enchères en direct pendant 30 secondes. Celui qui propose le plus l'emporte et le paie.", todo: "Quand c'est ton tour, choisis un poste. Sur chaque enchère, tu peux surenchérir tant que le chrono tourne. Le bouton « Pas intéressé » te retire de l'enchère : si tous les managers (sauf celui qui mène) passent, elle se termine aussitôt.", more: ["Chaque manager joue un tour, dans l'ordre Joueur 1, 2, 3… puis le Joueur 1 rejoue : lui seul a 2 tours.", "Dans les 10 dernières secondes, chaque nouvelle enchère remet le chrono à 10 secondes, jusqu'à ce qu'il y ait un gagnant.", "Tu ne peux pas enchérir au-delà de ton budget, ni mener deux fois de suite contre toi-même.", "À chaque nouvelle saison, l'ordre tourne : le Joueur 1 devient le dernier, le Joueur 2 devient Joueur 1, etc.", "Si personne n'enchérit, le joueur repart sans club."] },
@@ -315,7 +315,7 @@ async function resetUi(key, gameId) {
   if (p) {
     if (ph === "training") S.ui.sel = new Set(p.ids);
     if (ph === "scouting") { S.ui.sign = new Set(p.sign); S.ui.sell = new Set(p.sell); }
-    if (ph === "academy") S.ui.acad = new Set(p.inC || []);
+    if (ph === "academy") S.ui.acad = Array.isArray(p.slots) ? [...p.slots] : null;
     if (ph === "invest") S.ui.build = new Set(p.build);
     if (ph === "match") { S.ui.formation = p.formation; S.ui.tactic = p.tactic; S.ui.lineup = p.lineup; S.ui.staff = new Set(p.staff || []); S.ui.captain = p.captain || null; }
   }
@@ -656,7 +656,7 @@ const LVL_FX = {
   stadium: (l) => `Revenus : +${15 * l} M€ / saison`,
   training: (l) => `Entraîne ${1 + l} joueur(s)`,
   scouting: (l) => `${1 + l} tirage(s) de joueur`,
-  academy: (l) => (l ? `1 jeune par saison (note ${["", "1-2", "2-3", "3-4"][l]}) · ${l} place${l > 1 ? "s" : ""}` : "Aucun joueur ne sort du centre"),
+  academy: (l) => ["1 jeune (note 1-2) · 1 place (+1, revente 70 %)", "2 jeunes (1-2, 2-3) · 2 places (+1/+2, revente 85 %)", "2 jeunes (2-3, 3-4) · 3 places (+1/+2/+2, revente 100 %)", "2 jeunes (2-4, 3-5) · 3 places (+2/+2/+3, revente 120 %)"][l],
   medical: (l) => (l ? `${l + 1} cartes Staff proposées par amélioration` : "Aucune carte Staff"),
 };
 function buildCard(k, g) {
@@ -1053,36 +1053,63 @@ function scoutingPanel() {
 }
 
 // ---------- Centre de formation ----------
-const ACAD_CAP = [0, 2, 3, 4], ACAD_SLOTS = [0, 1, 2, 3];
+// Niveaux : offers = notes des jeunes proposés ; places = bonus de fin de saison (b) et revente (r, % de la valeur estimée)
+const ACAD_UI = [
+  { offers: [[1, 2]], places: [{ b: 1, r: 70 }] },
+  { offers: [[1, 2], [2, 3]], places: [{ b: 1, r: 85 }, { b: 2, r: 85 }] },
+  { offers: [[2, 3], [3, 4]], places: [{ b: 1, r: 100 }, { b: 2, r: 100 }, { b: 2, r: 100 }] },
+  { offers: [[2, 4], [3, 5]], places: [{ b: 2, r: 120 }, { b: 2, r: 120 }, { b: 3, r: 120 }] },
+];
+const ACAD_MAXR = 5;
+function acadSlots() {
+  const A = ACAD_UI[me().lvl_academy || 0], uid = UID();
+  if (!Array.isArray(S.ui.acad)) {
+    const arr = A.places.map(() => null), inC0 = S.G.pl.filter((p) => p.ac === uid);
+    inC0.filter((p) => p.academy_slot != null && p.academy_slot < arr.length).forEach((p) => (arr[p.academy_slot] = p.id));
+    inC0.filter((p) => !arr.includes(p.id)).forEach((p) => { const i = arr.indexOf(null); if (i >= 0) arr[i] = p.id; });
+    S.ui.acad = arr;
+  }
+  return S.ui.acad;
+}
+function acadPool() { // tous les joueurs que ce manager peut placer : jeunes proposés, effectif, joueurs déjà au centre
+  const uid = UID(), cands = (S.G.game.state?.academy?.cands?.[uid] || []).map((c) => ({ ...c.p, id: c.id, cand: true, lo: c.lo, hi: c.hi, jr: c.jr }));
+  return { cands, squad: myRoster(), centre: S.G.pl.filter((p) => p.ac === uid) };
+}
 function academyPanel() {
-  const g = me(), lvl = g.lvl_academy || 0, cap = ACAD_CAP[lvl], slots = ACAD_SLOTS[lvl], uid = UID();
+  const g = me(), lvl = g.lvl_academy || 0, A = ACAD_UI[lvl], uid = UID();
   if (g.ready) return waitBox();
-  const inC0 = S.G.pl.filter((p) => p.ac === uid), squad0 = myRoster(), all = [...squad0, ...inC0];
-  if (!S.ui.acad) S.ui.acad = new Set(inC0.map((p) => p.id));
-  const sel = S.ui.acad, newId = S.G.game.state?.academy?.grads?.[uid];
-  const inC = all.filter((p) => sel.has(p.id)), out = all.filter((p) => !sel.has(p.id));
+  const sl = acadSlots(), { cands, squad, centre } = acadPool(), all = [...cands, ...squad, ...centre], byId = (id) => all.find((p) => p.id === id);
+  const placed = new Set(sl.filter(Boolean)), loaned = loanedSet();
+  const left = squad.filter((p) => !placed.has(p.id)).concat(centre.filter((p) => !placed.has(p.id)));
+  const err = left.length > 22 ? `Ton effectif serait à ${left.length}/22 : vends un joueur ou laisse-en un au centre.` : left.length < 11 ? "Il doit te rester au moins 11 joueurs." : !left.some((p) => p.position === "GK") ? "Il doit te rester un gardien." : "";
   const sortP = (a, b) => POS_ORDER.indexOf(a.position) - POS_ORDER.indexOf(b.position) || b.rating - a.rating;
-  const loaned = loanedSet();
-  const err = out.length > 22 ? `Ton effectif est à ${out.length}/22 : vends un joueur ou laisse-en un au centre.` : out.length < 11 ? "Il doit te rester au moins 11 joueurs." : !out.some((p) => p.position === "GK") ? "Il doit te rester un gardien." : inC.length > slots ? "Plus de place au centre." : "";
-  const tile = (p, zone) => { const can = zone === "centre" ? true : p.rating <= cap && !loaned.has(p.id) && slots > 0; return `<div class="acpc ${can ? "" : "dim"}" draggable="true" data-acpid="${p.id}" data-aczone-from="${zone}" data-act="acadtoggle" data-id="${p.id}">${pcard(p, { size: "tiny", sub: p.id === newId ? "🎓 nouveau" : zone === "squad" && !can ? (loaned.has(p.id) ? "prêté" : `note > ${cap}`) : "" })}</div>`; };
-  const empty = Math.max(0, slots - inC.length);
-  return `<div class="card"><div class="row sp"><h2>🎓 ${LVL_NAMES.academy[lvl]}</h2><div><b>${inC.length}/${slots}</b> place(s) · effectif <b>${out.length}/22</b></div></div>
-    <div class="help">${slots ? `Un jeune sort chaque saison. Clique (ou glisse-dépose) un joueur pour l'envoyer au centre (note ≤ <b>${cap}</b>) ou le reprendre dans l'effectif. Au centre : hors des 22, indisponible pour les matchs, <b>+2</b> en fin de saison, salaire payé.` : "Ton centre est communal : aucun joueur n'en sort. Tu peux reprendre les joueurs qui y sont."}</div>
-    <div class="acwrap">
-      <div class="aczone" data-aczone="centre"><h3>🎓 Centre de formation</h3><div class="cards nozoom">${inC.sort(sortP).map((p) => tile(p, "centre")).join("")}${Array.from({ length: empty }, () => `<div class="acslot">place libre</div>`).join("")}${!slots && !inC.length ? `<p class="muted small">Aucune place.</p>` : ""}</div></div>
-      <div class="aczone" data-aczone="squad"><h3>👥 Mon effectif (${out.length}/22)</h3><div class="cards nozoom">${out.sort(sortP).map((p) => tile(p, "squad")).join("")}</div></div></div>
+  const tile = (p, extra = {}) => `<div class="acpc ${extra.dim ? "dim" : ""}" draggable="true" data-acpid="${p.id}" data-act="acadtoggle" data-id="${p.id}">${pcard(p, { size: "tiny", sub: extra.sub || "" })}</div>`;
+  const okSquad = (p) => p.rating <= ACAD_MAXR && !loaned.has(p.id) && !p.retiring;
+  const slotBox = (i) => {
+    const p = byId(sl[i]), pl = A.places[i], persisted = p && centre.some((c) => c.id === p.id);
+    return `<div class="acslotbox" data-acslot="${i}"><div class="acslothd"><b>Place ${i + 1}</b> <span class="pill ok">+${pl.b} en fin de saison</span> <span class="pill">revente ${pl.r} %</span></div>
+      ${p ? `${tile(p, { sub: p.cand ? "🎓 nouveau" : "" })}${persisted ? `<button class="small" data-act="acadsell" data-id="${p.id}" title="Revendre ce joueur du centre">💰 Revendre ${M(pvF(p) * pl.r / 100)} M€</button>` : ""}` : `<div class="acslot">place libre</div>`}</div>`;
+  };
+  return `<div class="card"><div class="row sp"><h2>🎓 ${LVL_NAMES.academy[lvl]}</h2><div><b>${sl.filter(Boolean).length}/${A.places.length}</b> place(s) · effectif <b>${left.length}/22</b></div></div>
+    <div class="help">Des jeunes sont proposés (ci-dessous). Place ceux que tu veux garder, ou des joueurs de ton effectif (note ≤ <b>${ACAD_MAXR}</b>), sur les places du centre : clique ou glisse-dépose. Les jeunes non retenus sont remis en jeu. Au centre : hors des 22, indisponible pour les matchs, bonus de la place en fin de saison, salaire payé.</div>
+    <div class="aczone" data-aczone="avail"><h3>🧒 Jeunes disponibles</h3><div class="cards nozoom">${cands.map((p) => tile(p, { dim: placed.has(p.id), sub: `${p.lo}-${p.hi}${placed.has(p.id) ? " · placé" : ""}` })).join("") || `<p class="muted small">Aucun jeune cette saison.</p>`}</div></div>
+    <div class="aczone"><h3>🎓 Places du centre</h3><div class="acslots">${A.places.map((_, i) => slotBox(i)).join("")}</div></div>
+    <div class="aczone" data-aczone="squad"><h3>👥 Mon effectif (${left.length}/22)</h3><div class="cards nozoom">${left.sort(sortP).map((p) => tile(p, { dim: !okSquad(p) && !centre.some((c) => c.id === p.id), sub: loaned.has(p.id) ? "prêté" : p.retiring ? "retraite" : p.rating > ACAD_MAXR ? `note > ${ACAD_MAXR}` : "" })).join("")}</div></div>
     ${err ? `<p class="bad small">${err}</p>` : ""}<div class="actbar">${readyBtn("Valider et être prêt", !!err)}</div></div>`;
 }
-function academyMove(id, to) {
-  const g = me(), lvl = g.lvl_academy || 0, cap = ACAD_CAP[lvl], slots = ACAD_SLOTS[lvl], sel = (S.ui.acad ??= new Set(S.G.pl.filter((p) => p.ac === UID()).map((p) => p.id)));
-  const p = [...myRoster(), ...S.G.pl.filter((x) => x.ac === UID())].find((x) => x.id === id); if (!p) return;
-  if (to === "centre" && !sel.has(id)) {
-    if (p.rating > cap || !slots) return toast(slots ? `${p.name} est trop fort pour ce centre (note ${cap} maximum).` : "Ton centre n'a aucune place.", true);
-    if (loanedSet().has(id)) return toast("Un joueur prêté ne peut pas aller au centre.", true);
-    if (sel.size >= slots) return toast("Plus de place au centre : reprends d'abord un joueur.", true);
-    sel.add(id);
-  } else if (to === "squad" && sel.has(id)) sel.delete(id);
-  render();
+function academyMove(id, to) { // to : "squad" (retirer du centre) ou un indice de place (ou "any" = première place libre)
+  const g = me(), A = ACAD_UI[g.lvl_academy || 0], sl = acadSlots(), { cands, squad, centre } = acadPool(), p = [...cands, ...squad, ...centre].find((x) => x.id === id); if (!p) return;
+  const at = sl.indexOf(id);
+  if (to === "squad" || to === "avail") { if (at >= 0) sl[at] = null; return render(); }
+  if (at >= 0 && to === "any") { sl[at] = null; return render(); }
+  if (!p.cand && !centre.some((c) => c.id === id)) {
+    if (p.rating > ACAD_MAXR) return toast(`${p.name} est trop fort pour le centre (note ${ACAD_MAXR} maximum).`, true);
+    if (loanedSet().has(id) || p.retiring) return toast(p.retiring ? "Un joueur qui joue sa dernière saison ne peut pas aller au centre." : "Un joueur prêté ne peut pas aller au centre.", true);
+  }
+  let i = to === "any" ? sl.indexOf(null) : +to;
+  if (i < 0 || i >= A.places.length) return toast("Plus de place au centre : retire d'abord un joueur.", true);
+  if (at >= 0) sl[at] = null;
+  sl[i] = id; render();
 }
 function investPanel() {
   const g = me();
@@ -1336,7 +1363,7 @@ function staffBox(g) {
   return `<div class="card"><h2>🧢 Mes cartes Staff <span class="muted small">(à jouer pendant tes matchs, avant ton lancer de dés ; conservées tant qu'elles ne sont pas utilisées)</span></h2>
     <div class="staffs">${inv.map((c) => `<div class="staff on"><div class="sn">${esc(c.name)}</div><div class="sr">${esc(c.role)}</div><div class="sx">${esc(c.text)}</div></div>`).join("")}</div></div>`;
 }
-const PH_LAB = { lobby: "Départ", order: "Ordre", draft: "Draft", finance: "Finances", training: "Entraînement", scouting: "Recrutement", academy: "Centre de formation", invest: "Investissements", mercato: "Mercato", deadline: "Dernier jour", mini: "Mini-Mercato", match: "Saison" };
+const PH_LAB = { lobby: "Départ", order: "Ordre", draft: "Draft", finance: "Finances", training: "Entraînement", scouting: "Recrutement", academy: "Formation", invest: "Investissements", mercato: "Mercato", deadline: "Dernier jour", mini: "Mini-Mercato", match: "Saison" };
 const r2n = (v) => Math.round(v * 100) / 100;
 function budgetPanel() {
   const g = me(), rows = (S.G.led || []).filter((x) => x.user_id === UID());
@@ -2434,7 +2461,9 @@ const A = {
     run(async () => { await api({ action: "info_answer", gameId: S.G.game.id, id: r.id, ...a }); await loadGame(S.G.game.id); });
   },
   infodismiss: (el) => run(async () => { await api({ action: "info_dismiss", gameId: S.G.game.id, id: el.dataset.id }); await loadGame(S.G.game.id); }),
-  acadtoggle: (el) => { const id = el.dataset.id, inC = S.ui.acad?.has(id); academyMove(id, inC ? "squad" : "centre"); },
+  acadtoggle: (el) => { academyMove(el.dataset.id, "any"); },
+  acadsell: (el) => { const p = S.G.pl.find((x) => x.id === el.dataset.id); if (!p) return; const pl = ACAD_UI[me().lvl_academy || 0].places[p.academy_slot ?? 0] || ACAD_UI[0].places[0], price = M(pvF(p) * pl.r / 100);
+    askConfirm(`Revendre ${p.name} (note ${p.rating}) du centre pour ${price} M€ ?`, "Revendre").then((ok) => { if (!ok) return; run(async () => { await api({ action: "acad_sell", gameId: S.G.game.id, pid: p.id }); S.ui.acad = null; toast(`${p.name} revendu : +${price} M€ ✓`); await loadGame(S.G.game.id); }); }); },
   msend2: () => run(async () => {
     miniSync(); const u = mini(), gid = S.G.game.id, g = [...u.give], w = [...u.want], price = +u.price || 0, view = u.view || S.G.gps.find((x) => x.user_id !== UID())?.user_id;
     if (g.length && w.length) await api({ action: "mini_offer", gameId: gid, to: view, give: { pids: g, money: +u.gm || 0 }, want: { pids: w, money: +u.wm || 0 } });
@@ -2576,7 +2605,7 @@ const A = {
   force: () => run(async () => { await api({ action: "force_advance", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   submit: () => run(async () => {
     const ph = S.G.game.phase, u = S.ui;
-    const payload = ({ finance: {}, training: { ids: [...u.sel] }, scouting: { sign: [...u.sign], sell: [...u.sell] }, academy: { inC: [...(u.acad || [])] }, invest: { build: [...u.build], coach: u.build.has("medical") ? u.coach || null : null }, match: { formation: u.formation, tactic: u.tactic, lineup: u.lineup, staff: [...u.staff], captain: u.captain } })[ph];
+    const payload = ({ finance: {}, training: { ids: [...u.sel] }, scouting: { sign: [...u.sign], sell: [...u.sell] }, academy: { slots: [...(u.acad || [])] }, invest: { build: [...u.build], coach: u.build.has("medical") ? u.coach || null : null }, match: { formation: u.formation, tactic: u.tactic, lineup: u.lineup, staff: [...u.staff], captain: u.captain } })[ph];
     await api({ action: "submit", gameId: S.G.game.id, payload });
     toast("Choix enregistrés ✓");
     if (ph === "match") S.view.popup = null;
@@ -2631,8 +2660,8 @@ document.addEventListener("keydown", (e) => {
 // Glisser-déposer pour la composition
 // Centre de formation : glisser-déposer natif entre l'effectif et le centre
 $app.addEventListener("dragstart", (e) => { const t = e.target.closest?.("[data-acpid]"); if (!t) return; e.dataTransfer.setData("text/plain", t.dataset.acpid); e.dataTransfer.effectAllowed = "move"; });
-$app.addEventListener("dragover", (e) => { if (e.target.closest?.("[data-aczone]")) e.preventDefault(); });
-$app.addEventListener("drop", (e) => { const z = e.target.closest?.("[data-aczone]"); if (!z) return; e.preventDefault(); const id = e.dataTransfer.getData("text/plain"); if (id) academyMove(id, z.dataset.aczone); });
+$app.addEventListener("dragover", (e) => { if (e.target.closest?.("[data-aczone],[data-acslot]")) e.preventDefault(); });
+$app.addEventListener("drop", (e) => { const sb2 = e.target.closest?.("[data-acslot]"), z = sb2 || e.target.closest?.("[data-aczone]"); if (!z) return; e.preventDefault(); const id = e.dataTransfer.getData("text/plain"); if (id) academyMove(id, sb2 ? sb2.dataset.acslot : z.dataset.aczone); });
 $app.addEventListener("dragstart", (e) => { if (e.target.closest?.("[data-drag]")) e.preventDefault(); }); // le glisser est géré au pointeur (voir plus bas)
 $app.addEventListener("dragover", (e) => { const t = e.target.closest("[data-drop]"); if (t) { e.preventDefault(); if (t.classList.contains("capslot")) t.classList.add("over"); } });
 $app.addEventListener("dragleave", (e) => e.target.closest?.(".capslot")?.classList.remove("over"));

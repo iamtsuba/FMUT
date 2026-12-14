@@ -33,14 +33,16 @@ const POOL_SPEC: Record<string, number> = { GK: 2, DEF: 5, MID: 5, ATT: 4 }; // 
 const MINS: Record<string, number> = { GK: 1, DEF: 3, MID: 3, ATT: 3 }; // minimum obligatoire par poste
 const MAX_BUILDS = 2; // améliorations possibles par intersaison (2 sur 4)
 const MAX_SQUAD = 22;
-// Centre de formation : niveau 0 communal, 1 départemental (1 place), 2 régional (2), 3 national (3).
-// Un jeune (note lo..hi) sort au centre à chaque intersaison ; les joueurs de l'effectif de note ≤ cap peuvent y être laissés (hors des 22, indisponibles pour les matchs) et prennent +2 en fin de saison.
+// Centre de formation : 4 niveaux (gratuit, 20, 35, 50 M€). À chaque intersaison, des jeunes sont proposés (offers = fourchette de note de chacun) ;
+// le manager remplit les places du centre (jeunes proposés ou joueurs de son effectif de note 1 à 5). Chaque place a son bonus de fin de saison (b)
+// et son taux de revente (r = part de la valeur estimée). Hors des 22, indisponibles pour les matchs. Les jeunes non retenus sont remis en jeu.
 const ACAD = [
-  { name: "Centre Communal", lo: 0, hi: 0, slots: 0, cap: 0 },
-  { name: "Centre Départemental", lo: 1, hi: 2, slots: 1, cap: 2 },
-  { name: "Centre Régional", lo: 2, hi: 3, slots: 2, cap: 3 },
-  { name: "Centre National", lo: 3, hi: 4, slots: 3, cap: 4 },
+  { name: "Centre Communal", offers: [[1, 2]], places: [{ b: 1, r: 0.7 }] },
+  { name: "Centre Départemental", offers: [[1, 2], [2, 3]], places: [{ b: 1, r: 0.85 }, { b: 2, r: 0.85 }] },
+  { name: "Centre Régional", offers: [[2, 3], [3, 4]], places: [{ b: 1, r: 1 }, { b: 2, r: 1 }, { b: 2, r: 1 }] },
+  { name: "Centre National", offers: [[2, 4], [3, 5]], places: [{ b: 2, r: 1.2 }, { b: 2, r: 1.2 }, { b: 3, r: 1.2 }] },
 ];
+const ACAD_MAXR = 5; // note maximale pour entrer au centre
 // Modes optionnels (activés par défaut pour les parties créées avant leur introduction)
 const acadOn = (game: any) => game?.settings?.academy !== false;
 const retOn = (game: any) => game?.settings?.retirees !== false;
@@ -537,38 +539,44 @@ async function retireOut(game: any) {
 }
 // Début de la phase « Centre de formation » : chaque centre fait sortir un jeune (s'il reste une place), qui arrive dans le centre.
 async function academyStart(game: any) {
-  const gps = await getGps(game.id), pl = await getPlayers(game.id), used = new Set<string>(pl.map((p) => p.name));
-  game.state.academy = { grads: {} };
+  const gps = await getGps(game.id), pl = await getPlayers(game.id), used = new Set<string>(pl.map((p) => p.name)), reserved = new Set<string>();
+  game.state.academy = { cands: {} };
   for (const g of gps) {
-    const A = acadOf(g);
-    if (!A.slots) continue;
-    if (pl.filter((p) => p.ac === g.user_id).length >= A.slots) { await addLog(game.id, `🎓 ${g.club_name} : centre de formation plein, aucun jeune ne sort cette saison.`, "phase"); continue; }
-    const jrs = pl.filter((p) => p.owner_id === "academy:pool" && p.rating >= A.lo && p.rating <= A.hi);
-    let ins: any;
-    if (jrs.length) { // un retraité « JR » remis en jeu : il n'est accessible que par le centre de formation
-      const jr = pickOne(jrs); pl.splice(pl.indexOf(jr), 1);
-      ins = await must(admin.from(T.pl).update({ owner_id: g.user_id, academy: true, why: "Centre de formation (jeune sorti du centre)" }).eq("id", jr.id).select().single()) as any;
-    } else {
-      const card = await genYouth(game, A.lo, A.hi, used);
-      ins = await must(admin.from(T.pl).insert({ ...card, owner_id: g.user_id, academy: true, why: "Centre de formation (jeune sorti du centre)" }).select().single()) as any;
+    const A = acadOf(g), list: any[] = [];
+    for (const [lo, hi] of A.offers) {
+      const jrs = pl.filter((p) => p.owner_id === "academy:pool" && !reserved.has(p.id) && p.rating >= lo && p.rating <= hi);
+      if (jrs.length) { const jr = pickOne(jrs); reserved.add(jr.id); list.push({ id: jr.id, jr: true, lo, hi, p: jr }); } // un retraité « JR » remis en jeu : accessible uniquement par le centre
+      else { const card = await genYouth(game, lo, hi, used); used.add(card.name); list.push({ id: `new-${g.user_id.slice(0, 8)}-${list.length}-${rnd(1000000)}`, jr: false, lo, hi, p: card }); }
     }
-    game.state.academy.grads[g.user_id] = ins.id;
-    await addLog(game.id, `🎓 ${g.club_name} : ${ins.name} (${ins.position}, note ${ins.rating}) sort du ${A.name}.`, "phase");
+    game.state.academy.cands[g.user_id] = list;
+    await addLog(game.id, `🎓 ${g.club_name} : ${list.length} jeune(s) disponible(s) au ${A.name} (${A.places.length} place(s)).`, "phase");
   }
-  // les managers sans centre ni joueur au centre n'ont rien à décider
-  const fresh = await getPlayers(game.id);
-  for (const g of gps) if (!acadOf(g).slots && !fresh.some((p) => p.ac === g.user_id)) await must(admin.from(T.gp).update({ ready: true }).eq("game_id", game.id).eq("user_id", g.user_id));
 }
-const needsAcademy = (gps: any[], pl: any[], game?: any) => !!game && acadOn(game) && (gps.some((g) => acadOf(g).slots > 0) || pl.some((p) => p.ac));
-// Fin de saison : les joueurs restés au centre prennent +2
+const needsAcademy = (gps: any[], pl: any[], game?: any) => !!game && acadOn(game);
+// Fin de saison : chaque joueur du centre prend le bonus de sa place
 async function academyBoost(game: any) {
   if (!acadOn(game)) return;
-  const pl = (await getPlayers(game.id)).filter((p) => p.ac);
+  const gps = await getGps(game.id), pl = (await getPlayers(game.id)).filter((p) => p.ac);
   for (const p of pl) {
     if (p.rating >= 10) continue;
-    await loanRate(game, p, 2, "🎓 Centre de formation", `${p.name} a progressé au centre de formation : note ${p.rating} → ${Math.min(10, p.rating + 2)} (+2).`, [p.ac], { why: "Centre de formation (+2 en fin de saison)" });
-    await addLog(game.id, `🎓 ${p.name} progresse au centre de formation (+2).`, "finance");
+    const A = acadOf(gps.find((g) => g.user_id === p.ac)), b = A.places[p.academy_slot ?? 0]?.b ?? 1;
+    await loanRate(game, p, b, "🎓 Centre de formation", `${p.name} a progressé au centre de formation : note ${p.rating} → ${Math.min(10, p.rating + b)} (+${b}).`, [p.ac], { why: `Centre de formation (+${b} en fin de saison)` });
+    await addLog(game.id, `🎓 ${p.name} progresse au centre de formation (+${b}).`, "finance");
   }
+}
+// Revente d'un joueur du centre à un pourcentage de sa valeur estimée (selon sa place)
+async function acadSell(game: any, uid: string, pid: string) {
+  if (!["academy", "invest", "mercato"].includes(game.phase)) fail("La revente depuis le centre se fait pendant l'intersaison.");
+  const gps = await getGps(game.id), pl = await getPlayers(game.id), me = gps.find((g) => g.user_id === uid)!;
+  const p = pl.find((x) => x.id === pid && x.ac === uid) ?? fail("Ce joueur n'est pas dans ton centre de formation.");
+  const A = acadOf(me), pct = A.places[p.academy_slot ?? 0]?.r ?? A.places[0].r, price = r2(pv(p) * pct);
+  const jr = / JR$/.test(p.name); // les cartes « JR » ne repartent que dans le centre
+  const moved = await must(admin.from(T.pl).update({ owner_id: null, academy: jr, academy_slot: null, why: `Vente depuis le centre de formation (${price} M€)` }).eq("id", p.id).eq("owner_id", uid).select()) as any[];
+  if (!moved.length) fail("Vente impossible.");
+  me.budget = r2(Number(me.budget) + price);
+  await led(game, me, price, `Vente de ${p.name} (${p.rating}) du centre de formation (${Math.round(pct * 100)} %)`);
+  await addLog(game.id, `💸 ${me.club_name} revend ${p.name} (${p.position}, ${p.rating}) du centre de formation pour ${price} M€.`, "finance");
+  await saveGp(me);
 }
 async function startFinance(game: any) {
   await academyBoost(game);
@@ -1895,13 +1903,21 @@ async function resolvePhase(game: any) {
   if (game.phase === "academy") {
     for (const g of ordered) {
       const c = ch[g.user_id]; if (!c) continue;
-      const cur = (await getPlayers(game.id)), A = acadOf(g);
-      const inC = new Set<string>((Array.isArray(c.inC) ? c.inC : []).map(String));
-      const nowC = cur.filter((p) => p.ac === g.user_id), squad = cur.filter((p) => p.owner_id === g.user_id);
-      const outs = nowC.filter((p) => !inC.has(p.id)), ins = squad.filter((p) => inC.has(p.id) && p.rating <= A.cap && !loanedIds(game).has(p.id));
-      if (nowC.length - outs.length + ins.length > A.slots || squad.length - ins.length + outs.length > MAX_SQUAD || squad.length - ins.length < MIN_SQUAD) { await log(`Centre de formation : choix de ${g.club_name} refusé (places ou effectif), rien ne change.`); continue; }
-      for (const p of outs) { await must(admin.from(T.pl).update({ academy: false, why: "Centre de formation (retour dans l'effectif)" }).eq("id", p.id)); await log(`🎓 ${g.club_name} reprend ${p.name} (${p.position}, ${p.rating}) dans l'effectif.`); }
-      for (const p of ins) { await must(admin.from(T.pl).update({ academy: true, why: "Centre de formation (entrée)" }).eq("id", p.id)); await log(`🎓 ${g.club_name} laisse ${p.name} (${p.position}, ${p.rating}) au centre de formation.`); }
+      const cur = (await getPlayers(game.id)), A = acadOf(g), slots: (string | null)[] = A.places.map((_, i) => (Array.isArray(c.slots) ? c.slots[i] ?? null : null));
+      const cands = new Map<string, any>((game.state.academy?.cands?.[g.user_id] ?? []).map((x: any) => [x.id, x]));
+      const nowC = cur.filter((p) => p.ac === g.user_id), squad = cur.filter((p) => p.owner_id === g.user_id), placed = new Set(slots.filter(Boolean) as string[]);
+      const outs = nowC.filter((p) => !placed.has(p.id)), goes = squad.filter((p) => placed.has(p.id)), rest = squad.filter((p) => !placed.has(p.id)).concat(outs);
+      if (rest.length > MAX_SQUAD || rest.length < MIN_SQUAD || !rest.some((p) => p.position === "GK")) { await log(`Centre de formation : choix de ${g.club_name} refusé (effectif), rien ne change.`); continue; }
+      for (const p of outs) { await must(admin.from(T.pl).update({ academy: false, academy_slot: null, why: "Centre de formation (retour dans l'effectif)" }).eq("id", p.id)); await log(`🎓 ${g.club_name} reprend ${p.name} (${p.position}, ${p.rating}) dans l'effectif.`); }
+      for (let i = 0; i < slots.length; i++) {
+        const id = slots[i]; if (!id) continue;
+        const cd = cands.get(id);
+        if (cd?.jr) await must(admin.from(T.pl).update({ owner_id: g.user_id, academy: true, academy_slot: i, why: "Centre de formation (jeune retenu)" }).eq("id", id));
+        else if (cd) { const { id: _i, ...card } = cd.p; await must(admin.from(T.pl).insert({ ...card, owner_id: g.user_id, academy: true, academy_slot: i, why: "Centre de formation (jeune retenu)" })); }
+        else await must(admin.from(T.pl).update({ academy: true, academy_slot: i, why: "Centre de formation (place " + (i + 1) + ")" }).eq("id", id));
+        const nm = cd?.p?.name ?? cur.find((p) => p.id === id)?.name, rt = cd?.p?.rating ?? cur.find((p) => p.id === id)?.rating;
+        if (cd || goes.some((p) => p.id === id)) await log(`🎓 ${g.club_name} place ${nm} (note ${rt}) à la place ${i + 1} du centre de formation.`);
+      }
     }
     game.state.academy = null;
     done(); return await enterPhase(game, "invest");
@@ -2251,23 +2267,25 @@ function validate(game: any, g: any, pl: any[], payload: any) {
       return { sign, sell };
     }
     case "academy": {
-      const raw = payload?.inC ?? [];
+      const raw = payload?.slots ?? [];
       if (!Array.isArray(raw)) fail("Choix du centre de formation invalide.");
-      const inC = [...new Set<string>(raw.map(String))], A = acadOf(g), loaned = loanedIds(game);
+      const A = acadOf(g), loaned = loanedIds(game), exiled = exileIds(game), cands = new Map<string, any>((game.state.academy?.cands?.[g.user_id] ?? []).map((x: any) => [x.id, x]));
+      const slots: (string | null)[] = A.places.map((_, i) => (raw[i] ? String(raw[i]) : null));
+      const ids = slots.filter(Boolean) as string[];
+      if (raw.length > A.places.length) fail(`Ton centre n'a que ${A.places.length} place(s).`);
+      if (new Set(ids).size !== ids.length) fail("Un joueur ne peut occuper qu'une place.");
       const nowC = pl.filter((p) => p.ac === g.user_id), squad = pl.filter((p) => p.owner_id === g.user_id);
-      for (const id of inC) {
-        if (nowC.some((p) => p.id === id)) continue;
+      for (const id of ids) {
+        if (cands.has(id) || nowC.some((p) => p.id === id)) continue;
         const p = squad.find((x) => x.id === id) ?? fail("Joueur inconnu ou indisponible.");
         if (loaned.has(id)) fail("Un joueur prêté ne peut pas aller au centre de formation.");
-        if (p.rating > A.cap) fail(`${p.name} est trop fort pour le ${A.name} (note ${A.cap} maximum).`);
+        if (exiled.has(id) || p.banned || p.retiring) fail(`${p.name} ne peut pas aller au centre de formation.`);
+        if (p.rating > ACAD_MAXR) fail(`${p.name} est trop fort pour le centre de formation (note ${ACAD_MAXR} maximum).`);
       }
-      if (inC.length > A.slots) fail(`Ton centre n'a que ${A.slots} place(s).`);
-      const goIn = squad.filter((p) => inC.includes(p.id)), goOut = nowC.filter((p) => !inC.includes(p.id));
-      const left = squad.filter((p) => !inC.includes(p.id)).concat(goOut);
+      const left = squad.filter((p) => !ids.includes(p.id)).concat(nowC.filter((p) => !ids.includes(p.id)));
       if (left.length > MAX_SQUAD) fail(`Ton effectif ne peut pas dépasser ${MAX_SQUAD} joueurs : vends un joueur ou laisse-en un au centre.`);
       if (left.length < MIN_SQUAD || !left.some((p) => p.position === "GK")) fail(`Il doit te rester au moins ${MIN_SQUAD} joueurs dont un gardien.`);
-      void goIn;
-      return { inC };
+      return { slots };
     }
     case "invest": {
       const build = [...new Set<string>((payload?.build ?? []).filter((b: string) => BUILDINGS[b]))];
@@ -2513,20 +2531,21 @@ function botScoutDecision(game: any, g: any, pl: any[]) {
 function botAcademy(game: any, g: any, pl: any[]) {
   const uid = g.user_id, A = acadOf(g), loaned = loanedIds(game);
   const nowC = pl.filter((p) => p.ac === uid), squad = pl.filter((p) => p.owner_id === uid);
-  let room = Math.max(0, MAX_SQUAD - squad.length);
-  const keep: any[] = [];
-  for (const p of [...nowC].sort((x, y) => y.rating - x.rating)) { if (room > 0 && p.rating > A.cap) room--; else keep.push(p); }
-  const taken = nowC.length - keep.length, inC = keep.map((p) => p.id);
+  const slots: (string | null)[] = A.places.map(() => null);
+  // les joueurs déjà au centre gardent leur place
+  nowC.slice(0, slots.length).forEach((p, i) => (slots[i] = p.id));
+  // places libres : meilleur jeune proposé, sinon un remplaçant de note ≤ 5 hors du onze
+  const offered = [...(game.state.academy?.cands?.[uid] ?? [])].sort((a: any, b: any) => b.p.rating - a.p.rating);
   const xi = new Set<string>((bestXI(squad)?.ids ?? []) as string[]);
-  const cand = squad.filter((p) => !xi.has(p.id) && p.rating <= A.cap && !loaned.has(p.id)).sort((x, y) => x.rating - y.rating);
-  let put = 0;
-  for (const p of cand) {
-    if (inC.length >= A.slots) break;
-    if (squad.length + taken - put - 1 < BOT_MIN) break;
-    if (p.position === "GK" && squad.filter((x) => x.position === "GK").length <= 2) continue;
-    inC.push(p.id); put++;
+  const bench = squad.filter((p) => !xi.has(p.id) && p.rating <= ACAD_MAXR && !loaned.has(p.id) && !p.retiring && p.position !== "GK").sort((a, b) => a.rating - b.rating);
+  let left = squad.length;
+  for (let i = 0; i < slots.length; i++) {
+    if (slots[i]) continue;
+    const o = offered.shift();
+    if (o) { slots[i] = o.id; continue; }
+    const b = bench.shift(); if (b && left - 1 >= BOT_MIN) { slots[i] = b.id; left--; }
   }
-  return { inC };
+  return { slots };
 }
 function botInvest(game: any, g: any, pl: any[]) {
   useLv(game, g.user_id);
@@ -3488,6 +3507,7 @@ async function handleInner(user: any, b: any, held: string[]) {
       return { ok: true };
     }
     case "mini_buy_free": { await miniBuyFree(game, user.id, String(b.id)); return { ok: true }; }
+    case "acad_sell": { await acadSell(game, user.id, String(b.pid)); return { ok: true }; }
     case "mini_sell": { await miniSell(game, user.id, b.pids); return { ok: true }; }
     case "info_ask": { await infoAsk(game, user.id, b); return { ok: true }; }
     case "info_answer": { await infoAnswer(game, user.id, b); return { ok: true }; }

@@ -111,18 +111,18 @@ export const RULES_SECTIONS = [
   { id: "scouting", ico: "🔎", title: "Intersaison 3 — Recrutement", html: `
     <p>Tes recruteurs te proposent des joueurs <b>au hasard</b>. Tu as <b>1 tirage + 1 par niveau des recruteurs</b>. Pour chaque tirage, tu choisis le <b>poste</b> (GK, DEF, MIL ou ATT), tu découvres le joueur, puis tu peux l'acheter à sa <b>valeur</b> ou le laisser. Chaque manager reçoit des joueurs différents.</p>
     <p>Tu peux aussi <b>vendre</b> des joueurs de ton effectif à <b>50 %</b> de leur valeur. L'effectif est limité à <b>22 joueurs</b>.</p>` },
-  { id: "centre", ico: "🎓", title: "Intersaison 4 — Centre de formation", html: `
-    <p>Le <b>Centre de formation</b> (mode optionnel, choisi à la création de la partie) s'améliore dans « Investissements » (comme le Stade : 20, 35 puis 50 M€). Il a <b>4 niveaux</b>. À chaque intersaison, après le Recrutement, une étape « Centre de formation » a lieu pour les managers qui ont un centre ou des joueurs dedans (les autres passent directement).</p>
-    <table class="rtab"><tr><th>Niveau</th><th>Nom</th><th>Jeune qui sort chaque saison</th><th>Places</th><th>Note max pour y entrer</th></tr>
-    <tr><td>0 (gratuit)</td><td>Centre Communal</td><td>aucun</td><td>0</td><td>—</td></tr>
-    <tr><td>1 (20 M€)</td><td>Centre Départemental</td><td>note 1 à 2</td><td>1</td><td>2</td></tr>
-    <tr><td>2 (35 M€)</td><td>Centre Régional</td><td>note 2 à 3</td><td>2</td><td>3</td></tr>
-    <tr><td>3 (50 M€)</td><td>Centre National</td><td>note 3 à 4</td><td>3</td><td>4</td></tr></table>
-    <ul><li><b>Le jeune qui sort</b> : un joueur (poste au hasard, parmi les cartes encore disponibles) arrive <b>dans le centre</b>, sur une place libre. Si le centre est plein, aucun jeune ne sort cette saison.</li>
-    <li><b>Laisser un joueur au centre</b> : tu peux y envoyer des joueurs de ton effectif dont la note est inférieure ou égale au plafond du niveau (clic ou glisser-déposer). Ils <b>ne comptent plus dans tes 22 joueurs</b> et <b>ne jouent pas de la saison</b>, mais ils prennent <b>+2 en fin de saison</b>. Leur salaire est payé normalement.</li>
-    <li><b>La saison suivante</b>, tu peux les laisser au centre (même si leur note dépasse maintenant le plafond) ou les reprendre.</li>
-    <li><b>Récupérer un joueur avec 22 joueurs</b> : il faut d'abord vendre un joueur ou en envoyer un au centre (sur une place libre).</li>
-    <li>Un joueur du centre ne peut être ni vendu, ni prêté, ni échangé. Il doit te rester au moins 11 joueurs dont un gardien.</li></ul>` },
+  { id: "centre", ico: "🎓", title: "Intersaison 4 — Formation (centre de formation)", html: `
+    <p>Le <b>Centre de formation</b> (mode optionnel, choisi à la création de la partie) s'améliore dans « Investissements » (comme le Stade, il compte dans la limite de 2 bâtiments par intersaison). Au début de l'étape <b>Formation</b>, des <b>jeunes te sont proposés</b> ; tu remplis les <b>places du centre</b> avec ceux que tu veux garder ou avec des joueurs de ton effectif.</p>
+    <table class="rtab"><tr><th>Niveau</th><th>Jeunes proposés</th><th>Places du centre</th></tr>
+    <tr><td>Gratuit</td><td>1 : note 1 à 2</td><td>Place 1 : <b>+1</b> en fin de saison · revente <b>70 %</b></td></tr>
+    <tr><td>20 M€</td><td>2 : note 1 à 2 et note 2 à 3</td><td>Place 1 : <b>+1</b> · Place 2 : <b>+2</b> · revente <b>85 %</b></td></tr>
+    <tr><td>35 M€</td><td>2 : note 2 à 3 et note 3 à 4</td><td>Place 1 : <b>+1</b> · Places 2 et 3 : <b>+2</b> · revente <b>100 %</b></td></tr>
+    <tr><td>50 M€</td><td>2 : note 2 à 4 et note 3 à 5</td><td>Places 1 et 2 : <b>+2</b> · Place 3 : <b>+3</b> · revente <b>120 %</b></td></tr></table>
+    <ul><li><b>Les jeunes proposés</b> sont de vrais joueurs (ou des cartes « JR » de retraités, voir plus bas) tirés parmi les cartes encore disponibles. Ceux que tu ne places pas sont <b>remis en jeu</b>.</li>
+    <li><b>Seuls les joueurs de note 1 à 5</b> peuvent entrer au centre : les jeunes proposés ou des joueurs de ton effectif (hors prêtés et retraités). Un joueur déjà au centre peut y rester même si sa note dépasse ensuite 5.</li>
+    <li><b>Au centre</b> : le joueur ne compte plus dans tes 22, ne joue pas, son salaire est payé, et il prend <b>le bonus de sa place</b> en fin de saison. Tu peux le laisser au centre d'une saison à l'autre ou le reprendre dans l'effectif.</li>
+    <li><b>Revente</b> : un joueur placé au centre peut être revendu (bouton 💰) à un pourcentage de sa <b>valeur estimée</b> selon le niveau du centre (70 % à 120 %), pendant l'intersaison.</li>
+    <li>Un joueur du centre ne peut être ni prêté, ni échangé. Il doit te rester au moins 11 joueurs dont un gardien, et pas plus de 22.</li></ul>` },
   { id: "retraites", ico: "👴", title: "Mode Retraités", html: `
     <p>Option choisie à la création de la partie. <b>À partir de la saison 3</b>, au début de chaque saison, <b>1 ou 2 joueurs au hasard par équipe</b> jouent leur dernière saison avant la retraite.</p>
     <ul><li><b>Dernière saison</b> : le joueur gagne <b>+2</b> et sa carte prend un <b>contour gris</b> (animation au début de l'entraînement).</li>
@@ -134,7 +134,7 @@ export const RULES_SECTIONS = [
     <ul><li><b>Stade</b> : revenus de début de saison de +15 M€ (niv. 1), +30 M€ (niv. 2), +45 M€ (niv. 3).</li>
     <li><b>Centre d'entraînement</b> : +1 joueur entraîné par niveau.</li>
     <li><b>Recruteurs</b> : +1 tirage de joueur par niveau.</li>
-    <li><b>Centre de formation</b> : un jeune sort chaque saison et tu peux y laisser des joueurs (voir « Centre de formation »).</li>
+    <li><b>Centre de formation</b> : des jeunes te sont proposés chaque saison et tu remplis les places du centre (voir « Formation »).</li>
     <li><b>Coaching</b> : pas de niveau. Le choisir est <b>gratuit mais définitif</b> et grise Stade, Entraînement, Recruteurs et Centre de formation pour cette intersaison. On te propose alors <b>2 cartes Staff</b> tirées au hasard ; tu peux en acheter <b>0 ou 1</b> et tu ne paies que la carte. La carte reste à toi jusqu'à ce que tu la joues dans un match. Voir « Cartes Staff ».</li></ul>
     <p>Tu ne peux jamais dépenser plus que ton budget.</p>` },
   { id: "encheres", ico: "⚡", title: "Intersaison 5 — Dernier jour du mercato (enchères)", html: `
