@@ -746,7 +746,7 @@ async function endSeason(game: any) {
   const done = ranked.filter((g) => g.gloire >= target);
   if (done.length || game.season >= (game.settings?.maxSeasons ?? MAX_SEASONS)) {
     const w = [...gps].sort((a, b) => b.gloire - a.gloire || b.titles - a.titles || Number(b.budget) - Number(a.budget))[0];
-    game.status = "finished"; game.phase = "finished"; game.state.winner = w.user_id;
+    game.status = "finished"; game.phase = "finished"; game.state.winner = w.user_id; game.state.endStamp = Date.now(); game.state.archive = null;
     game.state.pendingContinue = !!game.settings?.solo; game.state.champUid = ranked[0].user_id; // solo : on propose de continuer en doublant la gloire
     await saveGame(game);
     await addLog(game.id, `🎉 ${w.club_name} (${w.display_name}) gagne la partie avec ${w.gloire} points de gloire et ${w.titles} titre(s) !`, "end");
@@ -3498,6 +3498,36 @@ async function handleInner(user: any, b: any, held: string[]) {
       game.settingsDirty = true;
       game.status = "active"; game.state.winner = null; game.state.pendingContinue = false;
       await addLog(game.id, `🔁 La partie continue : objectif de gloire doublé (${game.settings.targetGloire}).`, "phase");
+      await seasonTail(game, gps, [champ]);
+      return { ok: true };
+    }
+    case "game_archive": {
+      if (game.host_id !== user.id) fail("Seul le créateur de la partie peut l'archiver.");
+      if (game.status !== "active") fail("Seule une partie en cours peut être archivée.");
+      const gps = await getGps(game.id), w = [...gps].sort((a, c) => c.gloire - a.gloire || c.titles - a.titles || Number(c.budget) - Number(a.budget))[0];
+      game.state.archive = { phase: game.phase, at: Date.now() }; // pour pouvoir réactiver la partie exactement où elle en était
+      game.status = "finished"; game.phase = "finished"; game.state.winner = w.user_id; game.state.champUid = w.user_id; game.state.pendingContinue = false; game.state.endStamp = Date.now();
+      await saveGame(game);
+      await addLog(game.id, `🗄 Partie archivée par son créateur. ${w.club_name} (${w.display_name}) est en tête avec ${w.gloire} points de gloire et ${w.titles} titre(s).`, "end");
+      return { ok: true };
+    }
+    case "game_reactivate": {
+      if (game.host_id !== user.id) fail("Seul le créateur de la partie peut la réactiver.");
+      if (game.status !== "finished") fail("Cette partie n'est pas archivée.");
+      const arc = game.state.archive;
+      if (arc?.phase) { // archivage manuel : retour exactement à l'étape où la partie s'était arrêtée
+        game.status = "active"; game.phase = arc.phase; game.state.winner = null; game.state.pendingContinue = false; game.state.archive = null;
+        await saveGame(game);
+        await addLog(game.id, "▶ Partie réactivée par son créateur.", "phase");
+        return { ok: true };
+      }
+      // partie terminée normalement (objectif atteint) : elle reprend en doublant l'objectif de gloire, comme la prolongation du mode solo
+      const gps = await getGps(game.id), champ = gps.find((g: any) => g.user_id === game.state.champUid) ?? gps[0];
+      game.settings.targetGloire = (game.settings.targetGloire ?? 40) * 2;
+      game.settings.maxSeasons = (game.settings.maxSeasons ?? MAX_SEASONS) + MAX_SEASONS;
+      game.settingsDirty = true;
+      game.status = "active"; game.state.winner = null; game.state.pendingContinue = false;
+      await addLog(game.id, `▶ Partie réactivée par son créateur : objectif de gloire doublé (${game.settings.targetGloire}).`, "phase");
       await seasonTail(game, gps, [champ]);
       return { ok: true };
     }

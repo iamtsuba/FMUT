@@ -539,7 +539,7 @@ function homeView() {
     ${P("mine", `
       ${S.home === null ? `<p class="muted">Chargement…</p>` : `<div class="hseg"><button data-act="hfilter" data-k="active" class="${(S.homeFilter || "active") === "active" ? "on" : ""}">▶ En cours (${S.home.filter((r) => r.supermanager_games.status !== "finished").length})</button><button data-act="hfilter" data-k="archived" class="${S.homeFilter === "archived" ? "on" : ""}">🗄 Archivé (${S.home.filter((r) => r.supermanager_games.status === "finished").length})</button></div>`}
       ${S.home === null ? "" : S.home.filter((r) => (S.homeFilter === "archived") === (r.supermanager_games.status === "finished")).length ? `<table><tr><th>Code</th><th>Club</th><th>Mode</th><th>État</th><th></th></tr>
-        ${S.home.filter((r) => (S.homeFilter === "archived") === (r.supermanager_games.status === "finished")).map((r) => { const g = r.supermanager_games; return `<tr><td><b>${esc(g.code)}</b></td><td>${esc(r.club_name)}</td><td><span class="pill ${g.settings?.solo ? "mode-solo" : "mode-multi"}">${g.settings?.solo ? "🤖 Solo" : "👥 Multi"}</span></td><td>${esc(GUIDE[g.phase]?.title.split(" — ")[0].split(" : ")[0] || g.phase)}${g.season ? ` · saison ${g.season}` : ""}</td><td class="right"><a href="#/game/${g.id}"><button>Ouvrir</button></a>${g.host_id === UID() ? ` <button class="danger" data-act="delgame" data-id="${g.id}" data-code="${esc(g.code)}">🗑 Supprimer</button>` : ""}</td></tr>`; }).join("")}</table>` : `<p class="muted">${S.homeFilter === "archived" ? "Aucune partie archivée." : "Aucune partie en cours."}</p>`}
+        ${S.home.filter((r) => (S.homeFilter === "archived") === (r.supermanager_games.status === "finished")).map((r) => { const g = r.supermanager_games; return `<tr><td><b>${esc(g.code)}</b></td><td>${esc(r.club_name)}</td><td><span class="pill ${g.settings?.solo ? "mode-solo" : "mode-multi"}">${g.settings?.solo ? "🤖 Solo" : "👥 Multi"}</span></td><td>${esc(GUIDE[g.phase]?.title.split(" — ")[0].split(" : ")[0] || g.phase)}${g.season ? ` · saison ${g.season}` : ""}</td><td class="right"><a href="#/game/${g.id}"><button>Ouvrir</button></a>${g.host_id === UID() && g.status !== "finished" ? ` <button data-act="archgame" data-id="${g.id}" data-code="${esc(g.code)}" title="Archiver la partie (créateur) : plus personne ne peut y jouer, l'animation de fin de partie se débloque">🗄 Archiver</button>` : ""}${g.host_id === UID() ? ` <button class="danger" data-act="delgame" data-id="${g.id}" data-code="${esc(g.code)}">🗑 Supprimer</button>` : ""}</td></tr>`; }).join("")}</table>` : `<p class="muted">${S.homeFilter === "archived" ? "Aucune partie archivée." : "Aucune partie en cours."}</p>`}
     `)}
     ${P("rooms", `
       <div class="row sp" style="margin-bottom:8px"><h2 style="margin:0">🌐 Salons publics</h2><button data-act="refreshrooms">↻ Actualiser</button></div>
@@ -749,7 +749,7 @@ function gameView() {
   const inMatch = game.phase === "match", tabEff = tab;
   const tabBody = tabEff === "squad" ? squadPanel() : tabEff === "calendar" ? calendarPanel() : tabEff === "budget" ? budgetPanel() : tabEff === "results" ? resultsPanel() : tabEff === "rank" ? standings() : null;
   return `<div class="layout3 ${lobby ? "nolobby" : ""}">${lobby ? "" : `<div class="lside">${leftPanel()}</div>`}<div class="mainc">
-    <div class="row sp" style="margin-bottom:10px"><div>${lobby ? "" : topActs()}</div><div>${game.host_id === UID() ? `<button class="danger" data-act="delgame" data-id="${game.id}" data-code="${esc(game.code)}">🗑 Supprimer la partie</button> &nbsp; ` : ""}<span class="muted">Code</span> <b style="font-size:18px;letter-spacing:.15em">${esc(game.code)}</b></div></div>
+    <div class="row sp" style="margin-bottom:10px"><div>${lobby ? "" : topActs()}</div><div>${game.host_id === UID() && game.status === "finished" ? `<button class="ok" data-act="reactgame" data-id="${game.id}" title="Réactiver la partie : elle reprend là où elle s'était arrêtée">▶ Réactiver</button> &nbsp; ` : ""}${game.host_id === UID() ? `<button class="danger" data-act="delgame" data-id="${game.id}" data-code="${esc(game.code)}">🗑 Supprimer la partie</button> &nbsp; ` : ""}<span class="muted">Code</span> <b style="font-size:18px;letter-spacing:.15em">${esc(game.code)}</b></div></div>
     ${lobby ? "" : stepper()}
     ${lobby || early ? "" : `<div class="tabs">${[["play", "🏠 Accueil"], ["squad", "🧑‍🤝‍🧑 Effectif"], ["budget", "💰 Budget"], ["calendar", "📅 Calendrier"], ["results", "📊 Résultats"], ["rank", "🏆 Classement"]].map(([k, l]) => `<button data-act="tab" data-tab="${k}" class="${tabEff === k ? "on" : ""}">${l}</button>`).join("")}</div>`}
     ${early ? todoLine() + phasePanel() : tabBody ?? (inMatch ? matchStatus() : todoLine() + phasePanel())}
@@ -1483,8 +1483,9 @@ function matchEditor(locked = false) {
 
 // ---------- Temps forts de fin de partie (animation plein écran, hors cycle de rendu) ----------
 const HL = { list: null, loading: false, seen: {}, idx: 0, timer: null, raf: 0, key: "" };
-const hlSeenGet = (gid) => { try { return localStorage.getItem("fmut-hl-" + gid) === "1"; } catch { return !!HL.seen[gid]; } };
-const hlSeenSet = (gid) => { HL.seen[gid] = true; try { localStorage.setItem("fmut-hl-" + gid, "1"); } catch {} };
+const hlStamp = () => String(S.G?.game?.state?.endStamp || "");
+const hlSeenGet = (gid) => { try { const v = localStorage.getItem("fmut-hl-" + gid); return v === "1" ? !hlStamp() : v === hlStamp() && !!v; } catch { return !!HL.seen[gid]; } };
+const hlSeenSet = (gid) => { HL.seen[gid] = true; try { localStorage.setItem("fmut-hl-" + gid, hlStamp() || "1"); } catch {} };
 async function hlLoad() {
   if (HL.key !== S.G.game.id) { HL.list = null; HL.key = S.G.game.id; }
   if (HL.list || HL.loading) return HL.list;
@@ -1494,6 +1495,7 @@ async function hlLoad() {
 }
 function hlAuto() {
   const gid = S.G?.game?.id;
+  if (gid && S.G.game.phase !== "finished" && (HL.seen[gid] || HL.key === gid)) { delete HL.seen[gid]; HL.list = null; HL.key = null; } // partie réactivée : l'animation pourra se rejouer à la prochaine fin
   if (!gid || S.G.game.phase !== "finished" || document.getElementById("hlroot") || document.getElementById("contpop")) return;
   if (HL.seen[gid]) return;
   if (V.open || S.hold || document.querySelector(".popback,.mv")) { if (!HL.wait) { HL.wait = true; setTimeout(() => { HL.wait = false; hlAuto(); }, 1200); } return; } // un écran de match est encore ouvert : on attend qu'il soit fermé
@@ -2407,6 +2409,18 @@ const A = {
   copylink: () => { const u = inviteLink(); (navigator.clipboard?.writeText(u) || Promise.reject()).then(() => toast("Lien d'invitation copié ✓"), () => prompt(tr("Copie ce lien :"), u)); },
   sharelink: () => { const u = inviteLink(); if (navigator.share) navigator.share({ title: "Football Manager Ultimate Team (FMUT)", text: "Rejoins mon salon Football Manager Ultimate Team (FMUT) !", url: u }).catch(() => {}); else A.copylink(); },
   join: () => run(async () => { const r = await api({ action: "join_game", code: val("j-code"), password: val("j-pw"), clubName: val("j-club") }); location.hash = "#/game/" + r.gameId; }),
+  archgame: (el) => run(async () => {
+    if (!(await askConfirm(`Archiver la partie ${el.dataset.code} ? Plus personne ne pourra y jouer et l'animation de fin de partie se débloque pour tous les managers. Tu pourras la réactiver depuis la partie.`, "Archiver"))) return;
+    await api({ action: "game_archive", gameId: el.dataset.id });
+    toast("Partie archivée.");
+    await route();
+  }),
+  reactgame: (el) => run(async () => {
+    if (!(await askConfirm("Réactiver la partie ? Elle reprendra là où elle s'était arrêtée.", "Réactiver"))) return;
+    await api({ action: "game_reactivate", gameId: el.dataset.id });
+    toast("Partie réactivée.");
+    await loadGame(el.dataset.id);
+  }),
   delgame: (el) => run(async () => {
     if (!confirm(tr(`Supprimer définitivement la partie ${el.dataset.code} ? Les clubs, joueurs, matchs et le journal seront effacés pour tous les managers. Cette action est irréversible.`))) return;
     const { data, error } = await sb.from("supermanager_games").delete().eq("id", el.dataset.id).select("id");

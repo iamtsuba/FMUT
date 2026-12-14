@@ -182,6 +182,8 @@ Le prix de base d'un joueur dépend de sa note. Mais dès qu'un joueur est vendu
 - **Retraités** : (les cartes « JR » ne prennent jamais leur retraite et perdent leur « JR » dès qu'elles atteignent la note 6) à partir de la saison 3, 0 (30 %), 1 (60 %) ou 2 (10 %) joueurs par équipe, de note supérieure à 6, jouent leur dernière saison (+2, contour gris, **intouchables : ni vendus (club fantôme ou manager), ni échangés, ni prêtés, ni acceptés au centre de formation**). En fin de saison ils quittent leur club ; la carte revient en jeu « NOM JR » avec note ÷ 3 (arrondie au plus bas), accessible uniquement via le centre de formation.
 - Les parties déjà en cours ont les deux modes activés.
 
+- **Archiver / Réactiver** : le créateur peut archiver une partie depuis « Mes parties » (🗄) : plus personne ne peut jouer, l'animation de fin de partie se débloque. Bouton « ▶ Réactiver » (créateur seulement, à côté de Supprimer) : la partie reprend là où elle s'était arrêtée.
+
 ### Centre de formation (détail)
 Étape « Formation » entre Recrutement et Investissements. Au début de l'étape, des jeunes sont proposés ; le manager remplit les places du centre avec des jeunes proposés ou des joueurs de son effectif de note 1 à 5 (hors prêtés et retraités). Les jeunes non retenus sont remis en jeu. Hors des 22, indisponibles pour les matchs, salaire payé. Bonus de note en fin de saison selon la place ; revente possible (💰) à un pourcentage de la valeur estimée, pendant l'intersaison.
 
