@@ -393,6 +393,27 @@ body.mob .sqpop .popbody { overflow: auto; min-height: 0; -webkit-overflow-scrol
 body.mob .sqbig { width: 190px; margin: 4px auto 12px; font-size: 19px; }
 body.mob .sqbig .pcard { width: 100%; height: auto; aspect-ratio: 98 / 136; font-size: inherit; }
 
+/* Formation mobile : remplaçants → terrain → dispositif → tactique → compositions → staff */
+html body .pop.wide .fm3 { display: flex; flex-direction: column; gap: 8px; }
+html body .fm3 .fm-l, html body .fm3 .fm-m, html body .fm3 .fm-r, html body .fm3 .fm-m > .card { display: contents; }
+html body .fm3 .fm-r > .card.bench { order: 1; margin: 0; padding: 8px 10px; }
+html body .fm3 .pitch, html body .fm3 .fm-m .pitch { order: 2; height: min(96vw, 50vh); min-height: 270px; --ch: clamp(48px, 14.5vw, 64px); margin: 0; }
+html body .fm3 .fm-m > .card > .row.sp { order: 3; flex-direction: column; align-items: stretch; gap: 6px; padding: 2px 2px 0; }
+html body .fm3 .fm-m > .card > .row.sp h2 { display: none; }
+html body .fm3 .fm-m > .card > .row.sp .row { flex-direction: column; align-items: stretch; gap: 8px; }
+html body .fm3 .linebar { order: 4; }
+html body .fm3 .fm-m > .card > p { order: 5; }
+html body .fm3 .fm-l > .card:first-child { order: 6; }
+html body .fm3 .fm-l > .card:not(:first-child) { order: 7; }
+html body .fm3 .fm-r > :not(.bench) { order: 8; }
+body.mob .fm3 .bench h3 { margin: 0; font-size: 13px; }
+body.mob .fm3 .bench .cards { flex-wrap: nowrap; overflow-x: auto; gap: 6px; margin-top: 6px !important; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+body.mob .fm3 .bench .cards > * { flex: none; }
+html body .fm3 .bench .cards .pcard { width: 56px; height: 78px; font-size: 6px; }
+body.mob .fm3 .linebar { margin: 0; }
+body.mob .fm3 .fm-m .chips { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; overflow: visible; }
+body.mob .fm3 .fm-m .chips .chip { padding: 9px 0; text-align: center; font-size: 13px; }
+
 } /* fin @media (max-width: 900px) */
 
 /* Très petits écrans (≤ 380 px) */
