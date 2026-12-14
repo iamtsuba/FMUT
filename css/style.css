@@ -1216,3 +1216,6 @@ label.chk{display:inline-flex;gap:6px;align-items:center;font-weight:400;cursor:
 .acsq{display:flex;flex-wrap:wrap;gap:6px}
 .acpage .acpc .pcard{zoom:.85}
 @media(max-width:900px){.acgrid{grid-template-columns:1fr}}
+
+.mktile.exw{position:relative}
+.mktile.exw .loanband{position:absolute;left:0;right:0;top:34%;background:#e5484de6;color:#fff;font-weight:800;text-align:center;letter-spacing:.04em;text-transform:uppercase;font-size:10px;line-height:1.25;padding:3px 2px;overflow:hidden;transform:rotate(-8deg);box-shadow:0 2px 8px #0008;pointer-events:none}

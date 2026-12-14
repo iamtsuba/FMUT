@@ -9,7 +9,7 @@ Faire de ton club le plus glorieux. Après chaque saison, chaque club gagne auta
 
 - atteint la **gloire cible** au total (40 par défaut, réglable de 20 à 100).
 
-**3 titres** : au 3e (puis 6e…) titre d'un manager, 3 de ses joueurs au hasard (note 6 à 10) demandent à partir : mis en vente au Mercato à 2× le prix de la carte, ni prêtables ni échangeables. Invendus : indisponibles la saison suivante, de nouveau en vente au Mini-Mercato, puis −2 à la note en fin de saison.
+**3 titres** : au 3e (puis 6e…) titre d'un manager, 3 de ses joueurs au hasard (note 6 à 10) demandent à partir : mis en vente au Mercato à 2× le prix de la carte (bandeau « Veut partir »). Leur manager peut les proposer à un manager en vente ou en prêt avec option / obligation d'achat ; ni vente directe au club fantôme, ni prêt simple, ni échange. Invendus : indisponibles la saison suivante, de nouveau en vente au Mini-Mercato, puis −2 à la note en fin de saison.
 
 Si personne n'y arrive, la partie s'arrête après 8 saisons. Le plus de gloire gagne (puis les titres, puis le budget).
 

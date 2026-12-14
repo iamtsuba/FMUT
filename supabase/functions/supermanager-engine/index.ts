@@ -1483,7 +1483,8 @@ async function miniOffer(game: any, uid: string, b: any) {
   const gm = moneyOf(b.give?.money), wm = moneyOf(b.want?.money);
   if (gp.some((id) => !pl.find((p) => p.id === id && p.owner_id === uid))) fail("Un des joueurs proposés n'est pas à toi.");
   if ([...gp, ...wp].some((id) => loanedIds(game).has(id))) fail("Un joueur prêté ne peut pas être échangé ni vendu.");
-  if ([...gp, ...wp].some((id) => exileIds(game).has(id))) fail("Ce joueur a demandé à partir : il est déjà en vente et ne peut pas être échangé ni prêté.");
+  if (wp.some((id) => exileIds(game).has(id))) fail("Ce joueur a demandé à partir : il est déjà en vente, tu ne peux pas le demander.");
+  if (gp.some((id) => exileIds(game).has(id)) && wp.length) fail("Un joueur qui veut partir ne peut pas être échangé : propose-le en vente ou en prêt avec option / obligation d'achat.");
   if (wp.length && !to) fail("Pour demander des joueurs en échange, choisis un manager.");
   if (wp.some((id) => !pl.find((p) => p.id === id && p.owner_id === to))) fail("Un des joueurs demandés n'appartient pas à ce manager.");
   if (!to && (!gp.length || gm > 0 || wm <= 0)) fail("Une vente ouverte à tous propose au moins un joueur contre un prix fixe.");
@@ -1528,7 +1529,7 @@ async function miniSell(game: any, uid: string, pids: string[]) {
   const sold = ids.map((id) => pl.find((p) => p.id === id && p.owner_id === uid) ?? fail("Un des joueurs n'est pas à toi."));
   if (sold.some((p) => p.retiring)) fail("Un joueur qui joue sa dernière saison est invendable au club fantôme (tu peux le vendre ou le prêter à un manager).");
   if (ids.some((id) => loanedIds(game).has(id))) fail("Un joueur prêté ne peut pas être vendu.");
-  if (ids.some((id) => exileIds(game).has(id))) fail("Ce joueur a demandé à partir : il est déjà en vente.");
+  if (ids.some((id) => exileIds(game).has(id))) fail("Un joueur qui veut partir ne peut pas être vendu directement au club fantôme : propose-le à un manager (vente ou prêt avec option / obligation).");
   const left = pl.filter((p) => p.owner_id === uid && !ids.includes(p.id));
   if (left.length < MIN_SQUAD) fail(`Tu dois garder au moins ${MIN_SQUAD} joueurs.`);
   if (!left.some((p) => p.position === "GK")) fail("Tu dois garder au moins un gardien.");
@@ -1673,10 +1674,12 @@ async function loanRequest(game: any, uid: string, b: any) {
   if (to && (to === uid || !gps.find((g) => g.user_id === to))) fail("Manager inconnu.");
   if (loanedIds(game).has(p.id)) fail("Ce joueur est déjà prêté.");
   if (p.retiring) fail("Un joueur qui joue sa dernière saison ne peut pas être prêté (ni avec option, ni avec obligation).");
-  if (exileIds(game).has(p.id) || p.banned) fail("Ce joueur a demandé à partir : il ne peut pas être prêté.");
+  const wantsOut = exileIds(game).has(p.id);
+  if (p.banned || (wantsOut && !lend)) fail("Ce joueur a demandé à partir : il ne peut pas être prêté.");
   if (loanCount(game, uid, lend ? "lend" : "borrow") >= MAX_LOANS) fail(lend ? `Tu as déjà prêté tes ${MAX_LOANS} joueurs de la saison.` : `Tu as déjà emprunté tes ${MAX_LOANS} joueurs de la saison.`);
   const kind = ["none", "option", "oblig"].includes(b.kind) ? String(b.kind) : fail("Type de prêt inconnu.");
   const price = kind === "none" ? 0 : Math.floor(Number(b.price));
+  if (wantsOut && kind === "none") fail("Un joueur qui veut partir ne peut être prêté qu'avec une option ou une obligation d'achat (pas de prêt simple).");
   if (kind !== "none" && !(price >= 1 && price <= 500)) fail("Indique un prix d'achat en M€ (de 1 à 500).");
   const R: any[] = (game.state.loanReqs ??= []);
   if (R.some((r) => r.from === uid && r.pid === p.id)) fail(lend ? "Tu as déjà proposé ce joueur en prêt." : "Tu as déjà fait une demande pour ce joueur.");

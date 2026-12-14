@@ -1284,24 +1284,25 @@ function miniBoard() {
   const list = (arr, none) => arr.length ? arr.map((x) => `<div class="offer">${x.html}</div>`).join("") : `<p class="muted">${none}</p>`;
   const view = u.view && others.find((x) => x.user_id === u.view) ? u.view : others[0]?.user_id || "";
   const nG = u.give.size, nW = u.want.size, swap = nG > 0 && nW > 0, loanOk = nG + nW === 1;
+  const exOf = (M0.offers || []).filter((o) => o.exile).flatMap((o) => o.give.pids), exG = [...u.give].some((id) => exOf.includes(id)); // « Veut partir » : vente ou prêt avec option / obligation seulement
   const buyK = nG ? "Vente" : "Achat";
-  const types = swap ? [] : [["buy", buyK, "sale"], ["option", "Prêt + option", "option"], ["oblig", "Prêt + obligation", "oblig"], ["none", "Prêt simple", "simple"]];
+  const types = swap ? [] : [["buy", buyK, "sale"], ["option", "Prêt + option", "option"], ["oblig", "Prêt + obligation", "oblig"], ...(exG ? [] : [["none", "Prêt simple", "simple"]])];
   if (!swap && u.type !== "buy" && !types.some(([k]) => k === u.type)) u.type = "buy";
   const names = (set) => [...set].map((id) => byId(id)).filter(Boolean).map((p) => `<b>${esc(p.name)}</b> <span class="muted">(${p.position}, ${p.rating})</span>`).join(", ");
   const vn = view ? clubName(view) : "";
   let form;
   if (!nG && !nW) form = `<p class="muted">Clique sur des joueurs de ton équipe (en haut) et/ou d'une équipe adverse (en bas) pour composer une offre : vente, achat, prêt ou échange.</p>`;
   else {
-    const needLoan = !swap && u.type !== "buy", retLoan = needLoan && [...u.give, ...u.want].some((id) => byId(id)?.retiring), bad = needLoan && (!loanOk || retLoan);
+    const needLoan = !swap && u.type !== "buy", retLoan = needLoan && [...u.give, ...u.want].some((id) => byId(id)?.retiring), bad = (needLoan && (!loanOk || retLoan)) || (exG && swap);
     form = `${nG ? `<div class="small"><span class="muted">Je donne :</span> ${names(u.give)}</div>` : ""}${nW ? `<div class="small"><span class="muted">Je veux (${esc(vn)}) :</span> ${names(u.want)}</div>` : ""}
       ${swap ? `<div class="mdesc"><b>🔄 Échange avec ${esc(vn)}</b></div><div class="row"><label class="small">J'ajoute <input id="mgm" type="number" min="0" step="1" value="${esc(u.gm)}" style="width:70px"> M€</label><label class="small">Je demande <input id="mwm" type="number" min="0" step="1" value="${esc(u.wm)}" style="width:70px"> M€</label></div>`
       : `<div class="mktypes">${types.map(([k, l, c]) => `<button class="mkbtn ${c} ${u.type === k ? "on" : ""}" data-act="mtype" data-t="${k}">${l}</button>`).join("")}</div>
         ${nG ? `<div class="row"><span class="muted small">À :</span><select id="mto" data-act="noop"><option value="">Tout le monde (marché)</option>${others.map((x) => `<option value="${x.user_id}" ${u.to === x.user_id ? "selected" : ""}>${esc(x.club_name)}</option>`).join("")}</select></div>` : `<div class="small muted">À ${esc(vn)}</div>`}
         ${u.type !== "none" ? `<label class="small">${u.type === "buy" ? (nG ? "Prix demandé" : "Je propose") : u.type === "option" ? "Prix de l'option d'achat" : "Prix de l'obligation d'achat"} <input id="mlp" type="number" min="1" step="1" value="${esc(u.price)}" style="width:80px"> M€</label>` : ""}
-        ${bad ? `<p class="small" style="color:var(--gold,#f5c542)">${retLoan ? "Un joueur qui joue sa dernière saison (retraité) ne peut pas être prêté." : "Un prêt concerne un seul joueur."}</p>` : ""}`}
+        ${bad ? `<p class="small" style="color:var(--gold,#f5c542)">${exG && swap ? "Un joueur qui veut partir ne peut pas être échangé : propose-le en vente ou en prêt avec option / obligation d'achat." : retLoan ? "Un joueur qui joue sa dernière saison (retraité) ne peut pas être prêté." : "Un prêt concerne un seul joueur."}</p>` : ""}`}
       <div class="row"><button class="ok" data-act="msend2" ${g.ready || bad ? "disabled" : ""}>📨 Envoyer l'offre</button><button data-act="mclear">Vider</button></div>
       ${nW && !nG ? `<div class="row"><button data-act="infoask" ${g.ready ? "disabled" : ""} title="Demande à ${esc(vn)} à quel prix ${nW > 1 ? "ces joueurs pourraient" : "ce joueur pourrait"} être vendu${nW > 1 ? "s" : ""} ou prêté${nW > 1 ? "s" : ""}, ou s'il est invendable">ℹ️ Information (prix ?)</button></div>` : ""}
-      ${nG && !nW ? `<div class="row"><button class="danger" data-act="minisell" ${g.ready || [...u.give].some((id) => byId(id)?.retiring) ? "disabled" : ""} title="${[...u.give].some((id) => byId(id)?.retiring) ? "Un joueur retraité est invendable en vente rapide" : "Vente immédiate au club fantôme, à 50 % du prix estimé de la carte"}">💸 Vendre tout de suite (${M([...u.give].reduce((t, id) => { const q = byId(id); return t + (q ? pvF(q) : 0) / 2; }, 0))} M€)</button></div>` : ""}`;
+      ${nG && !nW ? `<div class="row"><button class="danger" data-act="minisell" ${g.ready || exG || [...u.give].some((id) => byId(id)?.retiring) ? "disabled" : ""} title="${exG ? "Un joueur qui veut partir ne peut pas être vendu directement au club fantôme" : [...u.give].some((id) => byId(id)?.retiring) ? "Un joueur retraité est invendable en vente rapide" : "Vente immédiate au club fantôme, à 50 % du prix estimé de la carte"}">💸 Vendre tout de suite (${M([...u.give].reduce((t, id) => { const q = byId(id); return t + (q ? pvF(q) : 0) / 2; }, 0))} M€)</button></div>` : ""}`;
   }
   const act = (game.state.loans || []).filter((l) => l.owner === UID() || l.borrower === UID());
   const help = M0.help?.v === 2 ? (M0.help.by?.[UID()] ?? []) : [];
@@ -1316,7 +1317,7 @@ function miniBoard() {
   const exTile = (p) => `<div class="mktile loaned lent">${pcard(p, { size: "tiny" })}<span class="loanband">Veut<br>partir</span></div>`;
   const loanTile = (p, lent, club) => `<div class="mktile loaned ${lent ? "lent" : "borrowed"}">${pcard(p, { size: "tiny" })}<span class="loanband">${lent ? "Prêt à" : "Prêt de"}<br>${esc(club)}</span></div>`;
   const mid = `<div class="mcol mmid"><div class="card"><div class="row sp"><h2>🧑‍🤝‍🧑 Mon équipe</h2><span class="muted small"><b>${M(g.budget)} M€</b> · ${myRoster().length}/22</span></div>
-      <div class="mscroll"><div class="mkgrid">${mine.map((p) => exSet.has(p.id) ? exTile(p) : loaned.has(p.id) ? loanTile(p, false, clubName(loansOf2.find((l) => l.pid === p.id)?.owner)) : `<div class="mktile">${pchip(p, "mpick", u.give.has(p.id))}</div>`).join("")}${lentOut.map((p) => loanTile(p, true, clubName(p.owner_id))).join("")}</div></div></div>
+      <div class="mscroll"><div class="mkgrid">${mine.map((p) => exSet.has(p.id) ? `<div class="mktile exw">${pchip(p, "mpick", u.give.has(p.id))}<span class="loanband">Veut<br>partir</span></div>` : loaned.has(p.id) ? loanTile(p, false, clubName(loansOf2.find((l) => l.pid === p.id)?.owner)) : `<div class="mktile">${pchip(p, "mpick", u.give.has(p.id))}</div>`).join("")}${lentOut.map((p) => loanTile(p, true, clubName(p.owner_id))).join("")}</div></div></div>
     <div class="card"><h2>⚔️ Équipes adverses</h2><div class="chips">${others.map((x) => `<span class="chip ${view === x.user_id ? "on" : ""}" data-act="mview" data-id="${x.user_id}">${esc(x.club_name)}</span>`).join("")}</div>
       <div class="mscroll"><div class="mkgrid">${theirs.map((p) => exSet.has(p.id) ? exTile(p) : `<div class="mktile">${pchip(p, "mpick", u.want.has(p.id))}</div>`).join("")}${theirB.map((p) => loanTile(p, false, clubName(loansOf2.find((l) => l.pid === p.id)?.owner))).join("")}${theirL.map((p) => loanTile(p, true, clubName(p.owner_id))).join("")}</div></div></div></div>`;
   const nano = (id) => { const p = byId(id); return p ? pcard(p, { size: "nano" }) : ""; };
