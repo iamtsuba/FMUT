@@ -124,7 +124,7 @@ export const RULES_SECTIONS = [
     <li><b>Revente</b> : un joueur placé au centre peut être revendu (bouton 💰) à un pourcentage de sa <b>valeur estimée</b> selon le niveau du centre (70 % à 120 %), pendant l'intersaison.</li>
     <li>Un joueur du centre ne peut être ni prêté, ni échangé. Il doit te rester au moins 11 joueurs dont un gardien, et pas plus de 22.</li></ul>` },
   { id: "retraites", ico: "👴", title: "Mode Retraités", html: `
-    <p>Option choisie à la création de la partie. <b>À partir de la saison 3</b>, au début de chaque saison, <b>1 ou 2 joueurs au hasard par équipe</b> jouent leur dernière saison avant la retraite.</p>
+    <p>Option choisie à la création de la partie. <b>À partir de la saison 3</b>, au début de chaque saison, <b>0, 1 ou 2 joueurs par équipe</b> (30 %, 60 % et 10 % de chances) jouent leur dernière saison avant la retraite. Seuls les joueurs de <b>note supérieure à 6</b> (7 et plus) peuvent être tirés au sort.</p>
     <ul><li><b>Dernière saison</b> : le joueur gagne <b>+2</b> et sa carte prend un <b>contour gris</b> (animation au début de l'entraînement).</li>
     <li><b>Invendable au club fantôme</b> : pas de vente directe à 50 %, ni au recrutement, ni au Mercato. Il ne peut <b>pas être prêté</b> (ni prêt simple, ni avec option, ni avec obligation) ni envoyé au centre de formation. Il reste <b>vendable à un autre manager</b> (offre ou échange).</li>
     <li><b>En fin de saison</b>, les retraités quittent leur équipe (un joueur retraité encore prêté est retiré du prêt). Leur carte est remise en jeu sous le nom « NOM <b>JR</b> » avec une note égale à <b>l'ancienne note ÷ 3, arrondie au plus bas</b> (minimum 1). Exemple : MALDINI (note 8) devient MALDINI JR (note 2).</li>

@@ -506,15 +506,16 @@ async function computeHighlights(gameId: string) {
   return out.filter(Boolean);
 }
 // ---------- Mode Retraités ----------
-// À partir de la saison 3 : 1 ou 2 joueurs par équipe jouent leur dernière saison (+2, contour gris, invendables au club fantôme)
+// À partir de la saison 3 : 0 (30 %), 1 (60 %) ou 2 (10 %) joueurs de note > 6 par équipe jouent leur dernière saison (+2, contour gris, invendables au club fantôme)
 async function retireMark(game: any) {
   if (!retOn(game) || game.season < 3) return;
   const gps = await getGps(game.id), pl = await getPlayers(game.id), loaned = loanedIds(game);
   for (const g of gps) {
     const mine = pl.filter((p) => p.owner_id === g.user_id), already = mine.filter((p) => p.retiring).length;
-    const n = Math.min(1 + rnd(2), Math.max(0, mine.length - BOT_MIN - 1 - already));
+    const roll = rnd(100), want = roll < 30 ? 0 : roll < 90 ? 1 : 2; // 30 % aucun, 60 % un, 10 % deux
+    const n = Math.min(want, Math.max(0, mine.length - BOT_MIN - 1 - already));
     const gks = mine.filter((p) => p.position === "GK").length;
-    const cands = shuffle(mine.filter((p) => !p.retiring && !loaned.has(p.id) && !(p.position === "GK" && gks <= 2)));
+    const cands = shuffle(mine.filter((p) => !p.retiring && p.rating > 6 && !loaned.has(p.id) && !(p.position === "GK" && gks <= 2)));
     for (const p of cands.slice(0, n)) {
       const before = p.rating;
       await loanRate(game, p, 2, "👴 Dernière saison", `${p.name} joue sa dernière saison : note ${before} → ${Math.min(10, before + 2)} (+2). Il prendra sa retraite en fin de saison ; il est invendable au club fantôme.`, [g.user_id], { retiring: true, why: "Dernière saison (+2) — retraite en fin de saison" });
