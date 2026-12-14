@@ -760,7 +760,7 @@ async function seasonTail(game: any, gps: any[], ranked: any[]) {
   const bn = await must(admin.from(T.pl).select("*").eq("game_id", game.id).eq("banned", true)) as any[];
   for (const p of bn) {
     const nr = Math.max(1, p.rating - 2), upd: any = { rating: nr, banned: false, why: "Invendu au Mercato" };
-    if (p.ratings) upd.ratings = { ...p.ratings, [p.position]: nr };
+    if (p.ratings) upd.ratings = shiftRatings(p, nr, p.rating);
     await must(admin.from(T.pl).update(upd).eq("id", p.id));
     await addLog(game.id, `📉 ${p.name} (${p.position}) n'a pas été vendu : sa note passe de ${p.rating} à ${nr}, il pourra rejouer.`, "season");
   }
@@ -1208,7 +1208,7 @@ async function pendDo(game: any, P: any, pl: any[], by: string, of: string, kind
       if (after !== before) {
         p.rating = after;
         const upd: any = { rating: after, why: "Grave blessure" };
-        if (p.ratings) { p.ratings = { ...p.ratings, [p.position]: after }; upd.ratings = p.ratings; }
+        if (p.ratings) { p.ratings = shiftRatings(p, after, before); upd.ratings = p.ratings; }
         await must(admin.from(T.pl).update(upd).eq("id", p.id));
         await addLog(game.id, `🚑 ${nm} sort gravement blessé : sa note passe de ${before} à ${after}.`, "match");
         pushEvent(game, of, "🚑 Blessure grave", [], [P.ids.a, P.ids.b]);
@@ -1663,11 +1663,17 @@ const loanBump = (game: any, uid: string, role: LoanRole) => {
   const m = role === "lend" ? (L.lent ??= {}) : (L.bor ??= {}); m[uid] = (m[uid] ?? 0) + 1;
 };
 const loanedIds = (game: any) => new Set<string>(loansOf(game).map((l: any) => l.pid));
+// Quand la note principale change (prêt, centre de formation, blessure, invendu…), les postes secondaires évoluent de la même variation (entre 1 et 10), comme à l'entraînement
+const shiftRatings = (p: any, nr: number, before: number): Record<string, number> => {
+  const nrs: Record<string, number> = { ...p.ratings, [p.position]: nr };
+  if (nr !== before) for (const k of Object.keys(nrs)) if (k !== p.position && nrs[k] > 0) nrs[k] = Math.min(10, Math.max(1, nrs[k] + (nr - before)));
+  return nrs;
+};
 async function loanRate(game: any, p: any, delta: number, title: string, note: string, to: string[], extra: any = {}) {
   const before = p.rating, nr = Math.min(10, Math.max(1, before + delta));
   p.rating = nr;
   const upd: any = { rating: nr, ...extra };
-  if (p.ratings) { p.ratings = { ...p.ratings, [p.position]: nr }; upd.ratings = p.ratings; }
+  if (p.ratings) { p.ratings = shiftRatings(p, nr, before); upd.ratings = p.ratings; }
   if (isJr(p) && nr >= 6) { upd.name = String(p.name).replace(/ JR$/, ""); p.name = upd.name; } // perd son « JR »
   await must(admin.from(T.pl).update(upd).eq("id", p.id));
   pushEvent(game, to[0], title, [], to);
@@ -1879,11 +1885,7 @@ async function resolvePhase(game: any) {
         const worked = nr !== before, paid = worked ? cost : r2(cost / 2);
         g.budget = r2(Number(g.budget) - paid); await led(game, g, -paid, `Entraînement de ${p.name}${worked ? "" : " (sans progrès, 50 %)"}`);
         const upd: any = { rating: nr, why: nr === before ? "Entraînement (sans progrès)" : "Entraînement" };
-        if (p.ratings) { // le poste secondaire progresse avec le principal (même variation, entre 1 et 10)
-          const nrs: Record<string, number> = { ...p.ratings, [p.position]: nr };
-          if (nr !== before) for (const k of Object.keys(nrs)) if (k !== p.position && nrs[k] > 0) nrs[k] = Math.min(10, Math.max(1, nrs[k] + (nr - before)));
-          p.ratings = nrs; upd.ratings = nrs;
-        }
+        if (p.ratings) { p.ratings = shiftRatings(p, nr, before); upd.ratings = p.ratings; } // le poste secondaire progresse avec le principal
         await must(admin.from(T.pl).update(upd).eq("id", p.id));
         await log(`Entraînement : ${p.name} (${g.club_name}) \ud83c\udfb2 ${d1}+${d2} = ${t} \u2192 ${!worked ? "aucun progrès" : (nr > before ? "+" : "") + (nr - before)} (note ${before} \u2192 ${nr}, \u2212${paid} M\u20ac${worked ? "" : " · 50 %"}).`);
         pushEvent(game, g.user_id, "Entraînement", [], [g.user_id]);
@@ -2679,7 +2681,7 @@ function botProposals(game: any, g: any, gps: any[], pl: any[], M: any, quota: n
 // Mini-Mercato : pendant le prêt +1 ; en fin de saison simple +0 ; option +0 si levée, +1 si rendu ; obligation +1.
 const loanDuring = (kind: string, mini = false) => (kind === "none" && !mini ? 2 : 1);
 const loanAtEnd = (kind: string, buy: boolean, mini = false) => (kind === "none" ? 0 : kind === "option" ? (buy ? (mini ? 0 : 1) : (mini ? 1 : 2)) : (mini ? 1 : 2));
-const boosted = (p: any, b: number) => ({ ...p, rating: Math.min(10, p.rating + b), ratings: p.ratings ? { ...p.ratings, [p.position]: Math.min(10, (p.ratings[p.position] ?? p.rating) + b) } : p.ratings });
+const boosted = (p: any, b: number) => { const nr = Math.min(10, p.rating + b); return { ...p, rating: nr, ratings: p.ratings ? shiftRatings(p, nr, p.rating) : p.ratings }; }; // les postes secondaires suivent
 // Valeur d'un prêt pour le propriétaire (gO) et pour l'emprunteur (gB), en M€. Le joueur gagne +bonus pendant le prêt et le propriétaire le retrouve avec +bonus.
 function loanGains(p: any, kind: string, price: number, rO: any[], rB: any[], bonus: number, smart: boolean, mini = false) {
   const pb = boosted(p, bonus), vAfter = pv(boosted(p, bonus + loanAtEnd(kind, true, mini))), keep = rO.filter((x) => x.id !== p.id);
