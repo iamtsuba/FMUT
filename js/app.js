@@ -999,7 +999,7 @@ function financePanel() {
   const ops = per ? (S.G.led || []).filter((x) => x.user_id === UID() && x.season === S.G.game.season && x.phase === "finance" && !/^(Recettes du stade|Salaires des joueurs)/.test(x.label)).map((x) => ({ label: x.label, amount: Number(x.amount) })).reverse() : [];
   if (per) { const rest = r2n(Number(per.after ?? me().budget) - per.before - per.prize - per.stadium + (per.paid ?? per.wages) - ops.reduce((t, o) => t + o.amount, 0)); if (Math.abs(rest) > 0.001) ops.push({ label: "Autres ventes / achats de joueurs", amount: rest }); }
   const opsTot = ops.reduce((t, o) => t + o.amount, 0);
-  const loanN = per ? Object.values(F.loanPay || {}).filter((l) => l.borrower === UID()).length - Object.entries(F.loanPay || {}).filter(([pid, l]) => l.borrower === UID() && S.G.pl.find((p) => p.id === pid)?.owner_id === UID()).length : 0;
+  const loanN = per ? Object.values(F.loanPay || {}).filter((l) => l.borrower === UID()).length : 0, boughtN = per ? Object.entries(F.loanPay || {}).filter(([pid, l]) => l.borrower === UID() && S.G.pl.find((p) => p.id === pid)?.owner_id === UID()).length : 0; // boughtN : joueurs gardés en fin de prêt, comptés sur la ligne « prêtés »
   return `<div class="card"><h2>🏁 Classement final de la saison ${ls?.season ?? ""}</h2>
     <table><tr><th>#</th><th>Club</th><th>Points</th><th>Buts +/−</th><th>Gloire</th><th>Prime</th><th>Carte Staff</th></tr>
     ${rk.map((r) => { const c = gpOf(r.uid); return `<tr class="${r.uid === UID() ? "me" : ""}"><td><b>${r.rank}</b>${r.rank === 1 ? " 🏆" : ""}</td><td><span class="dot" style="background:${esc(c?.color)}"></span>${esc(c?.club_name)}</td><td>${r.pts}</td><td>${r.gf} / ${r.ga}</td><td><b class="ok">+${r.gloireGain}</b></td><td><b class="ok">+${r.prize ?? 0} M€</b></td><td>${r.captain ? `🎖️ Capitaine +${r.captain}` : "—"}</td></tr>`; }).join("")}</table></div>
@@ -1008,7 +1008,7 @@ function financePanel() {
       <tr><td>+ Prime de classement</td><td class="right ok">+${M(per.prize)} M€</td></tr>
       <tr><td>+ Stade (niveau ${g.lvl_stadium})</td><td class="right ok">+${M(per.stadium)} M€</td></tr>
       <tr><td>− Salaires</td><td class="right bad">−${M(per.paid ?? per.wages)} M€</td></tr>
-      <tr><td class="muted">&nbsp;&nbsp;• Joueurs (${per.squadSize})</td><td class="right sub-bad">−${M((per.paid ?? per.wages) - (per.loanWages || 0))} M€</td></tr>
+      <tr><td class="muted">&nbsp;&nbsp;• Joueurs (${per.squadSize - boughtN})</td><td class="right sub-bad">−${M((per.paid ?? per.wages) - (per.loanWages || 0))} M€</td></tr>
       <tr><td class="muted">&nbsp;&nbsp;• Joueurs prêtés la saison passée (${loanN})</td><td class="right ${per.loanWages ? "sub-bad" : "muted"}">${per.loanWages ? "−" : ""}${M(per.loanWages || 0)} M€</td></tr>
       ${ops.length ? `<tr><td>${opsTot > 0 ? "+" : "−"} Ventes et achats de joueurs</td><td class="right ${opsTot > 0 ? "ok" : "bad"}">${opsTot > 0 ? "+" : "−"}${M(Math.abs(opsTot))} M€</td></tr>${ops.map((o) => `<tr><td class="muted">&nbsp;&nbsp;• ${esc(o.label)}</td><td class="right ${o.amount > 0 ? "sub-ok" : "sub-bad"}">${o.amount > 0 ? "+" : "−"}${M(Math.abs(o.amount))} M€</td></tr>`).join("")}` : ""}
       <tr><td><b>Nouveau budget</b></td><td class="right"><b style="font-size:20px">${M(per.after)} M€</b></td></tr></table>

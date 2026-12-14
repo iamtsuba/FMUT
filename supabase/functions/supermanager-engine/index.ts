@@ -431,9 +431,9 @@ async function enterPhase(game: any, phase: string) {
 // Bilan de début de saison (sauf la 1re) : revenus du stade, puis salaires. Impossible d'être dans le rouge :
 // un manager sans fonds suffisants doit vendre 1 à 5 joueurs (proposés aux autres à 75 %, sinon club fantôme à 50 %).
 // Les joueurs prêtés la saison passée sont payés par l'emprunteur (salaire à la note qu'ils avaient pendant le prêt), pas par leur propriétaire.
-// F.loanPay (figé au début du bilan, avant la fin des prêts) : pid → { owner, borrower, sal }. Un joueur acheté en fin de prêt compte normalement chez l'acheteur.
-const loanWagesOf = (pl: any[], uid: string, F?: any) => r2(Object.entries(F?.loanPay ?? {}).filter(([pid, l]: any) => l.borrower === uid && pl.find((p) => p.id === pid)?.owner_id !== uid).reduce((s, [, l]: any) => s + l.sal, 0));
-const wagesOf = (pl: any[], uid: string, F?: any) => r2(pl.filter((p) => p.ac === uid).reduce((s, p) => s + salary(p.rating), 0) + pl.filter((p) => p.owner_id === uid && !(F?.loanPay?.[p.id] && F.loanPay[p.id].borrower !== uid)).reduce((s, p) => s + salary(p.rating), 0) + loanWagesOf(pl, uid, F));
+// F.loanPay (figé au début du bilan, avant la fin des prêts) : pid → { owner, borrower, sal }. Un joueur acheté en fin de prêt (option levée / obligation) est payé par l'acheteur sur la ligne « prêtés la saison passée », à la note qu'il avait pendant le prêt, et non dans la masse salariale normale.
+const loanWagesOf = (pl: any[], uid: string, F?: any) => r2(Object.entries(F?.loanPay ?? {}).filter(([pid, l]: any) => l.borrower === uid).reduce((s, [, l]: any) => s + l.sal, 0));
+const wagesOf = (pl: any[], uid: string, F?: any) => r2(pl.filter((p) => p.ac === uid).reduce((s, p) => s + salary(p.rating), 0) + pl.filter((p) => p.owner_id === uid && !F?.loanPay?.[p.id]).reduce((s, p) => s + salary(p.rating), 0) + loanWagesOf(pl, uid, F));
 // ---------- Centre de formation ----------
 async function genYouth(game: any, lo: number, hi: number, used: Set<string>): Promise<any> {
   const champ: string[] = game.settings?.championships?.length ? game.settings.championships : game.settings?.championship ? [game.settings.championship] : [];
