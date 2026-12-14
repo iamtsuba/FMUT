@@ -261,6 +261,8 @@ async function loadReal(champs: string[]): Promise<any[]> {
   return rows;
 }
 const realRatings = (r: any) => Object.fromEntries(Object.entries(REAL_NOTE).filter(([, col]) => r[col] > 0).map(([pos, col]) => [pos, r[col]]));
+// Une carte « JR » garde le nom du joueur retraité : la carte d'origine ne doit jamais revenir dans le jeu
+const nameBase = (n: any) => String(n).replace(/ JR$/, "");
 const realName = (r: any) => `${r.firstname ? r.firstname + " " : ""}${r.surname_}`.trim();
 // Carte pour une partie : joueur réel du championnat choisi (sans doublon), sinon joueur fictif.
 async function genCard(game: any, position: string, used: Set<string>, rating?: number, star = false): Promise<any> {
@@ -280,7 +282,7 @@ async function genCard(game: any, position: string, used: Set<string>, rating?: 
 // Un pool = 16 nouvelles cartes, créées au moment où le pool s'ouvre.
 async function makePool(game: any) {
   const existing = await getPlayers(game.id);
-  const used = new Set<string>(existing.map((p) => p.name));
+  const used = new Set<string>(existing.map((p) => nameBase(p.name)));
   const out: any[] = [];
   for (const [pos, c] of Object.entries(POOL_SPEC)) for (let i = 0; i < c; i++) out.push(await genCard(game, pos, used, rollRating(true)));
   await must(admin.from(T.pl).insert(out));
@@ -551,7 +553,7 @@ async function retireOut(game: any) {
 }
 // Début de la phase « Centre de formation » : chaque centre fait sortir un jeune (s'il reste une place), qui arrive dans le centre.
 async function academyStart(game: any) {
-  const gps = await getGps(game.id), pl = await getPlayers(game.id), used = new Set<string>(pl.map((p) => p.name)), reserved = new Set<string>();
+  const gps = await getGps(game.id), pl = await getPlayers(game.id), used = new Set<string>(pl.map((p) => nameBase(p.name))), reserved = new Set<string>();
   game.state.academy = { cands: {} };
   for (const g of gps) {
     const A = acadOf(g), list: any[] = [];
@@ -646,7 +648,7 @@ async function forcedSell(game: any, uid: string, ids: string[]) {
   if (list.length < 1 || list.length > 5) fail("Choisis entre 1 et 5 joueurs à vendre.");
   if (list.some((id) => !mine.find((p) => p.id === id))) fail("Joueur inconnu.");
   if (list.some((id) => loanedIds(game).has(id))) fail("Un joueur prêté ne peut pas être vendu.");
-  if (list.some((id) => mine.find((p) => p.id === id)?.retiring)) fail("Un joueur retraité est invendable (vente rapide).");
+  if (list.some((id) => mine.find((p) => p.id === id)?.retiring)) fail("Un joueur qui joue sa dernière saison (retraité) ne peut en aucun cas être vendu, échangé ni prêté.");
   if (mine.length - list.length < MIN_SQUAD) fail(`Il doit te rester au moins ${MIN_SQUAD} joueurs.`);
   const gps = await getGps(game.id);
   for (const id of list) {
@@ -1424,7 +1426,7 @@ async function miniHelp(game: any) {
   const key = (g: any) => `${g.season_pts}|${g.season_gf - g.season_ga}|${g.season_gf}`;
   const ranked = [...gps].sort((a, b) => b.season_pts - a.season_pts || (b.season_gf - b.season_ga) - (a.season_gf - a.season_ga) || b.season_gf - a.season_gf);
   const lastKey = key(ranked[ranked.length - 1]), lasts = ranked.filter((g) => key(g) === lastKey);
-  const used = new Set<string>((await getPlayers(game.id)).map((p) => p.name)), by: Record<string, any[]> = {};
+  const used = new Set<string>((await getPlayers(game.id)).map((p) => nameBase(p.name))), by: Record<string, any[]> = {};
   for (const m of lasts) {
     const cards: any[] = [], n = 1 + rnd(3);
     for (let i = 0; i < n; i++) {
@@ -1493,6 +1495,7 @@ async function miniOffer(game: any, uid: string, b: any) {
   const gp = [...new Set<string>(Array.isArray(b.give?.pids) ? b.give.pids : [])], wp = [...new Set<string>(Array.isArray(b.want?.pids) ? b.want.pids : [])];
   const gm = moneyOf(b.give?.money), wm = moneyOf(b.want?.money);
   if (gp.some((id) => !pl.find((p) => p.id === id && p.owner_id === uid))) fail("Un des joueurs proposés n'est pas à toi.");
+  if ([...gp, ...wp].some((id) => pl.find((p) => p.id === id)?.retiring)) fail("Un joueur qui joue sa dernière saison (retraité) ne peut en aucun cas être vendu, échangé ni prêté.");
   if ([...gp, ...wp].some((id) => loanedIds(game).has(id))) fail("Un joueur prêté ne peut pas être échangé ni vendu.");
   if (gp.some((id) => exileIds(game).has(id)) && wp.length) fail("Un joueur qui veut partir ne peut pas être échangé : propose-le en vente ou en prêt avec option / obligation d'achat.");
   if (wp.length && !to) fail("Pour demander des joueurs en échange, choisis un manager.");
@@ -1537,7 +1540,7 @@ async function miniSell(game: any, uid: string, pids: string[]) {
   const gps = await getGps(game.id), pl = await getPlayers(game.id), me = gps.find((g) => g.user_id === uid)!;
   if (!dl && me.ready) fail("Tu as déjà terminé ton Mini-Mercato (clique sur « Modifier mes choix » pour continuer).");
   const sold = ids.map((id) => pl.find((p) => p.id === id && p.owner_id === uid) ?? fail("Un des joueurs n'est pas à toi."));
-  if (sold.some((p) => p.retiring)) fail("Un joueur qui joue sa dernière saison est invendable au club fantôme (tu peux le vendre ou le prêter à un manager).");
+  if (sold.some((p) => p.retiring)) fail("Un joueur qui joue sa dernière saison (retraité) ne peut en aucun cas être vendu, échangé ni prêté.");
   if (ids.some((id) => loanedIds(game).has(id))) fail("Un joueur prêté ne peut pas être vendu.");
   if (ids.some((id) => exileIds(game).has(id))) fail("Un joueur qui veut partir ne peut pas être vendu directement au club fantôme : propose-le à un manager (vente ou prêt avec option / obligation).");
   const left = pl.filter((p) => p.owner_id === uid && !ids.includes(p.id));
@@ -1566,6 +1569,7 @@ async function miniAccept(game: any, uid: string, offerId: string) {
   const gps = await getGps(game.id), pl = await getPlayers(game.id), A = gps.find((g) => g.user_id === o.from)!, B = gps.find((g) => g.user_id === uid)!;
   const aHas = (id: string) => pl.find((p) => p.id === id && p.owner_id === A.user_id), bHas = (id: string) => pl.find((p) => p.id === id && p.owner_id === B.user_id);
   if ([...o.give.pids, ...o.want.pids].some((id: string) => loanedIds(game).has(id))) fail("Un des joueurs est prêté : l'offre n'est plus valable.");
+  if ([...o.give.pids, ...o.want.pids].some((id: string) => pl.find((p) => p.id === id)?.retiring)) fail("Un joueur qui joue sa dernière saison (retraité) ne peut en aucun cas être vendu, échangé ni prêté.");
   if (o.give.pids.some((id: string) => !aHas(id)) || o.want.pids.some((id: string) => !bHas(id))) fail("Un des joueurs a déjà changé de club : l'offre n'est plus valable.");
   const netA = r2(o.want.money - o.give.money); // gain d'argent de l'émetteur
   if (Number(A.budget) + netA < 0) fail("L'émetteur n'a plus les fonds nécessaires.");
@@ -2100,7 +2104,7 @@ const canTake = (mine: any[], card: any) => missingCount([...mine, card]) <= SQU
 async function repairSquads(game: any) {
   const gps = await getGps(game.id);
   const pl = await getPlayers(game.id);
-  const used = new Set<string>(pl.map((p) => p.name));
+  const used = new Set<string>(pl.map((p) => nameBase(p.name)));
   for (const g of gps) {
     let mine = pl.filter((p) => p.owner_id === g.user_id);
     for (const [pos, min] of Object.entries(MINS)) {
@@ -2168,7 +2172,7 @@ async function mercatoPick(game: any, uid: string, position: string, auto = fals
   if (game.phase !== "deadline" || !m || m.status !== "choose") fail("Aucun poste à choisir maintenant.");
   if (!auto && m.order[m.turn] !== uid) fail("Ce n'est pas ton tour de choisir un poste.");
   if (!POOL_SPEC[position]) fail("Poste inconnu.");
-  const used = new Set<string>((await getPlayers(game.id)).map((p) => p.name));
+  const used = new Set<string>((await getPlayers(game.id)).map((p) => nameBase(p.name)));
   const p = await genCard(game, position, used, rollRating(false));
   const now = Date.now();
   m.status = "auction";
@@ -2273,7 +2277,7 @@ function validate(game: any, g: any, pl: any[], payload: any) {
       const offers: any[] = game.state.offers?.[g.user_id] ?? [];
       if (sell.some((i: string) => !mine.find((p) => p.id === i))) fail("Joueur à vendre inconnu.");
       if (sell.some((i: string) => loanedIds(game).has(i))) fail("Un joueur prêté ne peut pas être vendu.");
-      if (sell.some((i: string) => mine.find((p) => p.id === i)?.retiring)) fail("Un joueur qui joue sa dernière saison est invendable au club fantôme.");
+      if (sell.some((i: string) => mine.find((p) => p.id === i)?.retiring)) fail("Un joueur qui joue sa dernière saison (retraité) ne peut en aucun cas être vendu, échangé ni prêté.");
       if (sign.some((i: string) => !offers.find((o) => o.id === i))) fail("Joueur proposé inconnu.");
       const spend = sign.reduce((s: number, i: string) => s + value(offers.find((o) => o.id === i)!.rating), 0);
       const gain = sell.reduce((s: number, i: string) => s + pv(mine.find((p) => p.id === i)!) / 2, 0);
@@ -2593,7 +2597,7 @@ function evalOffer(game: any, o: any, uid: string, gps: any[], pl: any[]) {
   if (!A || !B) return { ok: false, why: "inconnu" };
   const smart = smKey(game, o.id), loaned = loanedIds(game);
   const rA = pl.filter((p) => p.owner_id === A.user_id), rB = pl.filter((p) => p.owner_id === uid);
-  if ([...o.give.pids, ...o.want.pids].some((id: string) => loaned.has(id))) return { ok: false, why: "prêt" };
+  if ([...o.give.pids, ...o.want.pids].some((id: string) => loaned.has(id) || pl.find((p) => p.id === id)?.retiring)) return { ok: false, why: "prêt / dernière saison" };
   if (o.give.pids.some((id: string) => !rA.find((p) => p.id === id)) || o.want.pids.some((id: string) => !rB.find((p) => p.id === id))) return { ok: false, why: "obsolète" };
   const netA = r2(o.want.money - o.give.money);
   const rsv = reserveOf(pl, uid, smart);
@@ -2608,10 +2612,10 @@ function evalOffer(game: any, o: any, uid: string, gps: any[], pl: any[]) {
 function botProposals(game: any, g: any, gps: any[], pl: any[], M: any, quota: number) {
   useLv(game, g.user_id);
   const uid = g.user_id, mine = pl.filter((p) => p.owner_id === uid), loaned = loanedIds(game), exiled = exileIds(game);
-  const tradable = (p: any) => !loaned.has(p.id) && !exiled.has(p.id);
+  const tradable = (p: any) => !loaned.has(p.id) && !exiled.has(p.id) && !p.retiring;
   const out: any[] = [], others = gps.filter((x) => x.user_id !== uid);
   const used = new Set<string>((M.offers as any[]).filter((o: any) => !o.exile).flatMap((o: any) => [...o.give.pids, ...o.want.pids]));
-  const wantable = (p: any) => !loaned.has(p.id); // les joueurs « Veut partir » des autres managers sont des cibles prioritaires
+  const wantable = (p: any) => !loaned.has(p.id) && !p.retiring; // les joueurs « Veut partir » des autres managers sont des cibles prioritaires
   const budget = Number(g.budget);
   const refused = new Set<string>(((M.refused ?? []) as any[]).filter((r) => r.from === uid && !r.loan).flatMap((r) => r.pids));
   for (const id of refused) used.add(id);
@@ -2766,7 +2770,7 @@ function botInfoAnswer(game: any, uid: string, r: any, gps: any[], pl: any[]) {
   useLv(game, uid);
   const gpsF = gps.map((g) => (g.user_id === r.from ? { ...g, budget: 1e6 } : g));
   const p = pl.find((x) => x.id === r.pid && x.owner_id === uid);
-  if (!p || p.banned || loanedIds(game).has(p.id) || exileIds(game).has(p.id)) return { unsellable: true };
+  if (!p || p.banned || p.retiring || loanedIds(game).has(p.id) || exileIds(game).has(p.id)) return { unsellable: true };
   const v = pv(p), step = Math.max(1, Math.ceil(v * 0.1));
   let sale: number | null = null;
   for (let m = Math.max(1, Math.ceil(v * 0.8)); m <= Math.ceil(v * 3); m += step) {
@@ -3567,7 +3571,7 @@ async function handleInner(user: any, b: any, held: string[]) {
       if (!POOL_SPEC[b.position]) fail("Poste inconnu.");
       const offers: any[] = (game.state.offers ??= {})[user.id] ??= [];
       if (offers.length >= 1 + gp.lvl_scouting) fail("Tu as utilisé tous tes tirages de recruteurs.");
-      const used = new Set<string>([...(await getPlayers(gameId)).map((p) => p.name), ...Object.values(game.state.offers).flat().map((o: any) => o.name)]);
+      const used = new Set<string>([...(await getPlayers(gameId)).map((p) => nameBase(p.name)), ...Object.values(game.state.offers).flat().map((o: any) => o.name)]);
       const pl0 = await genCard(game, b.position, used);
       offers.push({ id: crypto.randomUUID(), name: pl0.name, position: pl0.position, rating: pl0.rating, country_code: pl0.country_code ?? null, club: pl0.club ?? null, ratings: pl0.ratings ?? null });
       await saveGame(game);

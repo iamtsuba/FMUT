@@ -1149,7 +1149,7 @@ function mercatoTeam(cur) {
     const rank = cur && cur.position === pos ? list.filter((p) => p.rating >= cur.rating).length + 1 : null;
     const up = rank && cur.rating > avgOf(list), note = rank ? `<div class="slotnote ${up ? "up" : "low"}" title="Ce joueur serait ton n°${rank} à ce poste"><span class="sn-top">Nouveau</span><b class="sn-rank">n°${rank}</b><span class="sn-note">note ${cur.rating}</span><span class="sn-avg">${up ? "▲ au-dessus" : "▼ sous"} ta moyenne (${avgOf(list).toFixed(1)})</span></div>` : "";
     return `<div class="line"><div class="lbl">${POS_LABEL[pos]}<br><b style="color:#fff">${list.length}</b><br><span class="small">moy. ${list.length ? avgOf(list).toFixed(1) : "—"}</span>${need ? `<br><span class="pill wait">il en manque ${need}</span>` : ""}</div>
-      <div class="cards">${list.map((p) => loanedSet().has(p.id) ? pcard(p, { size: "tiny", sub: "" }) : pcard(p, { size: "tiny", sub: "", click: true, act: "dlsell", data: { id: p.id } })).join("") || `<span class="muted small">Aucun joueur à ce poste</span>`} ${note}</div></div>`;
+      <div class="cards">${list.map((p) => p.retiring ? pcard(p, { size: "tiny", dim: true, tag: "RETRAITE", sub: "invendable" }) : loanedSet().has(p.id) ? pcard(p, { size: "tiny", sub: "" }) : pcard(p, { size: "tiny", sub: "", click: true, act: "dlsell", data: { id: p.id } })).join("") || `<span class="muted small">Aucun joueur à ce poste</span>`} ${note}</div></div>`;
   }).join("");
   return `<div class="card"><div class="row sp"><h3>👥 Mon équipe — clique sur un joueur pour le vendre (50 %)</h3><span class="muted small">${mine.length}/22 joueurs · budget ${M(me().budget)} M€</span></div><div class="squadboard">${rows}</div></div>`;
 }
@@ -1202,7 +1202,7 @@ function seasonTimeline() {
 const mini = () => (S.ui.mini ??= { to: "", give: new Set(), want: new Set(), gm: "", wm: "", tab: "make", type: "buy", dir: "lend", pid: null, price: "", view: "", selId: null, swap: false });
 const fail0 = (m) => { throw new Error(m); };
 function miniSync() { const u = mini(), v = (id) => document.getElementById(id)?.value; if (v("mgm") !== undefined) u.gm = v("mgm"); if (v("mwm") !== undefined) u.wm = v("mwm"); if (v("mlp") !== undefined) u.price = v("mlp"); }
-const pchip = (p, act, on) => pcard(p, { size: "tiny", click: true, act, data: { id: p.id }, sel: on });
+const pchip = (p, act, on) => pcard(p, { size: "tiny", click: true, act, data: { id: p.id }, sel: on, dim: !!p.retiring });
 const plist = (ids) => ids.length ? `<span class="mcards">${ids.map((id) => { const p = S.G.pl.find((x) => x.id === id); return p ? pcard(p, { size: "tiny" }) : "?"; }).join("")}</span>` : "";
 function offerText(o) {
   const side = (x) => [plist(x.pids), x.money ? `<b>${M(x.money)} M€</b>` : ""].filter(Boolean).join(" + ") || "rien";
@@ -2448,7 +2448,7 @@ const A = {
   motab: (el) => { miniSync(); mini().otab = el.dataset.tab; render(); },
   minibuyfree: (el) => run(async () => { await api({ action: "mini_buy_free", gameId: S.G.game.id, id: el.dataset.id }); toast("Joueur recruté ✓"); await loadGame(S.G.game.id); }),
   minisell: () => { const u = mini(); if ([...u.give].some((id) => S.G.pl.find((p) => p.id === id)?.retiring)) return toast("Un joueur retraité est invendable en vente rapide.", true); if (u.give.size) { S.view.cfm = { pids: [...u.give], clear: true }; render(); } },
-  dlsell: (el) => { if (S.G.pl.find((x) => x.id === el.dataset.id)) { S.view.cfm = { pids: [el.dataset.id] }; render(); } },
+  dlsell: (el) => { if (S.G.pl.find((x) => x.id === el.dataset.id)?.retiring) return toast("Un joueur retraité ne peut en aucun cas être vendu.", true); if (S.G.pl.find((x) => x.id === el.dataset.id)) { S.view.cfm = { pids: [el.dataset.id] }; render(); } },
   cfmno: () => { S.view.cfm = null; render(); },
   cfmok: () => run(async () => { const c = S.view.cfm, gid = S.G.game.id; if (!c) return; const tot = c.pids.reduce((t, id) => { const q = S.G.pl.find((p) => p.id === id); return t + (q ? pvF(q) : 0) / 2; }, 0); S.view.cfm = null; await api({ action: "mini_sell", gameId: gid, pids: c.pids }); if (c.clear) mini().give.clear(); toast(`Vente effectuée : +${M(tot)} M€ ✓`); await loadGame(gid); }),
   mclear: () => { const u = mini(); u.give.clear(); u.want.clear(); render(); },
@@ -2476,7 +2476,7 @@ const A = {
   mview: (el) => { miniSync(); const u = mini(); u.view = el.dataset.id || ""; u.selId = null; u.want.clear(); render(); },
   mswap: () => { miniSync(); const u = mini(); u.swap = !u.swap; u.selId = null; u.give.clear(); u.want.clear(); render(); },
   mswapsend: () => run(async () => { miniSync(); const u = mini(), gid = S.G.game.id; if (!u.view) throw new Error("Choisis un manager."); await api({ action: "mini_offer", gameId: gid, to: u.view, give: { pids: [...u.give], money: +u.gm || 0 }, want: { pids: [...u.want], money: +u.wm || 0 } }); u.swap = false; u.give.clear(); u.want.clear(); u.gm = ""; u.wm = ""; toast("Offre d'échange envoyée ✓"); await loadGame(gid); }),
-  mpick: (el) => { miniSync(); const u = mini(), p = S.G.pl.find((x) => x.id === el.dataset.id); if (!p) return; const set = p.owner_id === UID() ? u.give : u.want; set.has(p.id) ? set.delete(p.id) : set.add(p.id); render(); },
+  mpick: (el) => { miniSync(); const u = mini(), p = S.G.pl.find((x) => x.id === el.dataset.id); if (!p) return; if (p.retiring) return toast("Un joueur qui joue sa dernière saison (retraité) ne peut être ni vendu, ni échangé, ni prêté.", true); const set = p.owner_id === UID() ? u.give : u.want; set.has(p.id) ? set.delete(p.id) : set.add(p.id); render(); },
   msend: () => run(async () => {
     miniSync(); const u = mini(), p = S.G.pl.find((x) => x.id === u.selId) ?? fail0("Choisis un joueur."), mineP = p.owner_id === UID(), price = +u.price || 0, gid = S.G.game.id;
     if (u.type === "buy") await api({ action: "mini_offer", gameId: gid, to: mineP ? u.to || null : p.owner_id, give: mineP ? { pids: [p.id], money: 0 } : { pids: [], money: price }, want: mineP ? { pids: [], money: price } : { pids: [p.id], money: 0 } });

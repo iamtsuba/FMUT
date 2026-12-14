@@ -179,7 +179,7 @@ Le prix de base d'un joueur dépend de sa note. Mais dès qu'un joueur est vendu
 
 ## Modes optionnels (choisis à la création)
 - **Centre de formation (étape « Formation »)** : voir la section dédiée (investissement à 4 niveaux, phase entre Recrutement et Investissements).
-- **Retraités** : (les cartes « JR » ne prennent jamais leur retraite et perdent leur « JR » dès qu'elles atteignent la note 6) à partir de la saison 3, 0 (30 %), 1 (60 %) ou 2 (10 %) joueurs par équipe, de note supérieure à 6, jouent leur dernière saison (+2, contour gris, invendables au club fantôme, **ni prêtables ni acceptés au centre de formation**, mais vendables à un manager). En fin de saison ils quittent leur club ; la carte revient en jeu « NOM JR » avec note ÷ 3 (arrondie au plus bas), accessible uniquement via le centre de formation.
+- **Retraités** : (les cartes « JR » ne prennent jamais leur retraite et perdent leur « JR » dès qu'elles atteignent la note 6) à partir de la saison 3, 0 (30 %), 1 (60 %) ou 2 (10 %) joueurs par équipe, de note supérieure à 6, jouent leur dernière saison (+2, contour gris, **intouchables : ni vendus (club fantôme ou manager), ni échangés, ni prêtés, ni acceptés au centre de formation**). En fin de saison ils quittent leur club ; la carte revient en jeu « NOM JR » avec note ÷ 3 (arrondie au plus bas), accessible uniquement via le centre de formation.
 - Les parties déjà en cours ont les deux modes activés.
 
 ### Centre de formation (détail)
