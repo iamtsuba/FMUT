@@ -169,10 +169,25 @@ Le prix de base d'un joueur dépend de sa note. Mais dès qu'un joueur est vendu
 - **Parcours du joueur** : dans Effectif, un clic sur un joueur affiche son historique par saison (club, note, prix, événement).
 - **Hors de son poste** : la note prend la couleur du poste occupé, entourée de la couleur du poste d'origine.
 - **« Modifier mes choix »** n'est plus possible une fois que tous les managers ont validé.
+- **Fin de partie** : animation des 10 records (toutes saisons confondues), rejouable (« 🎬 Revoir l'animation »), records affichés sur l'Accueil. La partie est archivée (filtre En cours / Archivé) : consultable mais sans nouvelle saison. En solo, après l'animation : continuer en doublant la gloire cible (+8 saisons) ou terminer.
+- **Rapport sur l'adversaire** (Accueil, avant un match) : dernière formation avec liens, 5 derniers résultats, 5 dernières confrontations, 3 meilleurs joueurs, classement saison et gloire.
+- **Compositions** : bouton 💾 pour enregistrer par-dessus une composition existante.
+- **IA Fort / Légendaire** : onze optimisé « notes + liens », brassard de capitaine déplacé quand le capitaine est grisé, remplacements ciblés liens (Légendaire), draft qui valorise davantage les liens.
+- **Game Changer** : bouton désactivé (carte non consommée) si elle ne profite à aucun joueur sélectionné.
 - **Salons** : 3 salons ouverts et 15 parties non terminées max par hôte ; 5 mots de passe erronés = blocage 10 min ; chat limité à 500 caractères.
 
 
 ## Modes optionnels (choisis à la création)
 - **Centre de formation (étape « Formation »)** : voir la section dédiée (investissement à 4 niveaux, phase entre Recrutement et Investissements).
-- **Retraités** : à partir de la saison 3, 1 ou 2 joueurs par équipe jouent leur dernière saison (+2, contour gris, invendables au club fantôme mais prêtables et vendables à un manager). En fin de saison ils quittent leur club ; la carte revient en jeu « NOM JR » avec note ÷ 3 (arrondie au plus bas), accessible uniquement via le centre de formation.
+- **Retraités** : à partir de la saison 3, 1 ou 2 joueurs par équipe jouent leur dernière saison (+2, contour gris, invendables au club fantôme, **ni prêtables ni acceptés au centre de formation**, mais vendables à un manager). En fin de saison ils quittent leur club ; la carte revient en jeu « NOM JR » avec note ÷ 3 (arrondie au plus bas), accessible uniquement via le centre de formation.
 - Les parties déjà en cours ont les deux modes activés.
+
+### Centre de formation (détail)
+Étape « Formation » entre Recrutement et Investissements. Au début de l'étape, des jeunes sont proposés ; le manager remplit les places du centre avec des jeunes proposés ou des joueurs de son effectif de note 1 à 5 (hors prêtés et retraités). Les jeunes non retenus sont remis en jeu. Hors des 22, indisponibles pour les matchs, salaire payé. Bonus de note en fin de saison selon la place ; revente possible (💰) à un pourcentage de la valeur estimée, pendant l'intersaison.
+
+| Niveau | Jeunes proposés | Places (bonus fin de saison) | Revente |
+|---|---|---|---|
+| Gratuit | 1 : note 1-2 | P1 +1 | 70 % |
+| 20 M€ | 2 : notes 1-2 et 2-3 | P1 +1, P2 +2 | 85 % |
+| 35 M€ | 2 : notes 2-3 et 3-4 | P1 +1, P2 +2, P3 +2 | 100 % |
+| 50 M€ | 2 : notes 2-4 et 3-5 | P1 +2, P2 +2, P3 +3 | 120 % |
