@@ -358,6 +358,31 @@ body.mob .fm3 .fm-m > .card > .row.sp { flex-direction: column; align-items: str
 body.mob .fm3 .fm-m h2 { font-size: 16px; margin: 0; }
 body.mob .fm3 .pitch { overflow: visible; }
 
+/* ---------- Accueil « Mes parties » façon application ---------- */
+body.onhome main { padding: 8px 10px 24px; }
+body.onhome .homebox { padding: 10px; border-radius: 14px; }
+body.onhome .homebox > .tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x proximity; gap: 6px; margin: 0 -2px 10px; padding: 2px 2px 6px; scrollbar-width: none; }
+body.onhome .homebox > .tabs button { flex: none; scroll-snap-align: start; padding: 10px 14px; border-radius: 999px; font-size: 14px; }
+.hseg { display: flex; width: 100%; box-sizing: border-box; margin: 0 0 10px; gap: 6px; }
+.hseg button { flex: 1; min-height: 42px; border-radius: 12px; }
+/* tableau → une carte par partie */
+.homebox .hpanel table { display: block; overflow: visible; border: 0; }
+.homebox .hpanel table tbody { display: block; }
+.homebox .hpanel table tr:first-child:has(th) { display: none; }
+.homebox .hpanel table tr { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "club mode" "etat code" "act act"; gap: 4px 10px; align-items: center; padding: 12px; margin-bottom: 10px; background: var(--card, #141c3a); border: 1px solid var(--line); border-radius: 14px; }
+.homebox .hpanel table td { display: block; padding: 0; border: 0; font-size: 14px; }
+.homebox .hpanel table td:nth-child(1) { grid-area: code; text-align: right; letter-spacing: .15em; color: var(--muted); font-size: 13px; }
+.homebox .hpanel table td:nth-child(2) { grid-area: club; font-size: 17px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.homebox .hpanel table td:nth-child(3) { grid-area: mode; justify-self: end; }
+.homebox .hpanel table td:nth-child(4) { grid-area: etat; color: var(--muted); }
+.homebox .hpanel table td:nth-child(5) { grid-area: act; display: flex; gap: 8px; margin-top: 6px; }
+.homebox .hpanel table td:nth-child(5) a { flex: 1.6; }
+.homebox .hpanel table td:nth-child(5) a button { width: 100%; min-height: 46px; background: var(--acc, #4f8cff); color: #fff; font-weight: 700; font-size: 16px; border: 0; }
+.homebox .hpanel table td:nth-child(5) > button { flex: 1; min-height: 46px; padding: 8px 6px; font-size: 13px; }
+.homebox .roomrow { padding: 12px; border: 1px solid var(--line); border-radius: 14px; margin-bottom: 8px; }
+.homebox .roomrow button { min-height: 44px; }
+.homebox .hpanel .primary, .homebox .hpanel button.ok { width: 100%; min-height: 50px; font-size: 16px; }
+
 } /* fin @media (max-width: 900px) */
 
 /* Très petits écrans (≤ 380 px) */
