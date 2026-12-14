@@ -532,9 +532,9 @@ async function retireOut(game: any) {
   for (const p of pl) {
     const nr = Math.max(1, Math.floor(p.rating / 3)), name = String(p.name).endsWith(" JR") ? p.name : `${p.name} JR`;
     const ratings = p.ratings ? Object.fromEntries(Object.entries(p.ratings).map(([k, v]: any) => [k, v > 0 ? Math.max(1, Math.floor(v / 3)) : v])) : null;
-    await must(admin.from(T.pl).update({ owner_id: null, academy: true, retiring: false, name, rating: nr, ratings, injured: 0, suspended: false, banned: false, why: `Retraite de ${p.name} (note ${p.rating}) : carte remise en jeu au centre de formation` }).eq("id", p.id));
+    await must(admin.from(T.pl).update({ owner_id: null, academy: true, retiring: false, name, rating: nr, ratings, injured: 0, suspended: false, banned: false, why: `👴 ${p.name} prend sa retraite (note ${p.rating}) et devient la carte « ${name} » (note ${nr}) : remise en jeu, uniquement via le centre de formation` }).eq("id", p.id));
     const ow = gps.find((g) => g.user_id === p.owner_id);
-    await addLog(game.id, `👴 Retraite : ${p.name} (${p.position}, ${p.rating}) quitte ${ow?.club_name ?? "son club"}. Sa carte revient en jeu : ${name} (note ${nr}), uniquement via le centre de formation.`, "phase");
+    await addLog(game.id, `👴 Retraite : ${p.name} (${p.position}, ${p.rating}) quitte ${ow?.club_name ?? "son club"} et devient « ${name} » (note ${nr}) : sa carte est remise en jeu, uniquement via le centre de formation.`, "phase");
   }
 }
 // Début de la phase « Centre de formation » : chaque centre fait sortir un jeune (s'il reste une place), qui arrive dans le centre.
