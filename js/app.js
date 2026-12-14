@@ -1078,6 +1078,7 @@ function acadPool() { // tous les joueurs que ce manager peut placer : jeunes pr
 function academyPanel() {
   const g = me(), lvl = g.lvl_academy || 0, A = ACAD_UI[lvl], uid = UID();
   if (g.ready) return waitBox();
+  if (!S.G.game.state?.academy?.cands && !S.ui.acInit) { S.ui.acInit = true; api({ action: "acad_init", gameId: S.G.game.id }).then(() => loadGame(S.G.game.id)).catch(() => {}); } // partie déjà entrée dans la phase avec l'ancien système
   const sl = acadSlots(), { cands, squad, centre } = acadPool(), all = [...cands, ...squad, ...centre], byId = (id) => all.find((p) => p.id === id);
   const placed = new Set(sl.filter(Boolean)), loaned = loanedSet();
   const left = squad.filter((p) => !placed.has(p.id)).concat(centre.filter((p) => !placed.has(p.id)));
@@ -1090,11 +1091,12 @@ function academyPanel() {
     return `<div class="acslotbox" data-acslot="${i}"><div class="acslothd"><b>Place ${i + 1}</b> <span class="pill ok">+${pl.b} en fin de saison</span> <span class="pill">revente ${pl.r} %</span></div>
       ${p ? `${tile(p, { sub: p.cand ? "🎓 nouveau" : "" })}${persisted ? `<button class="small" data-act="acadsell" data-id="${p.id}" title="Revendre ce joueur du centre">💰 Revendre ${M(pvF(p) * pl.r / 100)} M€</button>` : ""}` : `<div class="acslot">place libre</div>`}</div>`;
   };
-  return `<div class="card"><div class="row sp"><h2>🎓 ${LVL_NAMES.academy[lvl]}</h2><div><b>${sl.filter(Boolean).length}/${A.places.length}</b> place(s) · effectif <b>${left.length}/22</b></div></div>
-    <div class="help">Des jeunes sont proposés (ci-dessous). Place ceux que tu veux garder, ou des joueurs de ton effectif (note ≤ <b>${ACAD_MAXR}</b>), sur les places du centre : clique ou glisse-dépose. Les jeunes non retenus sont remis en jeu. Au centre : hors des 22, indisponible pour les matchs, bonus de la place en fin de saison, salaire payé.</div>
-    <div class="aczone" data-aczone="avail"><h3>🧒 Jeunes disponibles</h3><div class="cards nozoom">${cands.map((p) => tile(p, { dim: placed.has(p.id), sub: `${p.lo}-${p.hi}${placed.has(p.id) ? " · placé" : ""}` })).join("") || `<p class="muted small">Aucun jeune cette saison.</p>`}</div></div>
-    <div class="aczone"><h3>🎓 Places du centre</h3><div class="acslots">${A.places.map((_, i) => slotBox(i)).join("")}</div></div>
-    <div class="aczone" data-aczone="squad"><h3>👥 Mon effectif (${left.length}/22)</h3><div class="cards nozoom">${left.sort(sortP).map((p) => tile(p, { dim: !okSquad(p) && !centre.some((c) => c.id === p.id), sub: loaned.has(p.id) ? "prêté" : p.retiring ? "retraite" : p.rating > ACAD_MAXR ? `note > ${ACAD_MAXR}` : "" })).join("")}</div></div>
+  return `<div class="card acpage"><div class="row sp"><h2>🎓 ${LVL_NAMES.academy[lvl]}</h2><div><b>${sl.filter(Boolean).length}/${A.places.length}</b> place(s) · effectif <b>${left.length}/22</b></div></div>
+    <div class="help">Place les jeunes proposés (ou des joueurs de ton effectif, note ≤ <b>${ACAD_MAXR}</b>) sur les places du centre : clique ou glisse-dépose. Les jeunes non retenus sont remis en jeu. Au centre : hors des 22, indisponible, bonus de la place en fin de saison, salaire payé.</div>
+    <div class="acgrid">
+      <div class="aczone" data-aczone="avail"><h3>🧒 Jeunes disponibles</h3><div class="cards nozoom">${cands.map((p) => tile(p, { dim: placed.has(p.id), sub: `${p.lo}-${p.hi}${placed.has(p.id) ? " · placé" : ""}` })).join("") || `<p class="muted small">Aucun jeune cette saison.</p>`}</div>
+        <h3 style="margin-top:10px">🎓 Places du centre</h3><div class="acslots">${A.places.map((_, i) => slotBox(i)).join("")}</div></div>
+      <div class="aczone" data-aczone="squad"><h3>👥 Mon effectif (${left.length}/22)</h3><div class="cards nozoom acsq">${left.sort(sortP).map((p) => tile(p, { dim: !okSquad(p) && !centre.some((c) => c.id === p.id), sub: loaned.has(p.id) ? "prêté" : p.retiring ? "retraite" : p.rating > ACAD_MAXR ? `note > ${ACAD_MAXR}` : "" })).join("")}</div></div></div>
     ${err ? `<p class="bad small">${err}</p>` : ""}<div class="actbar">${readyBtn("Valider et être prêt", !!err)}</div></div>`;
 }
 function academyMove(id, to) { // to : "squad" (retirer du centre) ou un indice de place (ou "any" = première place libre)

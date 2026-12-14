@@ -3507,6 +3507,7 @@ async function handleInner(user: any, b: any, held: string[]) {
       return { ok: true };
     }
     case "mini_buy_free": { await miniBuyFree(game, user.id, String(b.id)); return { ok: true }; }
+    case "acad_init": { if (game.phase === "academy" && acadOn(game) && !game.state.academy?.cands) await academyStart(game); return { ok: true }; } // partie entrée dans la phase avant le nouveau système
     case "acad_sell": { await acadSell(game, user.id, String(b.pid)); return { ok: true }; }
     case "mini_sell": { await miniSell(game, user.id, b.pids); return { ok: true }; }
     case "info_ask": { await infoAsk(game, user.id, b); return { ok: true }; }
