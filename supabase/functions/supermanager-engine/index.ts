@@ -395,8 +395,19 @@ function seasonOrderOf(game: any, gps: any[]): string[] {
 async function resetReady(gameId: string) {
   await must(admin.from(T.gp).update({ ready: false }).eq("game_id", gameId));
 }
+// Une carte « JR » qui atteint la note 6 perd son « JR » (elle devient un joueur normal)
+const isJr = (p: any) => / JR$/.test(String(p.name));
+async function jrGraduate(game: any) {
+  const pl = (await getPlayers(game.id)).filter((p) => isJr(p) && p.rating >= 6);
+  for (const p of pl) {
+    const name = String(p.name).replace(/ JR$/, "");
+    await must(admin.from(T.pl).update({ name, why: `🎓 ${p.name} atteint la note ${p.rating} : il perd son « JR » et devient ${name}` }).eq("id", p.id));
+    await addLog(game.id, `🎓 ${p.name} atteint la note ${p.rating} : il perd son « JR » et devient ${name}.`, "phase");
+  }
+}
 async function enterPhase(game: any, phase: string) {
   game.phase = phase;
+  await jrGraduate(game);
   if (["finance", "training", "scouting", "academy", "invest", "mercato", "deadline"].includes(phase)) game.round = 0;
   if (phase === "academy") await academyStart(game);
   if (phase === "training") await retireMark(game);
@@ -515,7 +526,7 @@ async function retireMark(game: any) {
     const roll = rnd(100), want = roll < 30 ? 0 : roll < 90 ? 1 : 2; // 30 % aucun, 60 % un, 10 % deux
     const n = Math.min(want, Math.max(0, mine.length - BOT_MIN - 1 - already));
     const gks = mine.filter((p) => p.position === "GK").length;
-    const cands = shuffle(mine.filter((p) => !p.retiring && p.rating > 6 && !loaned.has(p.id) && !(p.position === "GK" && gks <= 2)));
+    const cands = shuffle(mine.filter((p) => !p.retiring && !isJr(p) && p.rating > 6 && !loaned.has(p.id) && !(p.position === "GK" && gks <= 2)));
     for (const p of cands.slice(0, n)) {
       const before = p.rating;
       await loanRate(game, p, 2, "👴 Dernière saison", `${p.name} joue sa dernière saison : note ${before} → ${Math.min(10, before + 2)} (+2). Il prendra sa retraite en fin de saison ; il est invendable au club fantôme.`, [g.user_id], { retiring: true, why: "Dernière saison (+2) — retraite en fin de saison" });
@@ -1483,7 +1494,6 @@ async function miniOffer(game: any, uid: string, b: any) {
   const gm = moneyOf(b.give?.money), wm = moneyOf(b.want?.money);
   if (gp.some((id) => !pl.find((p) => p.id === id && p.owner_id === uid))) fail("Un des joueurs proposés n'est pas à toi.");
   if ([...gp, ...wp].some((id) => loanedIds(game).has(id))) fail("Un joueur prêté ne peut pas être échangé ni vendu.");
-  if (wp.some((id) => exileIds(game).has(id))) fail("Ce joueur a demandé à partir : il est déjà en vente, tu ne peux pas le demander.");
   if (gp.some((id) => exileIds(game).has(id)) && wp.length) fail("Un joueur qui veut partir ne peut pas être échangé : propose-le en vente ou en prêt avec option / obligation d'achat.");
   if (wp.length && !to) fail("Pour demander des joueurs en échange, choisis un manager.");
   if (wp.some((id) => !pl.find((p) => p.id === id && p.owner_id === to))) fail("Un des joueurs demandés n'appartient pas à ce manager.");
@@ -1654,6 +1664,7 @@ async function loanRate(game: any, p: any, delta: number, title: string, note: s
   p.rating = nr;
   const upd: any = { rating: nr, ...extra };
   if (p.ratings) { p.ratings = { ...p.ratings, [p.position]: nr }; upd.ratings = p.ratings; }
+  if (isJr(p) && nr >= 6) { upd.name = String(p.name).replace(/ JR$/, ""); p.name = upd.name; } // perd son « JR »
   await must(admin.from(T.pl).update(upd).eq("id", p.id));
   pushEvent(game, to[0], title, [], to);
   game.state.diceLog[game.state.diceLog.length - 1].card = { name: p.name, position: p.position, before, after: nr, title, note, worked: true, paid: 0, full: 0 };
@@ -1674,8 +1685,8 @@ async function loanRequest(game: any, uid: string, b: any) {
   if (to && (to === uid || !gps.find((g) => g.user_id === to))) fail("Manager inconnu.");
   if (loanedIds(game).has(p.id)) fail("Ce joueur est déjà prêté.");
   if (p.retiring) fail("Un joueur qui joue sa dernière saison ne peut pas être prêté (ni avec option, ni avec obligation).");
-  const wantsOut = exileIds(game).has(p.id);
-  if (p.banned || (wantsOut && !lend)) fail("Ce joueur a demandé à partir : il ne peut pas être prêté.");
+  const wantsOut = exileIds(game).has(p.id); // « Veut partir » : prêt possible avec option / obligation seulement (dans les deux sens)
+  if (p.banned) fail("Ce joueur est indisponible cette saison : il ne peut pas être prêté.");
   if (loanCount(game, uid, lend ? "lend" : "borrow") >= MAX_LOANS) fail(lend ? `Tu as déjà prêté tes ${MAX_LOANS} joueurs de la saison.` : `Tu as déjà emprunté tes ${MAX_LOANS} joueurs de la saison.`);
   const kind = ["none", "option", "oblig"].includes(b.kind) ? String(b.kind) : fail("Type de prêt inconnu.");
   const price = kind === "none" ? 0 : Math.floor(Number(b.price));
@@ -2590,7 +2601,8 @@ function evalOffer(game: any, o: any, uid: string, gps: any[], pl: any[]) {
   const gMe = dealGain(rB, o.want.pids, rA.filter((p) => o.give.pids.includes(p.id)), -netA, smart);
   const gThem = o.exile ? -1e9 : dealGain(rA, o.give.pids, rB.filter((p) => o.want.pids.includes(p.id)), netA, smart);
   // Accepte si c'est intéressant pour elle, mais refuse si l'autre y gagne davantage qu'elle (même si c'est très intéressant pour elle)
-  const ok = gMe >= (smart ? 1.5 : 1) && gMe >= gThem;
+  const eager = o.want.pids.some((id: string) => exileIds(game).has(id)); // un de ses joueurs veut partir : elle cède plus facilement
+  const ok = gMe >= (eager ? 0.5 : smart ? 1.5 : 1) && (eager || gMe >= gThem);
   return { ok, why: ok ? "ok" : gMe < 1 ? "pas intéressant" : "trop favorable à l'autre", gMe, gThem };
 }
 function botProposals(game: any, g: any, gps: any[], pl: any[], M: any, quota: number) {
@@ -2598,7 +2610,8 @@ function botProposals(game: any, g: any, gps: any[], pl: any[], M: any, quota: n
   const uid = g.user_id, mine = pl.filter((p) => p.owner_id === uid), loaned = loanedIds(game), exiled = exileIds(game);
   const tradable = (p: any) => !loaned.has(p.id) && !exiled.has(p.id);
   const out: any[] = [], others = gps.filter((x) => x.user_id !== uid);
-  const used = new Set<string>((M.offers as any[]).flatMap((o: any) => [...o.give.pids, ...o.want.pids]));
+  const used = new Set<string>((M.offers as any[]).filter((o: any) => !o.exile).flatMap((o: any) => [...o.give.pids, ...o.want.pids]));
+  const wantable = (p: any) => !loaned.has(p.id); // les joueurs « Veut partir » des autres managers sont des cibles prioritaires
   const budget = Number(g.budget);
   const refused = new Set<string>(((M.refused ?? []) as any[]).filter((r) => r.from === uid && !r.loan).flatMap((r) => r.pids));
   for (const id of refused) used.add(id);
@@ -2606,9 +2619,9 @@ function botProposals(game: any, g: any, gps: any[], pl: any[], M: any, quota: n
   if (smartAll) {
     const base = xiScore(mine), rsv = reserveOf(pl, uid, true);
     const cands: any[] = [];
-    for (const o of others) for (const p of pl.filter((x) => x.owner_id === o.user_id && tradable(x) && x.injured <= 0 && !used.has(x.id))) {
-      const g1 = xiScore(mine.concat([p])) - base;
-      if (g1 >= 0.5) cands.push({ p, owner: o, g1, eff: g1 * K_PT - pv(p) });
+    for (const o of others) for (const p of pl.filter((x) => x.owner_id === o.user_id && wantable(x) && x.injured <= 0 && !used.has(x.id))) {
+      const g1 = xiScore(mine.concat([p])) - base, ex = exiled.has(p.id);
+      if (g1 >= (ex ? 0.25 : 0.5)) cands.push({ p, owner: o, g1, eff: g1 * K_PT - pv(p) + (ex ? 8 + pv(p) * 0.35 : 0) });
     }
     cands.sort((a, c) => c.eff - a.eff);
     const tried = new Set<string>();
@@ -2647,7 +2660,7 @@ function botProposals(game: any, g: any, gps: any[], pl: any[], M: any, quota: n
   } else {
     // Mode basique : une offre au prix de la carte pour un joueur pris au hasard (sans analyse du onze ni des finances)
     for (let i = 0; i < quota; i++) {
-      const o = pickOne(others), p = pickOne(pl.filter((x) => x.owner_id === o.user_id && tradable(x) && !used.has(x.id) && x.rating >= 5));
+      const o = pickOne(others), pool = pl.filter((x) => x.owner_id === o.user_id && wantable(x) && !used.has(x.id) && x.rating >= 5), p = pickOne(pool.some((x) => exiled.has(x.id)) && rnd(100) < 70 ? pool.filter((x) => exiled.has(x.id)) : pool);
       if (!p || mine.length >= MAX_SQUAD || balWorse(mine, [], [p])) continue;
       const price = Math.ceil(pv(p) * 1.1);
       if (price > budget) continue;
@@ -2681,7 +2694,9 @@ function loanEval(game: any, r: any, uid: string, gps: any[], pl: any[]) {
   if (borrower === owner) return { ok: false, why: "invalide" };
   const p = pl.find((x) => x.id === r.pid && x.owner_id === owner);
   if (!p || p.banned) return { ok: false, why: "obsolète" };
-  if (loanedIds(game).has(p.id) || exileIds(game).has(p.id)) return { ok: false, why: "joueur indisponible" };
+  if (loanedIds(game).has(p.id)) return { ok: false, why: "joueur indisponible" };
+  const wantsOut = exileIds(game).has(p.id);
+  if (wantsOut && r.kind === "none") return { ok: false, why: "prêt simple impossible" };
   if (loanCount(game, owner, "lend") >= MAX_LOANS || loanCount(game, borrower, "borrow") >= MAX_LOANS) return { ok: false, why: "quota de prêts atteint" };
   const rO = pl.filter((x) => x.owner_id === owner), rB = pl.filter((x) => x.owner_id === borrower), keep = rO.filter((x) => x.id !== p.id);
   if (keep.length < BOT_MIN || !keep.some((x) => x.position === "GK") || rB.length >= MAX_SQUAD) return { ok: false, why: "effectif" };
@@ -2691,7 +2706,8 @@ function loanEval(game: any, r: any, uid: string, gps: any[], pl: any[]) {
   if (uid === borrower && r.kind === "oblig" && Number(Bg.budget) - price < reserveOf(pl, uid, smart)) return { ok: false, why: "finances" };
   const { gB, gO } = loanGains(p, r.kind, price, rO, rB, bonus, smart, game.phase === "mini");
   const gMe = uid === borrower ? gB : gO, gThem = uid === borrower ? gO : gB;
-  const ok = gMe >= (smart ? 1.5 : 1) && gMe >= gThem;
+  const eager = wantsOut; // le joueur veut partir : son club cède plus facilement, et un emprunteur se montre plus intéressé
+  const ok = gMe >= (eager ? 0.5 : smart ? 1.5 : 1) && (eager || gMe >= gThem);
   return { ok, why: ok ? "ok" : gMe < 1 ? "pas intéressant" : "trop favorable à l'autre", gMe, gThem };
 }
 function botLoanProposals(game: any, g: any, gps: any[], pl: any[], quota: number) {
@@ -2699,11 +2715,11 @@ function botLoanProposals(game: any, g: any, gps: any[], pl: any[], quota: numbe
   const uid = g.user_id, mine = pl.filter((p) => p.owner_id === uid), bonus = game.phase === "mini" ? 1 : 2, out: any[] = [];
   const loaned = loanedIds(game), exiled = exileIds(game), reqs: any[] = game.state.loanReqs ?? [];
   const used = new Set<string>(reqs.filter((r) => r.from === uid).map((r) => r.pid).concat(((game.state.mini?.refused ?? []) as any[]).filter((r) => r.from === uid && r.loan).flatMap((r) => r.pids)));
-  const ok = (p: any) => !loaned.has(p.id) && !exiled.has(p.id) && !p.banned && !p.retiring && !used.has(p.id);
-  const kinds = (v: number): [string, number][] => [["none", 0], ["option", Math.ceil(v * 1.3)], ["oblig", Math.ceil(v * 1.15)], ["oblig", Math.ceil(v * 1.4)]];
+  const ok = (p: any) => !loaned.has(p.id) && !p.banned && !p.retiring && !used.has(p.id);
+  const kinds = (v: number, ex = false): [string, number][] => [...(ex ? [] : [["none", 0] as [string, number]]), ["option", Math.ceil(v * 1.3)], ["oblig", Math.ceil(v * 1.15)], ["oblig", Math.ceil(v * 1.4)]]; // « Veut partir » : jamais de prêt simple
   const rsv = reserveOf(pl, uid, true);
   const tryDeal = (p: any, rO: any[], rB: any[], lend: boolean) => {
-    for (const [kind, price] of kinds(pv(boosted(p, 1)))) {
+    for (const [kind, price] of kinds(pv(boosted(p, 1)), exiled.has(p.id))) {
       if (!lend && kind === "oblig" && Number(g.budget) - price < rsv) continue;
       if (lend ? balWorse(rO, [p.id], []) : balWorse(rB, [], [p])) return null;
       const { gB, gO } = loanGains(p, kind, price, rO, rB, loanDuring(kind, game.phase === "mini"), true, game.phase === "mini"), gMe = lend ? gO : gB, gThem = lend ? gB : gO;
@@ -2718,7 +2734,7 @@ function botLoanProposals(game: any, g: any, gps: any[], pl: any[], quota: numbe
     if (loanCount(game, o.user_id, "lend") >= MAX_LOANS) continue;
     const rO = pl.filter((x) => x.owner_id === o.user_id);
     if (rO.length <= BOT_MIN) continue;
-    for (const p of rO.filter(ok)) { const d = xiScore(mine.concat([boosted(p, bonus)])) - base; if (d >= 0.8) cands.push({ p, rO, d }); }
+    for (const p of rO.filter(ok)) { const ex = exiled.has(p.id), d = xiScore(mine.concat([boosted(p, bonus)])) - base; if (d >= (ex ? 0.4 : 0.8)) cands.push({ p, rO, d: ex ? d + 1 : d }); }
   }
   cands.sort((a, b) => b.d - a.d);
   for (const c of cands.slice(0, 8)) {
@@ -2740,7 +2756,7 @@ function botLoanProposals(game: any, g: any, gps: any[], pl: any[], quota: numbe
         if (deal && gain > (best?.gain ?? 0.5)) best = { o, deal, gain };
       }
       if (best) { out.push({ action: "loan_request", dir: "lend", to: best.o.user_id, pid: p.id, kind: best.deal.kind, price: best.deal.price }); used.add(p.id); }
-      else if (tier(game) >= 2 && !reqs.some((r: any) => r.from === uid && r.owner === uid && !r.to)) { out.push({ action: "loan_request", dir: "lend", pid: p.id, kind: "none", price: 0 }); used.add(p.id); } // offre de prêt ouverte à tous
+      else if (tier(game) >= 2 && !exiled.has(p.id) && !reqs.some((r: any) => r.from === uid && r.owner === uid && !r.to)) { out.push({ action: "loan_request", dir: "lend", pid: p.id, kind: "none", price: 0 }); used.add(p.id); } // offre de prêt ouverte à tous
     }
   }
   return out;
@@ -2805,7 +2821,8 @@ function botMiniPlan(game: any, gps: any[], pl: any[], humansReady: boolean): an
     // 3. propositions (une seule fois par phase)
     if (!mem.proposed) {
       mem.proposed = true;
-      const p = aiP(game), quota = Math.min(cyc > 0 ? 1 : 9, Math.max(0, Math.round(4 * p) - (rnd(100) < 40 ? 1 : 0)) - (M.offers as any[]).filter((o: any) => o.from === uid && !o.exile).length);
+      const p = aiP(game), nEx = (M.offers as any[]).filter((o: any) => o.exile && o.from !== uid).length, exBonus = nEx ? 1 + (nEx > 2 ? 1 : 0) : 0; // des joueurs « Veut partir » chez les autres : plus d'offres
+      const quota = Math.min(cyc > 0 ? 1 + (exBonus ? 1 : 0) : 9, Math.max(0, Math.round(4 * p) - (rnd(100) < 40 ? 1 : 0)) + exBonus - (M.offers as any[]).filter((o: any) => o.from === uid && !o.exile).length);
       const props = quota > 0 ? botProposals(game, g, gps, pl, M, quota) : [];
       const pend = (u: string) => (M.offers as any[]).filter((o: any) => o.to === u && isBot(o.from)).length + ((game.state.loanReqs ?? []) as any[]).filter((r: any) => r.to === u && isBot(r.from)).length;
       const okProps = props.filter((x: any) => !x.to || isBot(x.to) || pend(x.to) < 2);
