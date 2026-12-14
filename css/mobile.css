@@ -383,6 +383,16 @@ body.onhome .homebox > .tabs button { flex: none; scroll-snap-align: start; padd
 .homebox .roomrow button { min-height: 44px; }
 .homebox .hpanel .primary, .homebox .hpanel button.ok { width: 100%; min-height: 50px; font-size: 16px; }
 
+/* Effectif mobile : tous les joueurs visibles sur la page (5 par ligne), détail en fenêtre */
+body.mob .squadboard .line > .cards { flex-wrap: wrap; overflow: visible; gap: 6px; padding: 0; }
+body.mob .squadboard .pcard { width: calc((100% - 24px) / 5); height: auto; aspect-ratio: 98 / 136; font-size: 6.4px; }
+body.mob .sqwrap > aside.sqhist { display: none; }
+body.mob .sqpopback { align-items: flex-end; padding: 0; z-index: 130; }
+body.mob .sqpop { width: 100%; max-width: none; height: auto; max-height: 88dvh; border-radius: 18px 18px 0 0; padding: 12px; display: flex; flex-direction: column; }
+body.mob .sqpop .popbody { overflow: auto; min-height: 0; -webkit-overflow-scrolling: touch; }
+body.mob .sqbig { width: 190px; margin: 4px auto 12px; font-size: 19px; }
+body.mob .sqbig .pcard { width: 100%; height: auto; aspect-ratio: 98 / 136; font-size: inherit; }
+
 } /* fin @media (max-width: 900px) */
 
 /* Très petits écrans (≤ 380 px) */

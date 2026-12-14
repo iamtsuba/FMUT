@@ -791,7 +791,7 @@ function squadPanel() {
   const card = (p) => ({ click: true, sel: p.id === S.ui.sqSel, data: { act: "sqpick", id: p.id } });
   return `<div class="card"><h2>Mon effectif (${r.length} joueurs${lentOut.length ? `, ${lentOut.length} prêté${lentOut.length > 1 ? "s" : ""}` : ""})</h2><p class="muted small">Masse salariale : ${M(r.reduce((s, p) => s + (SALARY[Math.max(1, Math.min(10, Math.round(p.rating)))] || 0), 0))} M€ par saison.</p>
     <div class="sqwrap"><div><div class="sqfit" style="zoom:${squadZoom(view)}">${squadBoard(view, { band, card })}</div>${centre.length ? `<h3 style="margin:12px 0 6px">🎓 Au centre de formation <span class="muted small">(hors des 22 · +2 en fin de saison)</span></h3><div class="cards nozoom">${centre.map((p) => pcard(p, { size: "tiny", ...card(p) })).join("")}</div>` : ""}</div>
-    <aside class="sqhist">${sel ? playerHistory(sel) : `<p class="muted small">Clique sur un joueur pour voir son parcours : clubs, notes et prix saison par saison.</p>`}</aside></div></div>`;
+    <aside class="sqhist">${sel ? playerHistory(sel) : `<p class="muted small">Clique sur un joueur pour voir son parcours : clubs, notes et prix saison par saison.</p>`}</aside></div>${sel && window.matchMedia("(max-width: 900px)").matches ? `<div class="popback sqpopback" data-act="sqclose"><div class="pop sqpop" data-act="noop"><div class="row sp pophead"><h2>${esc(sel.name)}</h2><button class="ghost" data-act="sqclose">✕ Fermer</button></div><div class="popbody"><div class="sqbig">${pcard(sel, {})}</div>${playerHistory(sel)}</div></div></div>` : ""}</div>`;
 }
 // Effectif sans scroll : réduit l'échelle des cartes pour que toutes les lignes tiennent dans la fenêtre
 function squadZoom(r) {
@@ -2589,6 +2589,7 @@ const A = {
     S.G.pre = [...(S.G.pre || []).filter((x) => x.id !== data.id), data]; toast(`Composition « ${p.name} » mise à jour ✓`); render();
   }); }); },
   presetload: (el) => { const p = (S.G.pre || []).find((x) => x.id === el.dataset.id); if (!p || !FORMS[p.formation]) return; S.ui.formation = p.formation; S.ui.tactic = p.tactic || "balance"; S.ui.captain = p.captain || null; S.ui.lineup = keepLineup(p.lineup, myRoster(), p.formation); S.ui.selSlot = S.ui.selCard = null; toast(`Composition « ${p.name} » chargée (joueurs indisponibles remplacés).`); render(); },
+  sqclose: () => { S.ui.sqSel = null; render(); },
   sqpick: (el) => { S.ui.sqSel = S.ui.sqSel === el.dataset.id ? null : el.dataset.id; render(); },
   presetdel: (el) => { const p = (S.G.pre || []).find((x) => x.id === el.dataset.id); if (!p) return; askConfirm(`Supprimer la composition « ${p.name} » ?`, "Supprimer").then((ok) => { if (!ok) return; run(async () => { await sb.from("supermanager_presets").delete().eq("id", p.id); S.G.pre = S.G.pre.filter((x) => x.id !== p.id); render(); }); }); },
   coachchoose: () => {
