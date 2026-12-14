@@ -140,7 +140,7 @@ table:not(.calc) { display: block; overflow-x: auto; -webkit-overflow-scrolling:
 .fm3 .fm-l { order: 3; }
 .fm3 .fm-m > .card { height: auto; display: block; }
 .fm3 .tiles { grid-template-columns: 1fr 1fr; }
-html body .fm3 .pitch, html body .fm3 .fm-m .pitch { height: min(150vw, 78vh); min-height: 420px; flex: none; --ch: clamp(66px, 22vw, 104px); }
+html body .fm3 .pitch, html body .fm3 .fm-m .pitch { height: min(138vw, 70vh); min-height: 380px; flex: none; --ch: clamp(58px, 17.5vw, 84px); margin: 6px 0; }
 .fm3 .bench { max-height: none; }
 .pop.wide .actbar { position: sticky; bottom: 0; left: auto; right: auto; background: #0e1530f2; border: 1px solid var(--line); border-radius: 12px; padding: 8px; margin: 8px 0 0; z-index: 5; }
 .pop.wide .actbar .ok { min-width: 0; flex: 1; }
@@ -154,7 +154,7 @@ html body .fm3 .pitch, html body .fm3 .fm-m .pitch { height: min(150vw, 78vh); m
 .minigrid3 .mscroll { flex: none; max-height: 52vh; }
 .pop.minipop .mright .card:first-child { max-height: none; }
 .minigrid { grid-template-columns: 1fr; }
-.mkgrid, .minigrid3 .mkgrid, .pop.minipop .mkgrid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
+.mkgrid, .minigrid3 .mkgrid, .pop.minipop .mkgrid { grid-template-columns: repeat(auto-fill, minmax(96px, 112px)); justify-content: space-between; gap: 8px; }
 .mktypes .mkbtn { padding: 8px 10px; }
 .oline .obody { gap: 4px; }
 .oline .obtn button { min-height: 36px; }
@@ -265,6 +265,98 @@ body.onhome main { height: auto; overflow: visible; padding: 10px 10px 90px; }
 .lp-lang button { padding: 6px 10px; min-height: 34px; }
 .lp-room { padding-left: 16px; padding-right: 16px; }
 .lang img { width: 26px; height: 18px; }
+
+/* =====================================================================
+   REFONTE MOBILE « application » : barre d'onglets en bas, tiroirs,
+   écran de jeu compact. Actif seulement quand js/mobile.js pose body.mob.
+   ===================================================================== */
+body.mob { --mbh: 58px; --mb: calc(var(--mbh) + env(safe-area-inset-bottom, 0px)); }
+body.mob main { padding: 8px 10px calc(var(--mb) + 86px); }
+
+/* --- En-tête compact : logo · club · budget · boutons --- */
+body.mob .top { position: sticky; top: 0; z-index: 50; flex-wrap: wrap; padding: 5px 10px; min-height: 46px; gap: 2px 8px; }
+body.mob .brand span { display: none; }
+body.mob .brandimg { height: 30px; width: 30px; }
+body.mob #mclub { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1; font-size: 14px; }
+body.mob #mclub b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46vw; }
+body.mob #mclub em { font-style: normal; font-weight: 800; color: var(--gold, #f5c542); white-space: nowrap; }
+body.mob #mclub .dot { flex: none; width: 12px; height: 12px; border-radius: 50%; }
+body.mob #topright { margin-left: 0; }
+body.mob .iconbtn { padding: 4px 8px; min-height: 34px; font-size: 18px; }
+body.mob #topmid { min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; order: 3; flex: 1 0 100%; margin: 0; padding: 0 0 3px; }
+body.mob .waitbar { padding: 2px 4px; font-size: 12px; gap: 6px; border: 0; background: none; }
+body.mob .waitbar .pill, body.mob .waitbar span { font-size: 12px; }
+
+/* --- Barre d'onglets du bas --- */
+body.mob #mbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 80; height: var(--mb); padding-bottom: env(safe-area-inset-bottom, 0px); background: #0b1226f7; border-top: 1px solid var(--line); backdrop-filter: blur(8px); }
+body.mob #mbar button { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 4px 2px; min-height: 0; border: 0; border-radius: 0; background: none; color: var(--muted, #8b97b8); box-shadow: none; font-size: 11px; font-weight: 600; }
+body.mob #mbar button i { font-style: normal; font-size: 22px; line-height: 1.1; }
+body.mob #mbar button.on { color: #fff; }
+body.mob #mbar button.on::before { content: ""; position: absolute; top: 0; left: 24%; right: 24%; height: 3px; border-radius: 0 0 3px 3px; background: var(--acc, #4f8cff); }
+body.mob #mbar button:disabled { opacity: .35; }
+body.mob #mbar u { position: absolute; top: 3px; left: 54%; min-width: 16px; padding: 0 4px; border-radius: 9px; background: #e5484d; color: #fff; font-size: 10px; text-decoration: none; line-height: 16px; }
+
+/* --- Tiroirs (club, journal, menu) : feuille qui monte du bas --- */
+body.mob #mback { display: block; position: fixed; inset: 0; z-index: 68; background: #02050d99; opacity: 0; pointer-events: none; transition: opacity .2s; }
+body.mob.msh-club #mback, body.mob.msh-log #mback, body.mob.msh-more #mback { opacity: 1; pointer-events: auto; }
+body.mob .layout3 > .lside, body.mob .layout3 > .side, body.mob #msheet { display: block; position: fixed; left: 0; right: 0; bottom: var(--mb); z-index: 70; max-height: 72dvh; overflow: auto; -webkit-overflow-scrolling: touch; background: #0e1530; border: 1px solid var(--line); border-bottom: 0; border-radius: 18px 18px 0 0; padding: 14px 12px 16px; box-shadow: 0 -10px 40px #000a; transform: translateY(110%); visibility: hidden; transition: transform .22s ease, visibility 0s .22s; width: auto; order: 0; }
+body.mob.msh-club .layout3 > .lside, body.mob.msh-log .layout3 > .side, body.mob.msh-more #msheet { transform: none; visibility: visible; transition: transform .22s ease; }
+body.mob .mgrip { width: 40px; height: 4px; border-radius: 3px; background: var(--line); margin: -6px auto 12px; }
+body.mob .mgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+body.mob .mgrid button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 4px; min-height: 76px; border-radius: 14px; background: var(--card, #141c3a); border: 1px solid var(--line); font-size: 13px; font-weight: 600; }
+body.mob .mgrid button i { font-style: normal; font-size: 26px; }
+body.mob .mgrid button:disabled { opacity: .35; }
+body.mob .layout3 > .side { padding: 8px; }
+body.mob .layout3 .logcard { border: 0; background: none; padding: 4px; margin: 0; }
+body.mob .layout3 .logcard .log { max-height: none; }
+body.mob .lside .bcard { padding-right: 70px; }
+body.mob .lside .ftile { display: none; }               /* « Formation » a son onglet */
+body.mob .layout3 { display: block; }
+body.mob .layout3 > .mainc { padding-bottom: 0; }
+
+/* --- Parcours : pastilles compactes, seule l'étape en cours est nommée --- */
+body.mob .stepper { margin: 0 0 8px; border-radius: 12px; }
+body.mob .stepper .st { min-width: 0; flex: 1 0 auto; padding: 6px 8px; font-size: 0; color: transparent; display: flex; align-items: center; justify-content: center; gap: 6px; }
+body.mob .stepper .st b { font-size: 12px; color: var(--muted); }
+body.mob .stepper .st.done b { color: var(--ok, #3ecf6e); }
+body.mob .stepper .st.cur { flex: 3 0 auto; min-width: 150px; white-space: nowrap; font-size: 13px; font-weight: 700; color: #fff; }
+body.mob .stepper .st.cur b { color: var(--acc, #4f8cff); font-size: 15px; }
+
+/* --- Écran Jeu : on enlève ce qui encombre --- */
+body.mob .mainc > .tabs { display: none; }               /* remplacées par la barre du bas */
+body.mob .mainc > .row.sp:first-child { margin-bottom: 6px !important; font-size: 12px; }
+body.mob .mainc > .row.sp:first-child .code { font-size: 18px; }
+body.mob .mainc > .row.sp:first-child button { min-height: 30px; padding: 4px 10px; font-size: 12px; }
+body.mob .guide { padding: 10px; gap: 8px; }
+body.mob .guide p { font-size: 14px; margin: 4px 0 0; }
+body.mob .todoline { border-radius: 12px; }
+
+/* --- Gros bouton d'action collé au-dessus de la barre --- */
+body.mob .actbar { bottom: calc(var(--mb) + 8px); left: 8px; right: 8px; z-index: 60; background: #0e1530f2; border: 1px solid var(--line); border-radius: 16px; padding: 8px; gap: 8px; box-shadow: 0 6px 24px #000a; }
+body.mob .actbar .ok { min-height: 50px; font-size: 17px; border-radius: 12px; }
+body.mob .toast { bottom: calc(var(--mb) + 76px); }
+body.mob .chatbtn, body.mob #rulesbtn { display: none !important; }   /* accessibles via « Plus » */
+body.mob .chatwin { z-index: 140; }
+
+/* --- Effectif : une rangée par ligne, qui défile latéralement --- */
+body.mob .sqwrap, body.mob .sqwrap > *, body.mob .sqfit, body.mob .squadboard, body.mob .squadboard .line { min-width: 0; max-width: 100%; }
+body.mob .squadboard .line { margin-bottom: 8px; }
+body.mob .squadboard .line > .cards { flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x proximity; padding: 2px 2px 8px; -webkit-overflow-scrolling: touch; }
+body.mob .squadboard .line > .cards > * { flex: none; scroll-snap-align: start; }
+body.mob .squadboard .lbl { font-size: 12px; opacity: .85; }
+
+/* --- Fenêtres plein écran : en-tête collé en haut --- */
+body.mob .pop .pophead { position: sticky; top: 0; z-index: 6; background: inherit; padding-bottom: 6px; }
+body.mob .pop .pophead h2 { font-size: 17px; margin: 0; }
+body.mob .pop .pophead button { min-height: 36px; }
+
+/* Formation : en-tête compact */
+body.mob .fm3 .help { display: none; }
+body.mob .fm3 .fm-m .chips { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 6px; padding-bottom: 4px; scrollbar-width: none; }
+body.mob .fm3 .fm-m .chips .chip { flex: none; }
+body.mob .fm3 .fm-m > .card > .row.sp { flex-direction: column; align-items: stretch; gap: 6px; }
+body.mob .fm3 .fm-m h2 { font-size: 16px; margin: 0; }
+body.mob .fm3 .pitch { overflow: visible; }
 
 } /* fin @media (max-width: 900px) */
 

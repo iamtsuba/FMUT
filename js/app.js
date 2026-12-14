@@ -3,6 +3,7 @@ import { SUPABASE_URL, SUPABASE_KEY } from "./config.js";
 import { RULES_SECTIONS } from "./rules.js";
 import { landingView } from "./landing.js";
 import { createChat } from "./chat.js";
+import { mobileSync } from "./mobile.js";
 import { initI18n, setLang, getLang, isEn, tr } from "./i18n.js";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -451,7 +452,7 @@ function render() {
   chat.sync(user && gm0 && S.G && S.G.game.id === gm0[1] ? { id: gm0[1], gps: S.G.gps } : null);
   const landing = !user && !/^#\/(login|join\/)/.test(location.hash);
   document.body.classList.toggle("landing", landing);
-  if (!user) { $app.innerHTML = landing ? landingView() + (S.view.lpr ? landRulesPop() : "") : authView(); if (S.view.lpr && S.view.rq) setTimeout(rulesFilter, 0); return; }
+  if (!user) { try { mobileSync({ inGame: false }); } catch {} $app.innerHTML = landing ? landingView() + (S.view.lpr ? landRulesPop() : "") : authView(); if (S.view.lpr && S.view.rq) setTimeout(rulesFilter, 0); return; }
   const ms0 = [...document.querySelectorAll(".mscroll")].map((e) => e.scrollTop), pb0 = document.querySelector(".popbody"), pst = pb0 ? pb0.scrollTop : 0, pq0 = document.activeElement?.id === "rulesq";
   const m = location.hash.match(/^#\/game\/(.+)$/);
   if (m && S.G && S.G.game.id === m[1]) $app.innerHTML = gameView();
@@ -460,6 +461,7 @@ function render() {
   renderDrafter();
   renderLive();
   centerActbar();
+  try { const mg = me?.(); mobileSync({ inGame: !!(m && S.G && S.G.game.id === m[1] && S.G.game.phase !== "lobby"), tab: S.view.tab, club: mg ? esc(mg.club_name) : "", color: mg?.color, budget: mg ? M(mg.budget) : "" }); } catch {}
   document.querySelectorAll(".mscroll").forEach((e, i) => { if (ms0[i]) e.scrollTop = ms0[i]; });
   if (pst) { const pb = document.querySelector(".popbody"); if (pb) pb.scrollTop = pst; }
   if (pq0) { const q = document.getElementById("rulesq"); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
