@@ -1853,7 +1853,7 @@ function liveBench(P, only) {
     const mine = id === me, inL = new Set([S2.lineup.gk, ...S2.lineup.def, ...S2.lineup.mid, ...S2.lineup.att]);
     const bench = S.G.pl.filter((p) => p.owner_id === id && p.injured <= 0 && !inL.has(p.id) && !S2.spent.includes(p.id)).sort((a, b) => POS_ORDER.indexOf(a.position) - POS_ORDER.indexOf(b.position) || b.rating - a.rating);
     const si = subInfo(P, S2), left = si.left, can = mine && si.ok && P.turn === me;
-    if (mob) return `<div class="lbside mine"><div class="small muted lbl">${mine ? `Remplaçants · ${left > 0 ? `${left} possible(s)` : "aucun possible"}${LIVE.sub ? " — touche le joueur à remplacer" : ""}` : esc(S2.name) + " — remplaçants"}</div><div class="benchrow">${bench.length ? bench.map((p) => `<div data-side="${k}" class="lc benchc ${mine && LIVE.sub === p.id ? "sel" : ""} ${can ? "elig" : "used"}" ${can ? `data-act="livebench" data-pid="${p.id}"` : ""}>${pcard(p, { size: "tiny", eff: p.rating })}</div>`).join("") : `<span class="muted small">Aucun remplaçant.</span>`}</div></div>`;
+    if (mob) return `<div class="lbside mine"><div class="small muted lbl">${mine ? `Remplaçants · ${left > 0 ? `${left} possible(s)` : "aucun possible"}${LIVE.sub ? " — touche le joueur à remplacer" : ""}` : esc(S2.name) + " — remplaçants"}</div><div class="benchrow">${bench.length ? bench.map((p) => `<div data-side="${k}" class="lc benchc ${mine && LIVE.sub === p.id ? "sel" : ""} ${can ? "elig" : "used"}" ${can ? `data-act="livebench" data-pid="${p.id}" draggable="true"` : ""}>${pcard(p, { size: "tiny", eff: p.rating })}</div>`).join("") : `<span class="muted small">Aucun remplaçant.</span>`}</div></div>`;
     return `<div class="lbside ${k === "b" ? "away" : ""} ${mine ? "mine" : ""}"><div class="small muted lbl">${esc(S2.name)} — remplaçants · ${left > 0 ? `${left} remplaçant(s) possible(s) · ${si.sess} session(s) restante(s)${mine ? " : glisse un remplaçant sur le joueur du terrain qu'il remplace (ou clique sur l'un puis sur l'autre)" : ""}` : "plus de remplacement possible"}</div>
       <div class="benchrow">${bench.length ? bench.map((p) => `<div data-side="${k}" class="lc benchc ${mine && LIVE.sub === p.id ? "sel" : ""} ${can ? "elig" : "used"}" ${can ? `data-act="livebench" data-pid="${p.id}" draggable="true"` : ""}>${pcard(p, { size: "tiny", eff: p.rating })}</div>`).join("") : `<span class="muted small">Aucun remplaçant disponible.</span>`}</div></div>`;
   };
@@ -1909,10 +1909,10 @@ function liveHtmlMob(P, watching, mineKey) {
   const sheet = SH && sheets[SH] ? `<div class="msback" data-act="livesheet" data-s=""></div><div class="mlsheet ${SH}">${sheets[SH]}<button class="ghost" data-act="livesheet" data-s="">Fermer</button></div>` : "";
   return `<div class="mv live mlive">${wbar}
     <div class="mlscore">${team("a")}<div class="big">${P.goals.a} – ${P.goals.b}</div>${team("b")}</div>
+    ${bits.calc}
     ${liveHalf(P, watching ? null : me, sk)}
     ${over ? "" : liveBench(P, sk)}
     ${bits.tiles ? `<div class="mltiles">${bits.tiles}</div>` : ""}
-    ${bits.calc}
     <div class="mlmain">${bits.btn}</div>
     <div class="mlutil">${dice[0]}${dice[1]}${btn("sys", "⚙️", "Système")}${btn("det", "📊", "Détails")}${btn("opp", "👁", "Adverse")}</div>${sheet}</div>`;
 }
