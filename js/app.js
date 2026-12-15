@@ -438,13 +438,13 @@ function render() {
   const user = S.session?.user;
   document.getElementById("topright").innerHTML = user ? `<a href="#/"><button class="iconbtn" title="Accueil">🏠</button></a><button class="iconbtn" data-act="setopen" title="Paramètres">⚙️</button>` : langToggle();
   const sp = document.getElementById("setpop");
-  const spHtml = !user ? "" : S.pseudo === "" ? pseudoPop() : S.view.jp ? joinPop() : S.view.admin ? adminPop() : S.view.set ? settingsPop() : S.view.popup === "rules" && S.G && /^#\/game\//.test(location.hash) ? `<div class="popback" data-act="popclose"><div class="pop rules" data-act="noop"><div class="row sp pophead"><h2>📖 Règles du jeu</h2><button class="ghost" data-act="popclose">✕ Fermer</button></div><div class="popbody">${rulesBody()}</div></div></div>` : "";
+  const spHtml = !user ? "" : S.pseudo === "" ? pseudoPop() : S.view.jp ? joinPop() : S.view.admin ? adminPop() : S.view.set ? settingsPop() : S.view.popup === "steps" && S.G && /^#\/game\//.test(location.hash) ? stepsPop() : S.view.popup === "gset" && S.G && /^#\/game\//.test(location.hash) ? gsetPop() : S.view.popup === "rules" && S.G && /^#\/game\//.test(location.hash) ? `<div class="popback" data-act="popclose"><div class="pop rules" data-act="noop"><div class="row sp pophead"><h2>📖 Règles du jeu</h2><button class="ghost" data-act="popclose">✕ Fermer</button></div><div class="popbody">${rulesBody()}</div></div></div>` : "";
   if (sp._h !== spHtml) { sp.innerHTML = spHtml; sp._h = spHtml; if (spHtml && (S.pseudo === "" || S.view.jp)) setTimeout(() => document.getElementById(S.pseudo === "" ? "ps-in" : "jp-club")?.focus(), 0); }
   let rb = document.getElementById("rulesbtn");
   if (!rb) { rb = document.createElement("button"); rb.id = "rulesbtn"; rb.title = "Règles du jeu"; rb.textContent = "📖"; rb.dataset.act = "setrules"; rb.addEventListener("click", onClick); document.body.appendChild(rb); }
   rb.hidden = !(user && /^#\/game\//.test(location.hash) && S.G);
   const tm = document.getElementById("topmid"), inG = /^#\/game\//.test(location.hash) && S.G && S.G.game.phase !== "lobby";
-  if (tm) tm.innerHTML = user && inG ? waitBar() : "";
+  if (tm) tm.innerHTML = user && inG ? (window.matchMedia("(max-width: 900px)").matches ? mobTopBar() : waitBar()) : "";
   document.body.classList.toggle("withsteps", !!(user && inG));
   const gm0 = location.hash.match(/^#\/game\/(.+)$/);
   document.body.classList.toggle("ingame", !!(user && gm0));
@@ -461,7 +461,7 @@ function render() {
   renderDrafter();
   renderLive();
   centerActbar();
-  try { const mg = me?.(); mobileSync({ inGame: !!(m && S.G && S.G.game.id === m[1] && S.G.game.phase !== "lobby"), tab: S.view.tab, club: mg ? esc(mg.club_name) : "", color: mg?.color, budget: mg ? M(mg.budget) : "" }); } catch {}
+  try { const mg = me?.(); mobileSync({ inGame: !!(m && S.G && S.G.game.id === m[1] && S.G.game.phase !== "lobby"), tab: S.view.tab, club: mg ? esc(mg.club_name) : "", color: mg?.color, budget: mg ? M(mg.budget) : "", openGSet: () => { S.view.popup = "gset"; render(); } }); } catch {}
   document.querySelectorAll(".mscroll").forEach((e, i) => { if (ms0[i]) e.scrollTop = ms0[i]; });
   if (pst) { const pb = document.querySelector(".popbody"); if (pb) pb.scrollTop = pst; }
   if (pq0) { const q = document.getElementById("rulesq"); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
@@ -585,6 +585,10 @@ function homeView() {
     `)}</div>`;
 }
 
+function stepExtra(k, label) {
+  const { game } = S.G;
+  return k === "match" ? (game.phase === "match" ? `Saison ${game.season} · J${game.round}/${game.state.schedule?.length || 5}` : game.phase === "mini" ? `Saison ${game.season} · Mini-Mercato` : `Saison ${game.season || 1}`) : label;
+}
 function stepper() {
   const { game } = S.G;
   const idx = STEPS.findIndex(([k]) => k === (game.phase === "mini" ? "match" : game.phase));
@@ -592,7 +596,7 @@ function stepper() {
   return `<div class="stepper">${STEPS.map(([k, label], i) => {
     const skip = k === "finance" && game.season <= 1 && game.phase !== "finance";
     const cls = finished || i < idx || skip ? "done" : i === idx ? "cur" : "";
-    const extra = k === "match" ? (game.phase === "match" ? `Saison ${game.season} · J${game.round}/${game.state.schedule?.length || 5}` : game.phase === "mini" ? `Saison ${game.season} · Mini-Mercato` : `Saison ${game.season || 1}`) : label;
+    const extra = stepExtra(k, label);
     return `<div class="st ${cls}"><b>${i + 1}</b>${esc(extra)}</div>`;
   }).join("")}</div>`;
 }
@@ -730,7 +734,7 @@ function popupBox() {
   const F = S.G.game.phase === "finance" ? S.G.game.state.finance : null;
   if (F?.stage === "sell" && F.need.includes(UID()) && !F.sold[UID()]) return forcedSellBox();
   const k = S.view.popup;
-  if (!k || k === "rules") return "";
+  if (!k || k === "rules" || k === "steps" || k === "gset") return "";
   let title = "", body = "";
   if (k === "rules") {
     title = "📖 Règles du jeu";
@@ -827,16 +831,40 @@ const hostForce = () => (S.G.game.host_id === UID() ? `<button data-act="force" 
 const WAITING = ["finance", "training", "scouting", "academy", "invest", "mercato", "mini", "match"];
 // Les statuts « en attente des managers » sont regroupés en haut de page (plus de panneau dans le centre)
 function waitBox() { return ""; }
-function waitBar() {
+function waitInfo() {
   const { game, gps } = S.G, ph = game.phase, g = me(), F = game.state.finance;
-  if (!g || game.state.dice || game.state.live || !WAITING.includes(ph)) return "";
+  if (!g || game.state.dice || game.state.live || !WAITING.includes(ph)) return null;
   let items, label;
   if (ph === "finance" && F?.stage === "sell") { items = F.need.map((u) => ({ u, ok: !!F.sold[u] })); label = "⚠️ Ventes forcées : en attente de"; }
   else if (ph === "finance" && F?.stage === "loan") { items = [...new Set((game.state.loans || []).map((l) => l.borrower))].map((u) => ({ u, ok: false })); label = "🤝 Décisions de prêt : en attente de"; }
-  else if (ph === "finance" && !["paid", "market"].includes(F?.stage)) return "";
+  else if (ph === "finance" && !["paid", "market"].includes(F?.stage)) return null;
   else { items = gps.map((x) => ({ u: x.user_id, ok: x.ready })); label = g.ready ? "✅ Tes choix sont enregistrés — en attente des autres" : "⏳ Validation des managers"; }
   const canBack = g.ready && !(ph === "finance" && F?.stage !== "paid");
+  return { items, label, canBack };
+}
+function waitBar() {
+  const w = waitInfo();
+  if (!w) return "";
+  const { items, label, canBack } = w;
   return `<div class="waitbar"><span class="wlab">${label}</span>${items.map(({ u, ok }) => { const x = gpOf(u); return `<span class="pill ${ok ? "ok" : "wait"}"><span class="dot" style="background:${esc(x?.color)}"></span>${esc(x?.club_name)} ${ok ? "✓" : "…"}</span>`; }).join("")}<span class="grow"></span>${canBack ? `<button data-act="unready">✏️ Modifier mes choix</button>` : ""}${hostForce()}</div>`;
+}
+// Mobile : [numéro d'étape] [⏳ pastilles des managers] [⏩ forcer]
+function stepIdx() { const { game } = S.G; return game.phase === "finished" ? STEPS.length - 1 : Math.max(0, STEPS.findIndex(([k]) => k === (game.phase === "mini" ? "match" : game.phase))); }
+function mobTopBar() {
+  const { game } = S.G, w = waitInfo();
+  const host = game.host_id === UID();
+  return `<div class="mtopbar"><button class="mstep" data-act="stepspop" title="Étapes de la partie">${stepIdx() + 1}</button>${w ? `<div class="mwait" title="${esc(tr(w.label))}"><span class="mhg">⏳</span>${w.items.map(({ u, ok }) => `<span class="mdot ${ok ? "ok" : "wait"}" style="background:${esc(gpOf(u)?.color)}" title="${esc(gpOf(u)?.club_name)}"></span>`).join("")}${w.canBack ? `<button class="mback" data-act="unready" title="Modifier mes choix">✏️</button>` : ""}</div>` : `<div class="mwait mnone"></div>`}${w && host ? `<button class="mforce" data-act="force" title="Forcer la suite (hôte)" aria-label="Forcer la suite">⏩</button>` : ""}</div>`;
+}
+function stepsPop() {
+  const { game } = S.G, idx = stepIdx(), fin = game.phase === "finished";
+  return `<div class="popback" data-act="popclose"><div class="pop setpop stepspop" data-act="noop"><div class="row sp pophead"><h2>Étapes de la partie</h2><button class="ghost" data-act="popclose">✕ Fermer</button></div><div class="stplist">${STEPS.map(([k, label], i) => `<div class="stp ${fin || i < idx ? "done" : ""} ${!fin && i === idx ? "cur" : ""}"><b>${i + 1}</b><span>${esc(stepExtra(k, label))}</span></div>`).join("")}</div></div></div>`;
+}
+function gsetPop() {
+  const { game } = S.G, host = game.host_id === UID();
+  return `<div class="popback" data-act="popclose"><div class="pop setpop" data-act="noop"><div class="row sp pophead"><h2>⚙️ Paramètres de la partie</h2><button class="ghost" data-act="popclose">✕ Fermer</button></div>
+    <div class="setrow"><span class="muted">Code de la partie</span> <b style="font-size:24px;letter-spacing:.2em">${esc(game.code)}</b></div>
+    ${host && game.status === "finished" ? `<div class="setrow"><button class="ok" data-act="reactgame" data-id="${game.id}">▶ Réactiver la partie</button></div>` : ""}
+    ${host ? `<div class="setrow"><button class="danger" data-act="delgame" data-id="${game.id}" data-code="${esc(game.code)}">🗑 Supprimer la partie</button></div>` : `<p class="muted small">Seul le créateur de la partie peut la supprimer.</p>`}</div></div>`;
 }
 const readyBtn = (label = "Valider et être prêt", dis = false) => `<button class="ok" data-act="submit" ${dis ? "disabled" : ""}>${label}</button>`;
 function posFilter() {
@@ -2452,6 +2480,7 @@ const A = {
     S.view.popup = "formation"; render();
   },
   popup: (el) => { S.view.popup = el.dataset.p; render(); },
+  stepspop: () => { S.view.popup = "steps"; render(); },
   popclose: () => { S.view.popup = null; render(); },
   noop: () => {},
   tab: (el) => { S.view.tab = el.dataset.tab; render(); },
