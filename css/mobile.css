@@ -430,10 +430,17 @@ body.onhome .homebox > .tabs button { flex: none; scroll-snap-align: start; padd
 
 /* Effectif mobile : tous les joueurs visibles sur la page (5 par ligne), détail en fenêtre */
 body.mob .squadboard .line > .cards { flex-wrap: wrap; overflow: visible; gap: 6px; padding: 0; }
-body.mob .squadboard .pcard { width: calc((100% - 24px) / 5); height: auto; aspect-ratio: 98 / 136; font-size: 6.4px; }
+body.mob .squadboard .line > .cards { gap: 4px; }
+body.mob .squadboard .pcard { width: 100%; height: auto; aspect-ratio: 98 / 136; font-size: 5.6px; }
+body.mob .squadboard .line > .cards > .pcard, body.mob .squadboard .line > .cards > .lwrap { width: calc((100% - 20px) / 6); flex: none; }
+body.mob .squadboard .lwrap { display: block; position: relative; }
+body.mob .squadboard .lwrap .loanband { left: 0; right: 0; font-size: 5.5px; padding: 2px 1px; letter-spacing: 0; pointer-events: none; }
+body.mob .squadboard .line { margin-bottom: 4px; }
+body.mob .squadboard .lbl { font-size: 11px; }
+body.mob .squadboard .lbl br { display: none; }
 body.mob .sqwrap > aside.sqhist { display: none; }
-body.mob .sqpopback { align-items: flex-end; padding: 0; z-index: 130; }
-body.mob .sqpop { width: 100%; max-width: none; height: auto; max-height: 88dvh; border-radius: 18px 18px 0 0; padding: 12px; display: flex; flex-direction: column; }
+body.mob .sqpopback { align-items: center; justify-content: center; padding: 14px; z-index: 130; }
+body.mob .sqpop { width: 100%; max-width: 420px; height: auto; max-height: 88dvh; border-radius: 18px; padding: 14px; display: flex; flex-direction: column; }
 body.mob .sqpop .popbody { overflow: auto; min-height: 0; -webkit-overflow-scrolling: touch; }
 body.mob .sqbig { width: 190px; margin: 4px auto 12px; font-size: 19px; }
 body.mob .sqbig .pcard { width: 100%; height: auto; aspect-ratio: 98 / 136; font-size: inherit; }
@@ -543,3 +550,7 @@ html body .aucg .aucard .pcard { width: 100px !important; height: 138px !importa
 html body .pop.minipop .minigrid3 .mktile .mkc .pcard.tiny { flex: 0 1 64px; min-width: 0; width: auto !important; aspect-ratio: 0.72; height: auto !important; }
 html body .pop.minipop .minigrid3 .mktile .mkc .pcard.injured, html body .pop.minipop .minigrid3 .mktile .mkc .pcard.inj { height: auto !important; }
 html body .mlive .livepitch .tok .usedtag { font-size: 8px; padding: 0 4px; letter-spacing: 0; line-height: 1.2; text-align: center; white-space: nowrap; }
+body.mob .sqhead h2 { margin: 0 0 6px; text-align: center; font-size: 18px; }
+body.mob .sqfoot { padding-top: 10px; flex: none; }
+body.mob .sqfoot button { min-width: 160px; min-height: 42px; }
+body.mob #cardzoom { display: none !important; }
