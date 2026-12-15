@@ -2365,9 +2365,32 @@ async function playDiceEvents() {
   if (DQ.busy) return DQ.p;
   DQ.busy = true;
   let done; DQ.p = new Promise((r) => (done = r));
-  try { for (;;) { while (DQ.queue.length) { const e = DQ.queue.shift(); if (e.varfx) await showVar(e.varfx); else if (e.card) { if (e.card.after !== e.card.before) await showTrain(e.card); } else if (e.notice) { const bc = e.notice.text.startsWith("🎯") ? boostCard(e.notice.text) : null; if (bc) await showTrain(bc); else await showNotice(e.notice.text); } else await showDice(e.groups, e.title, e.hand ? 1500 : 1100, !!e.hand); } await playGoals(); if (!DQ.queue.length) break; } } finally { DQ.busy = false; done(); }
+  try { await retireIntro(); for (;;) { while (DQ.queue.length) { const e = DQ.queue.shift(); if (e.varfx) await showVar(e.varfx); else if (e.card) { if (e.card.after !== e.card.before) await showTrain(e.card); } else if (e.notice) { const bc = e.notice.text.startsWith("🎯") ? boostCard(e.notice.text) : null; if (bc) await showTrain(bc); else await showNotice(e.notice.text); } else await showDice(e.groups, e.title, e.hand ? 1500 : 1100, !!e.hand); } await playGoals(); if (!DQ.queue.length) break; } } finally { DQ.busy = false; done(); }
 }
 
+// Début de saison (à partir de la saison 3, mode Retraités actif) : explication affichée avant l'animation d'arrivée des retraités
+async function retireIntro() {
+  const G = S.G; if (!G) return;
+  const { game } = G, key = `fmut_retintro_${game.id}_${game.season}`;
+  if (game.phase !== "training" || (game.season || 1) < 3 || game.settings?.retirees === false) return;
+  try { if (localStorage.getItem(key)) return; localStorage.setItem(key, "1"); } catch {}
+  const mineRet = (G.pl || []).filter((p) => p.owner_id === UID() && p.retiring);
+  await new Promise((resolve) => {
+    clearFx();
+    const el = document.createElement("div");
+    el.id = "dicefx"; el.className = "solid askfx retfx";
+    el.innerHTML = `<div class="dbox ntc" style="cursor:default;text-align:left;max-width:460px"><h2 style="margin:0 0 8px;text-align:center">👴 Les retraités arrivent !</h2>
+      <div class="ntcb" style="font-size:14px;line-height:1.45">
+        <p style="margin:0 0 8px">Depuis la saison 3, chaque manager peut voir <b>0, 1 ou 2</b> de ses joueurs (note &gt; 6) jouer <b>leur dernière saison</b>.</p>
+        <p style="margin:0 0 4px">🔥 <b>+2 à la note</b> pendant toute la saison (badge 👴 et contour gris sur la carte).</p>
+        <p style="margin:0 0 4px">🚫 Ils sont <b>invendables, non échangeables et non prêtables</b>.</p>
+        <p style="margin:0 0 4px">🎓 En fin de saison, ils <b>prennent leur retraite</b> : ils quittent ton club et leur carte revient en jeu sous le nom « NOM JR » (note ÷ 3), accessible uniquement par le centre de formation.</p>
+        <p style="margin:8px 0 0;text-align:center"><b>${mineRet.length ? "Tu vas découvrir tes retraités de la saison…" : "Aucun de tes joueurs ne part à la retraite cette saison."}</b></p></div>
+      <div class="row" style="justify-content:center;margin-top:12px"><button class="ok" data-y="1">${mineRet.length ? "Voir mes retraités" : "Compris"}</button></div></div>`;
+    document.body.appendChild(el);
+    el.addEventListener("click", (e) => { if (e.target.closest("button")) { el.remove(); resolve(); } });
+  });
+}
 function showVar(v) {
   return new Promise((resolve) => {
     clearFx();
