@@ -83,7 +83,7 @@ tr.me td{background:rgba(79,140,255,.12)}
 .pcard.dim{opacity:.38;filter:grayscale(.6)}
 .pcard.inj{filter:grayscale(.8)}
 .pcard .tag{position:absolute;right:6px;bottom:42px;font-size:10px;font-weight:800;background:#000a;border-radius:5px;padding:1px 5px}
-.pcard .cross{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:44px;background:#300a}
+.pcard .cross{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.08em;font-size:40px;background:#300a}.pcard.tiny .cross,.pcard.nano .cross{font-size:26px}
 .slotempty{width:100px;height:136px;border:2px dashed #ffffff77;border-radius:14px;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#ffffffcc;font-weight:700;background:#0003;cursor:pointer}
 .slotempty.sel{border-color:var(--gold);background:#f6c45333}
 .squadboard .line{display:flex;gap:10px;flex-wrap:nowrap;margin-bottom:14px;align-items:flex-start}
@@ -1070,7 +1070,7 @@ body.onhome main{height:calc(100vh - 56px);padding:16px 28px;box-sizing:border-b
 .pcard.inj.susp{filter:grayscale(.35) brightness(.92)}
 .pcard .cross.susp{background:#2a0505d9}
 .pcard .cross .rcard{display:inline-block;width:.55em;height:.8em;background:linear-gradient(155deg,#ff5b4f,#d41017);border-radius:.08em;box-shadow:0 .06em .14em #000c,inset 0 0 0 .025em #ffffff55;transform:rotate(-14deg)}
-.pcard .cross .crn{font-size:13px;margin-left:6px;font-weight:900;color:#fff;text-shadow:0 1px 3px #000}
+.pcard .cross .crn{font-size:.34em;margin:0;white-space:nowrap;font-weight:900;color:#fff;text-shadow:0 1px 3px #000}
 /* La note reste à la couleur du poste principal du joueur, même quand il occupe un autre poste */
 .pcard .rate.rt-GK{color:#141414}
 .pcard .rate.rt-DEF{color:#e0262f}

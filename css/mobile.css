@@ -542,3 +542,4 @@ html body .aucg .aucard .pcard { width: 100px !important; height: 138px !importa
 .minigrid3 .mktile .mkc { width: 100%; flex-wrap: nowrap; justify-content: center; gap: 3px; }
 html body .pop.minipop .minigrid3 .mktile .mkc .pcard.tiny { flex: 0 1 64px; min-width: 0; width: auto !important; aspect-ratio: 0.72; height: auto !important; }
 html body .pop.minipop .minigrid3 .mktile .mkc .pcard.injured, html body .pop.minipop .minigrid3 .mktile .mkc .pcard.inj { height: auto !important; }
+html body .mlive .livepitch .tok .usedtag { font-size: 8px; padding: 0 4px; letter-spacing: 0; line-height: 1.2; text-align: center; white-space: nowrap; }
