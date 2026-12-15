@@ -182,7 +182,8 @@ const clubBadge = (g) => `<span class="club" style="background:${esc(g.color)}" 
 
 // Matchs d'absence : 99 = blessure grave → matchs restants avant la fin de la saison
 function seasonLeft() { const g = S.G?.game; if (!g) return 1; const len = g.state?.schedule?.length || 5; return ["match", "mini"].includes(g.phase) ? Math.max(1, len - (g.round || 1) + 1) : len; }
-const injN = (p) => (p.injured >= 99 ? seasonLeft() : p.injured);
+const isSer = (p) => p.injured > 30; // blessure grave : 99 au départ, puis −1 à chaque match
+const injN = (p) => (isSer(p) ? seasonLeft() : p.injured);
 const injTxt = (p) => { const n = injN(p); return `${n} match${n > 1 ? "s" : ""}`; };
 function pcard(p, o = {}) {
   const owner = p.owner_id ? gpOf(p.owner_id) : null;
@@ -199,7 +200,7 @@ function pcard(p, o = {}) {
     <div class="sub">${o.sub ?? ""}</div>
     ${p.retiring ? `<span class="retb" title="Dernière saison : retraite en fin de saison">👴</span>` : ""}
     ${o.tag ? `<span class="tag">${o.tag}</span>` : ""}
-    ${p.injured > 0 ? `<div class="cross${p.suspended ? " susp" : ""}" title="${p.suspended ? `Suspendu (carton rouge) : ${injTxt(p)}` : p.injured >= 99 ? `Blessure grave : ${injTxt(p)} avant la fin de la saison` : `Blessé : ${injTxt(p)}`}">${p.suspended ? `<span class="rcard"></span>` : p.injured >= 99 ? "🚑" : "🩹"}<span class="crn">${injTxt(p)}</span></div>` : ""}
+    ${p.injured > 0 ? `<div class="cross${p.suspended ? " susp" : ""}" title="${p.suspended ? `Suspendu (carton rouge) : ${injTxt(p)}` : isSer(p) ? `Blessure grave : ${injTxt(p)} avant la fin de la saison` : `Blessé : ${injTxt(p)}`}">${p.suspended ? `<span class="rcard"></span>` : isSer(p) ? "🚑" : "🩹"}<span class="crn">${injTxt(p)}</span></div>` : ""}
   </div>`;
 }
 function pitchLinesH() {
@@ -1535,7 +1536,7 @@ function matchEditor(locked = false) {
       <div class="help">Formation : défenseurs-milieux-attaquants. Clique sur un emplacement puis sur un remplaçant (ou glisse-dépose). Clique sur deux joueurs placés pour les échanger. Hors de son poste : pénalité.</div>
       <div class="pitch" style="margin:10px 0">${pitchLines()}${linksSvg({ gk: get(L.gk), def: L.def.map(get), mid: L.mid.map(get), att: L.att.map(get) }, S.ui.formation, EDIT_X, false, "E")}${toks}</div>
       <div class="linebar">${["def", "mid", "att"].map((k) => `<div class="bar"><div class="muted small">Puissance ${LINE_NAME[k]}</div><div class="v">${pw[k].toFixed(1)}</div><div class="t"><i style="width:${Math.min(100, (pw[k] / maxP) * 100)}%"></i></div></div>`).join("")}</div>
-      ${injured.length ? `<p class="bad small">${injured.some((p) => !p.suspended) ? `🩹 Blessés : ${injured.filter((p) => !p.suspended).map((p) => `${esc(p.name)} (${injTxt(p)}${p.injured >= 99 ? " · fin de saison" : ""})`).join(", ")}` : ""}${injured.some((p) => p.suspended) ? `${injured.some((p) => !p.suspended) ? "<br>" : ""}🟥 Suspendus : ${injured.filter((p) => p.suspended).map((p) => `${esc(p.name)} (${injTxt(p)}${p.injured >= 99 ? " · fin de saison" : ""})`).join(", ")}` : ""}</p>` : ""}</div></div>
+      ${injured.length ? `<p class="bad small">${injured.some((p) => !p.suspended) ? `🩹 Blessés : ${injured.filter((p) => !p.suspended).map((p) => `${esc(p.name)} (${injTxt(p)}${isSer(p) ? " · fin de saison" : ""})`).join(", ")}` : ""}${injured.some((p) => p.suspended) ? `${injured.some((p) => !p.suspended) ? "<br>" : ""}🟥 Suspendus : ${injured.filter((p) => p.suspended).map((p) => `${esc(p.name)} (${injTxt(p)}${isSer(p) ? " · fin de saison" : ""})`).join(", ")}` : ""}</p>` : ""}</div></div>
     <div class="fm-r"><div class="card bench"><h3>Remplaçants (${bench.length})</h3>
         <div class="cards" style="margin-top:10px">${bench.map((p) => pcard(p, { size: "tiny", click: p.injured <= 0, act: "card", data: { id: p.id, drag: `card:${p.id}` }, sel: S.ui.selCard === p.id })).join("") || `<span class="muted small">Tous tes joueurs sont sur le terrain.</span>`}</div></div>
       ${staffBox(g)}</div></div>
@@ -1707,7 +1708,7 @@ function liveTok(P, S2, p, line, i, n, mirror, mine) {
   const xy = slotXY(line, i, n, VIEW_X, S2.formation), x = mirror && !isMobile() ? 100 - xy.x : xy.x, ps = lpos(x, xy.y);
   const cls = ["tok", "lt", used ? "used" : "", sel ? "sel" : "", can || tgt || spec ? "elig" : "", tgt ? "tgt" : "", p.adj > 0 ? "boosted" : ""].join(" ");
   const pen = p.eff < p.rating ? `<span class="pen">−${p.rating - p.eff}</span>` : p.eff > p.rating ? `<span class="pen up">+${p.eff - p.rating}</span>` : "";
-  return `<div class="${cls}" ${pickable ? `data-act="livepick"` : mine ? `data-act="livecard"` : spec ? `data-act="livespec"` : ""} ${mine && P.stage !== "done" && (out !== "red" || line === "gk") ? `draggable="true"` : ""} data-pid="${p.id}" data-line="${line}" data-i="${i}" data-side="${mirror ? "b" : "a"}" style="left:${ps.l}%;top:${ps.t}%">${pen}${p.cap ? `<span class="capb" title="Capitaine +${p.cap}">C</span>` : ""}${pcard({ ...p, owner_id: null, injured: 0 }, { size: "nano", slot: { gk: "GK", def: "DEF", mid: "MID", att: "ATT" }[line], eff: p.eff, jersey: lcol(S2.uid || "ghost"), capc: p.cap > 0 })}${p.adj > 0 ? `<span class="bolt" title="Boost +${p.adj}">⚡</span>` : ""}${out ? `<span class="usedtag out">${out === "light" ? "🩹 1 match" : out === "serious" ? `🚑 ${seasonLeft()} match${seasonLeft() > 1 ? "s" : ""}` : "🟥 2 matchs"}</span>` : used ? `<span class="usedtag">joué</span>` : ""}${sel ? `<span class="seltag">✓</span>` : ""}</div>`;
+  return `<div class="${cls}" ${pickable ? `data-act="livepick"` : mine ? `data-act="livecard"` : spec ? `data-act="livespec"` : ""} ${mine && P.stage !== "done" && (out !== "red" || line === "gk") ? `draggable="true"` : ""} data-pid="${p.id}" data-line="${line}" data-i="${i}" data-side="${mirror ? "b" : "a"}" style="left:${ps.l}%;top:${ps.t}%">${pen}${p.cap ? `<span class="capb" title="Capitaine +${p.cap}">C</span>` : ""}${pcard({ ...p, owner_id: null, injured: 0 }, { size: "nano", slot: { gk: "GK", def: "DEF", mid: "MID", att: "ATT" }[line], eff: p.eff, jersey: lcol(S2.uid || "ghost"), capc: p.cap > 0 })}${p.adj > 0 ? `<span class="bolt" title="Boost +${p.adj}">⚡</span>` : ""}${out ? `<span class="usedtag out">${out === "light" ? "🩹 1 match" : out === "serious" ? (() => { const n = Math.max(0, seasonLeft() - 1); return n ? `🚑 ${n} match${n > 1 ? "s" : ""}` : "🚑 saison finie"; })() : "🟥 2 matchs"}</span>` : used ? `<span class="usedtag">joué</span>` : ""}${sel ? `<span class="seltag">✓</span>` : ""}</div>`;
 }
 // Liens d'une équipe : tous les liens de la formation, ceux des joueurs engagés sont mis en valeur
 function liveLinks(S2, mirror, hi) {
