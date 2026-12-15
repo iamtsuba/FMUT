@@ -688,7 +688,7 @@ function leftPanel() {
   return `<div class="card clubcard"><div class="row sp"><b class="cname"><span class="dot" style="background:${esc(g.color)}"></span>${esc(g.club_name)}</b><span class="pill">${jLabel(g.user_id)}</span></div>
       <div class="cmoney">${M(g.budget)} M€</div></div>
     ${["stadium", "training", "scouting", ...(acadOn() ? ["academy"] : []), "medical"].map((k) => buildCard(k, g)).join("")}
-    ${formationTile()}`;
+    ${formationTile()}<div class="center mclose"><button class="ghost" data-m="club">Fermer</button></div>`;
 }
 function formationTile() {
   const sc = schemeOf(UID()), game = S.G.game, live = !!liveMine(), on = !live;

@@ -1223,3 +1223,4 @@ label.chk{display:inline-flex;gap:6px;align-items:center;font-weight:400;cursor:
 /* mobile : éléments créés par js/mobile.js, invisibles sur PC */
 #mbar,#msheet,#mback,#mclub{display:none}
 .mmtabs{display:none}
+.mclose{display:none}
