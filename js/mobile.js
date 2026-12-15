@@ -1,7 +1,7 @@
 // FMUT — couche MOBILE : barre d'onglets en bas, tiroirs (club, journal, menu).
 // Appelée à la fin de render(). Sur PC (> 900 px) elle retire tout : aucun effet.
 const MQ = window.matchMedia("(max-width: 900px)");
-let openGSet = null;
+let openGSet = null, openForm = null;
 let sheet = null; // null | "club" | "log" | "more"
 const $ = (s) => document.querySelector(s);
 const clickQ = (s) => { const e = $(s); if (e) e.click(); };
@@ -25,7 +25,7 @@ document.addEventListener("click", (e) => {
   if (!b) { if (e.target.id === "mback") { sheet = null; paint(); } return; }
   const k = b.dataset.m;
   if (k === "play" || k === "squad") { sheet = null; clickQ(`.tabs [data-tab="${k}"]`); paint(); return; }
-  if (k === "form") { sheet = null; paint(); clickQ(".ftile[data-act=openform]"); return; }
+  if (k === "form") { sheet = null; paint(); openForm ? openForm() : clickQ(".ftile[data-act=openform]"); return; }
   if (k === "club" || k === "more" || k === "log") { setSheet(k); return; }
   if (k.startsWith("tab:")) { sheet = null; clickQ(`.tabs [data-tab="${k.slice(4)}"]`); paint(); return; }
   if (k === "chat") { sheet = null; paint(); clickQ(".chatbtn"); return; }
@@ -49,7 +49,7 @@ export function mobileSync(o) {
   const unread = $(".chatbadge") && !$(".chatbadge").hidden ? $(".chatbadge").textContent : "";
   const btn = (k, img, lab, dis, badge) => `<button data-m="${k}" ${dis ? "disabled" : ""}><img class="nv-${img}" src="img/nav-${img}.png" alt=""><span>${lab}</span>${badge ? `<u>${badge}</u>` : ""}</button>`;
   const html = btn("form", "formation", "Formation", !hasForm) + btn("squad", "effectif", "Effectif", !hasTabs) + btn("play", "accueil", "Accueil") + btn("club", "club", "Club", !hasClub) + btn("more", "plus", "Plus", false, unread);
-  openGSet = o.openGSet || null;
+  openGSet = o.openGSet || null; openForm = o.openForm || null;
   if (!bar) { bar = document.createElement("nav"); bar.id = "mbar"; document.body.appendChild(bar); }
   if (bar._h !== html) { bar.innerHTML = html; bar._h = html; }
   let back = document.getElementById("mback");

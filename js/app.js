@@ -461,7 +461,7 @@ function render() {
   renderDrafter();
   renderLive();
   centerActbar();
-  try { const mg = me?.(); mobileSync({ inGame: !!(m && S.G && S.G.game.id === m[1] && S.G.game.phase !== "lobby"), tab: S.view.tab, club: mg ? esc(mg.club_name) : "", color: mg?.color, budget: mg ? M(mg.budget) : "", openGSet: () => { S.view.popup = "gset"; render(); } }); } catch {}
+  try { const mg = me?.(); mobileSync({ inGame: !!(m && S.G && S.G.game.id === m[1] && S.G.game.phase !== "lobby"), tab: S.view.tab, club: mg ? esc(mg.club_name) : "", color: mg?.color, budget: mg ? M(mg.budget) : "", openForm: () => A.openform(), openGSet: () => { S.view.popup = "gset"; render(); } }); } catch {}
   document.querySelectorAll(".mscroll").forEach((e, i) => { if (ms0[i]) e.scrollTop = ms0[i]; });
   if (pst) { const pb = document.querySelector(".popbody"); if (pb) pb.scrollTop = pst; }
   if (pq0) { const q = document.getElementById("rulesq"); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
@@ -730,6 +730,10 @@ function confirmBox() {
     <div class="row cfmbtns"><button data-act="cfmno">Annuler</button><button class="danger" data-act="cfmok">💸 Confirmer la vente</button></div></div></div>`;
 }
 const p0 = (ps) => `${ps[0].name} (${ps[0].position}, ${ps[0].rating})`;
+function formBody() {
+  return liveMine() ? `<p class="muted">Ton match est en cours : gère ta formation depuis l'écran du match.</p>` : (S.ui.lineup || initLineupLocal(), S.G.game.phase === "match" && me().ready && !resting() ? `<div class="lockform">${matchEditor(true)}</div>` : matchEditor());
+}
+const isMobile = () => window.matchMedia("(max-width: 900px)").matches;
 function popupBox() {
   const F = S.G.game.phase === "finance" ? S.G.game.state.finance : null;
   if (F?.stage === "sell" && F.need.includes(UID()) && !F.sold[UID()]) return forcedSellBox();
@@ -742,7 +746,7 @@ function popupBox() {
   } else if (k === "rank") { title = "🏆 Classement"; body = standings(); }
   else if (k === "formation") {
     title = "🏟️ Ma formation";
-    body = liveMine() ? `<p class="muted">Ton match est en cours : gère ta formation depuis l'écran du match.</p>` : (S.ui.lineup || initLineupLocal(), S.G.game.phase === "match" && me().ready && !resting() ? `<div class="lockform">${matchEditor(true)}</div>` : matchEditor());
+    body = formBody();
   }
   else if (k === "mini") { const ph = S.G.game.phase; if (ph !== "mini" && ph !== "mercato") { S.view.popup = null; return ""; } title = ph === "mercato" ? "🤝 Mercato" : "🤝 Mini-Mercato"; body = miniBoard(); }
   else if (k === "loans") { title = "🤝 Prêts de joueurs"; body = loanBox(); }
@@ -753,7 +757,7 @@ function popupBox() {
 function gameView() {
   const { game } = S.G, tab = S.view.tab, early = ["lobby", "order", "colors", "draft"].includes(game.phase), lobby = game.phase === "lobby";
   const inMatch = game.phase === "match", tabEff = tab;
-  const tabBody = tabEff === "squad" ? squadPanel() : tabEff === "calendar" ? calendarPanel() : tabEff === "budget" ? budgetPanel() : tabEff === "results" ? resultsPanel() : tabEff === "rank" ? standings() : null;
+  const tabBody = tabEff === "form" && isMobile() ? formBody() : tabEff === "squad" ? squadPanel() : tabEff === "calendar" ? calendarPanel() : tabEff === "budget" ? budgetPanel() : tabEff === "results" ? resultsPanel() : tabEff === "rank" ? standings() : null;
   return `<div class="layout3 ${lobby ? "nolobby" : ""}">${lobby ? "" : `<div class="lside">${leftPanel()}</div>`}<div class="mainc">
     <div class="row sp" style="margin-bottom:10px"><div>${lobby ? "" : topActs()}</div><div>${game.host_id === UID() && game.status === "finished" ? `<button class="ok" data-act="reactgame" data-id="${game.id}" title="Réactiver la partie : elle reprend là où elle s'était arrêtée">▶ Réactiver</button> &nbsp; ` : ""}${game.host_id === UID() ? `<button class="danger" data-act="delgame" data-id="${game.id}" data-code="${esc(game.code)}">🗑 Supprimer la partie</button> &nbsp; ` : ""}<span class="muted">Code</span> <b style="font-size:18px;letter-spacing:.15em">${esc(game.code)}</b></div></div>
     ${lobby ? "" : stepper()}
@@ -2493,6 +2497,7 @@ const A = {
     const ph = S.G.game.phase;
     if (liveMine()) return toast("Ton match est en cours : gère ta formation depuis l'écran du match.");
     if (!S.ui.lineup) initLineupLocal();
+    if (isMobile()) { S.view.popup = null; S.view.tab = "form"; render(); window.scrollTo(0, 0); return; }
     S.view.popup = "formation"; render();
   },
   popup: (el) => { S.view.popup = el.dataset.p; render(); },
