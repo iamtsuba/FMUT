@@ -422,13 +422,14 @@ body.mob .mainc > .row.sp:first-child > div:last-child { display: none; }
 body.mob .mainc > .row.sp:first-child { margin-bottom: 4px !important; }
 body.mob .mainc > .row.sp:first-child:has(.hbtn:empty) { display: none; }
 body.mob .mtopbar { display: flex; align-items: center; gap: 8px; width: 100%; }
-body.mob .mstep { flex: none; min-width: 52px; height: 44px; padding: 0 10px; border-radius: 12px; border: 0; background: #2563eb; color: #4dff88; font-size: 22px; font-weight: 800; box-shadow: 0 2px 8px #0008; }
-body.mob .mwait { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px; border-radius: 12px; background: var(--card, #141c3a); border: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+body.mob .mstep { flex: none; width: 52px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 12px; border: 1.5px solid #1f4d4f; background: #0b2326; box-shadow: none; }
+body.mob .mstep span { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #22c55e55, #16a34a30); border: 2px solid #22c55e55; color: #5dffa0; font-size: 18px; font-weight: 800; line-height: 1; }
+body.mob .mwait { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 10px; height: 44px; padding: 0 12px; border-radius: 12px; background: var(--card, #141c3a); border: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
 body.mob .mwait.mnone { visibility: hidden; }
 body.mob .mhg { font-size: 20px; flex: none; }
 body.mob .mdot { flex: none; box-sizing: content-box; width: 16px; height: 16px; border-radius: 50%; border: 3px solid #f59e0b; }
 body.mob .mdot.ok { border-color: #22c55e; }
-body.mob .mback { flex: none; margin-left: auto; min-height: 32px; padding: 2px 8px; font-size: 16px; border-radius: 8px; }
+body.mob .mback { flex: none; margin-left: 2px; min-height: 32px; padding: 2px 8px; font-size: 16px; border-radius: 8px; }
 body.mob .mforce { flex: none; width: 44px; height: 44px; padding: 0; border-radius: 12px; font-size: 20px; }
 /* popup des étapes */
 .stplist { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }

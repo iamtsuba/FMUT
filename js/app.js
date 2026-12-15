@@ -853,7 +853,7 @@ function stepIdx() { const { game } = S.G; return game.phase === "finished" ? ST
 function mobTopBar() {
   const { game } = S.G, w = waitInfo();
   const host = game.host_id === UID();
-  return `<div class="mtopbar"><button class="mstep" data-act="stepspop" title="Étapes de la partie">${stepIdx() + 1}</button>${w ? `<div class="mwait" title="${esc(tr(w.label))}"><span class="mhg">⏳</span>${w.items.map(({ u, ok }) => `<span class="mdot ${ok ? "ok" : "wait"}" style="background:${esc(gpOf(u)?.color)}" title="${esc(gpOf(u)?.club_name)}"></span>`).join("")}${w.canBack ? `<button class="mback" data-act="unready" title="Modifier mes choix">✏️</button>` : ""}</div>` : `<div class="mwait mnone"></div>`}${w && host ? `<button class="mforce" data-act="force" title="Forcer la suite (hôte)" aria-label="Forcer la suite">⏩</button>` : ""}</div>`;
+  return `<div class="mtopbar"><button class="mstep" data-act="stepspop" title="Étapes de la partie"><span>${stepIdx() + 1}</span></button>${w ? `<div class="mwait" title="${esc(tr(w.label))}"><span class="mhg">⏳</span>${w.items.map(({ u, ok }) => `<span class="mdot ${ok ? "ok" : "wait"}" style="background:${esc(gpOf(u)?.color)}" title="${esc(gpOf(u)?.club_name)}"></span>`).join("")}${w.canBack ? `<button class="mback" data-act="unready" title="Modifier mes choix">✏️</button>` : ""}</div>` : `<div class="mwait mnone"></div>`}${w && host ? `<button class="mforce" data-act="force" title="Forcer la suite (hôte)" aria-label="Forcer la suite">⏩</button>` : ""}</div>`;
 }
 function stepsPop() {
   const { game } = S.G, idx = stepIdx(), fin = game.phase === "finished";
