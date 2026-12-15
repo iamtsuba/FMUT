@@ -196,7 +196,7 @@ html body .cards.stack > * + * { margin-left: 0; }
 /* panel 2 : demi-terrain */
 .mlive .livepitch.vert { flex: 1 1 0; min-height: 0; width: 100%; max-width: 100%; aspect-ratio: auto; height: auto; position: relative; border-radius: 10px; overflow: hidden; }
 .mlive .livepitch.vert .lines { position: absolute; inset: 0; width: 100%; height: 100%; }
-html body .mv.live.mlive .livepitch .tok .pcard { width: 54px !important; height: 72px !important; font-size: 6px !important; }
+html body .mv.live.mlive .livepitch .tok .pcard { width: 42px !important; height: 58px !important; font-size: 4.8px !important; }
 .mlive .livepitch .tok .pcard .face { padding: 0; gap: 1px; }
 .mlive .hpname { position: absolute; left: 6px; bottom: 5px; font-size: 10px; font-weight: 700; background: #0b1020cc; border: 2px solid; border-radius: 8px; padding: 1px 7px; max-width: 36%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; z-index: 6; }
 /* panel 3 : remplaçants, 2 lignes de 6 */
@@ -214,7 +214,8 @@ html body .mv.live.mlive .lbench .lc.benchc { --ch: 58px; min-width: 0; flex: no
 .mlive .bt.on { background: #1f6b3a; border-color: #2fb344; }
 .mlive .bt:disabled, .mlive .bt.used { opacity: .5; border-color: #3a4770; }
 /* panel 5 : calcul visuel */
-.mlive .calc { display: grid; grid-template-columns: 1.1fr repeat(5, 1fr) 1.2fr; gap: 3px; flex: none; }
+.mlive .calc { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; flex: none; }
+.mlive .sq.adv { border-color: #e5484d; } .mlive .sq.adv b { font-size: 20px; color: #ff8a8f; }
 .mlive .sq { display: flex; flex-direction: column; align-items: center; justify-content: center; background: #16264a; border-radius: 8px; padding: 2px 0; min-height: 42px; border: 2px solid #26365e; }
 .mlive .sq small { font-size: 8.5px; color: #9aa7c7; line-height: 1; }
 .mlive .sq b { font-size: 16px; line-height: 1.1; }

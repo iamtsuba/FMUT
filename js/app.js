@@ -1886,7 +1886,7 @@ function liveMobBits(P) {
     const att = role === "att", e = liveEst(P, S2, att ? "att" : "def"), n = liveElig(S2, att ? "att" : "def", P).length;
     const need = att ? 1 : Math.min(Math.max(1, P.cur.atk.ids.length - 1), n), vs = att ? "" : `<small class="vs">vs ${P.cur.atk.total}</small>`;
     const tot = !att ? (e.total > P.cur.atk.total ? "bad" : "ok") : "";
-    calc = `<div class="calc"><div class="sq role ${att ? "a" : "d"}"><i>${att ? "🗡️" : "🛡️"}</i><small>${LIVE.sel.length}/3</small>${vs}</div>${sq("Notes", e.sum)}${sq("Liens", sign(e.lk))}${sq("Tact.", sign(e.tac))}${sq("GC", sign(e.card))}${sq("Staff", sign(e.st))}${sq("Total", e.total, "tot " + tot)}</div>`;
+    calc = `<div class="calc"><div class="sq role ${att ? "a" : "d"}"><i>${att ? "🗡️" : "🛡️"}</i><small>${LIVE.sel.length}/3</small></div>${sq("Notes", e.sum)}${sq("Liens", sign(e.lk))}${sq("Tact.", sign(e.tac))}${sq("GC", sign(e.card))}${sq("Staff", sign(e.st))}${sq("Total", e.total, "tot " + tot)}${att ? "" : sq("Att. adv.", P.cur.atk.total, "adv")}</div>`;
     if (pq) btn = `<button class="ok" disabled>⏳ Choix de l'adversaire…</button>`;
     else if (n) btn = att ? `<button class="ok" data-act="liveattack" ${LIVE.sel.length ? "" : "disabled"}>🗡️ Lancer l'attaque</button>` : `<button class="ok" data-act="livedefend" ${LIVE.sel.length >= need ? "" : "disabled"}>🛡️ Défendre</button>`;
     else btn = att ? `<button data-act="livepass">Passer la main</button>` : `<button data-act="livedefend">Laisser passer</button>`;
