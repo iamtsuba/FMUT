@@ -1225,7 +1225,7 @@ function deadlinePanel() {
     const secs = Math.max(0, (cur.endsAt - mNow()) / 1000);
     if (S.ui.bidKey !== m.turn || !(S.ui.bid >= min)) { S.ui.bid = min; S.ui.bidKey = m.turn; }
     if (S.ui.bidBase !== cur.bid) { if (S.ui.bidBase !== undefined) S.ui.bid = min; S.ui.bidBase = cur.bid; }
-    main = `<div class="grid g2" style="align-items:center"><div class="center"><div style="zoom:1.35;display:inline-block;margin:6px 0">${pcard({ name: cur.name, position: cur.position, rating: cur.rating, country_code: cur.country_code, club: cur.club, owner_id: null, injured: 0 }, { full: true, sub: `valeur ${value(cur.rating)} M€` })}</div></div>
+    main = `<div class="grid g2 aucg" style="align-items:center"><div class="center"><div class="aucard" style="zoom:1.35;display:inline-block;margin:6px 0">${pcard({ name: cur.name, position: cur.position, rating: cur.rating, country_code: cur.country_code, club: cur.club, owner_id: null, injured: 0 }, { full: true, sub: `valeur ${value(cur.rating)} M€` })}</div></div>
       <div><div class="mtimer ${secs <= 10 ? "hot" : ""}" id="mtimer">${Math.ceil(secs)}</div>
       <div class="mbest">${lead ? `<b style="color:${esc(lead.color)}">${esc(lead.club_name)}</b> mène avec <b>${cur.bid} M€</b>` : `<span class="muted">Aucune enchère pour l'instant</span>`}</div>
       <div class="row" style="margin:10px 0;gap:8px"><input id="bid" type="number" min="${min}" max="${M(g.budget)}" value="${S.ui.bid}" style="width:130px;font-size:22px" ${canBid ? "" : "disabled"}>
@@ -1362,7 +1362,7 @@ function miniBoard() {
   const act = (game.state.loans || []).filter((l) => l.owner === UID() || l.borrower === UID());
   const help = M0.help?.v === 2 ? (M0.help.by?.[UID()] ?? []) : [];
   const freeTile = (c) => { const short = Number(g.budget) < c.price, sq = myRoster().length >= 22; return `<div class="mktile"><div class="mkc">${pcard({ ...c, owner_id: null, injured: 0 }, { full: true, size: "tiny" })}</div><div class="mkfrom small muted">🆘 Joueur libre</div><button class="mkbtn sale" data-act="minibuyfree" data-id="${c.id}" ${short || sq || g.ready ? "disabled" : ""} title="${esc(short ? "Budget insuffisant" : sq ? "Effectif complet (22 joueurs)" : "Coup de pouce : acheter au prix de la carte")}">${M(c.price)} M€</button></div>`; };
-  const market = `<div class="mcol"><div class="card"><h2>🏪 Marché des transferts</h2>
+  const market = `<div class="mcol"><div class="card" data-sec="market"><h2>🏪 Marché des transferts</h2>
     <div class="mklegend small"><span class="mkbtn sale">Vente</span><span class="mkbtn oblig">Prêt + oblig.</span><span class="mkbtn option">Prêt + option</span><span class="mkbtn simple">Prêt simple</span></div>
     <div class="mscroll"><div class="mkgrid">${help.map(freeTile).join("")}${items.map(tile).join("") || (help.length ? "" : `<p class="muted">Aucune proposition ouverte à tous pour le moment.</p>`)}</div></div></div></div>`;
   const theirs = view ? pl.filter((p) => p.owner_id === view && !loaned.has(p.id)).sort(sortP) : [];
@@ -1370,9 +1370,9 @@ function miniBoard() {
   const loansOf2 = game.state.loans || [], lentOut = loansOf2.filter((l) => l.owner === UID()).map((l) => byId(l.pid)).filter(Boolean);
   const exSet = new Set((M0.offers || []).filter((o) => o.exile).flatMap((o) => o.give.pids));
   const loanTile = (p, lent, club) => `<div class="mktile loaned ${lent ? "lent" : "borrowed"}">${pcard(p, { size: "tiny" })}<span class="loanband">${lent ? "Prêt à" : "Prêt de"}<br>${esc(club)}</span></div>`;
-  const mid = `<div class="mcol mmid"><div class="card"><div class="row sp"><h2>🧑‍🤝‍🧑 Mon équipe</h2><span class="muted small"><b>${M(g.budget)} M€</b> · ${myRoster().length}/22</span></div>
+  const mid = `<div class="mcol mmid"><div class="card" data-sec="team"><div class="row sp"><h2>🧑‍🤝‍🧑 Mon équipe</h2><span class="muted small"><b>${M(g.budget)} M€</b> · ${myRoster().length}/22</span></div>
       <div class="mscroll"><div class="mkgrid">${mine.map((p) => exSet.has(p.id) ? `<div class="mktile exw">${pchip(p, "mpick", u.give.has(p.id))}<span class="loanband">Veut<br>partir</span></div>` : loaned.has(p.id) ? loanTile(p, false, clubName(loansOf2.find((l) => l.pid === p.id)?.owner)) : `<div class="mktile">${pchip(p, "mpick", u.give.has(p.id))}</div>`).join("")}${lentOut.map((p) => loanTile(p, true, clubName(p.owner_id))).join("")}</div></div></div>
-    <div class="card"><h2>⚔️ Équipes adverses</h2><div class="chips">${others.map((x) => `<span class="chip ${view === x.user_id ? "on" : ""}" data-act="mview" data-id="${x.user_id}">${esc(x.club_name)}</span>`).join("")}</div>
+    <div class="card" data-sec="other"><h2>⚔️ Équipes adverses</h2><div class="chips">${others.map((x) => `<span class="chip ${view === x.user_id ? "on" : ""}" data-act="mview" data-id="${x.user_id}">${esc(x.club_name)}</span>`).join("")}</div>
       <div class="mscroll"><div class="mkgrid">${theirs.map((p) => exSet.has(p.id) ? `<div class="mktile exw">${pchip(p, "mpick", u.want.has(p.id))}<span class="loanband">Veut<br>partir</span></div>` : `<div class="mktile">${pchip(p, "mpick", u.want.has(p.id))}</div>`).join("")}${theirB.map((p) => loanTile(p, false, clubName(loansOf2.find((l) => l.pid === p.id)?.owner))).join("")}${theirL.map((p) => loanTile(p, true, clubName(p.owner_id))).join("")}</div></div></div></div>`;
   const nano = (id) => { const p = byId(id); return p ? pcard(p, { size: "nano" }) : ""; };
   const sideH = (x) => { const ids = x.pids || []; return `<span class="oside">${ids.map(nano).join("")}${x.money ? `<span class="omoney">${M(x.money)} M€</span>` : ""}${x.pill ? `<span class="pill mk-${MK[x.pill][0]}">${MK[x.pill][1]}${x.pill === "none" ? "" : " " + x.price + " M€"}</span>` : ""}${!ids.length && !x.money && !x.pill ? `<span class="muted">—</span>` : ""}</span>`; };
@@ -1395,11 +1395,13 @@ function miniBoard() {
     ...infos.filter((r) => r.from === UID()).map((r) => ({ ord: r.ans?.at || r.at, h: `<div class="oline ${r.ans ? "infoans" : ""}"><div class="ohead">${tagH(r.to)}<span class="obtn"><button data-act="infodismiss" data-id="${r.id}" title="${r.ans ? "Effacer" : "Annuler"}">✕</button></span></div><div class="obody"><span class="oside">${nano(r.pid)}</span><span class="oarr">ℹ️</span><span class="oside">${infoAnsH(r.ans)}</span></div></div>` })),
   ].sort((x, y) => y.ord - x.ord);
   const ot = u.otab === "out" ? "out" : "in", rows = ot === "in" ? inL : outL;
-  const right = `<div class="mcol mright"><div class="card"><h2>📝 Mon offre <span class="pill" title="Maximum 3 joueurs prêtés et 3 joueurs empruntés par saison et par manager">Prêtés ${(() => { const L = S.G.game.state?.loanStats; return L && L.season === S.G.game.season ? (L.lent?.[UID()] ?? 0) : 0; })()}/3 · Empruntés ${(() => { const L = S.G.game.state?.loanStats; return L && L.season === S.G.game.season ? (L.bor?.[UID()] ?? 0) : 0; })()}/3</span></h2><div class="mform">${form}</div></div>
-    <div class="card"><div class="tabs mtabs"><button data-act="motab" data-tab="in" class="${ot === "in" ? "on" : ""}">📥 Reçu (${inL.length})</button><button data-act="motab" data-tab="out" class="${ot === "out" ? "on" : ""}">📤 Faits (${outL.length})</button></div>
+  const right = `<div class="mcol mright"><div class="card" data-sec="offer"><h2>📝 Mon offre <span class="pill" title="Maximum 3 joueurs prêtés et 3 joueurs empruntés par saison et par manager">Prêtés ${(() => { const L = S.G.game.state?.loanStats; return L && L.season === S.G.game.season ? (L.lent?.[UID()] ?? 0) : 0; })()}/3 · Empruntés ${(() => { const L = S.G.game.state?.loanStats; return L && L.season === S.G.game.season ? (L.bor?.[UID()] ?? 0) : 0; })()}/3</span></h2><div class="mform">${form}</div></div>
+    <div class="card" data-sec="offer"><div class="tabs mtabs"><button data-act="motab" data-tab="in" class="${ot === "in" ? "on" : ""}">📥 Reçu (${inL.length})</button><button data-act="motab" data-tab="out" class="${ot === "out" ? "on" : ""}">📤 Faits (${outL.length})</button></div>
       <div class="olegend small muted">Je donne ⇄ je reçois${ot === "out" ? " · les offres ouvertes à tous sont sur le marché" : ""}</div>
       <div class="mscroll">${rows.map((x) => x.h).join("") || `<p class="muted">${ot === "in" ? "Aucune offre reçue." : "Aucune offre directe en cours."}</p>`}</div></div></div>`;
-  return `<div class="minigrid3">${market}${mid}${right}</div>`;
+  const mt = ["market", "team", "other", "offer"].includes(u.mt) ? u.mt : "team", nSel = nG + nW;
+  const mtab = (k, l, n) => `<button class="${mt === k ? "on" : ""}" data-act="mmtab" data-t="${k}">${l}${n ? `<em>${n}</em>` : ""}</button>`;
+  return `<div class="mmtabs">${mtab("team", "👥 Mon équipe", nG)}${mtab("other", "⚔️ Adverses", nW)}${mtab("market", "🏪 Marché", items.length)}${mtab("offer", "📝 Offre", nSel || inL.length)}</div><div class="minigrid3" data-mt="${mt}">${market}${mid}${right}</div>`;
 }
 function miniPanel() {
   const { game } = S.G, g = me(), M0 = game.state.mini || { offers: [] }, reqs = game.state.loanReqs || [];
@@ -2597,6 +2599,7 @@ const A = {
   roll: () => run(async () => { await api({ action: "roll_order", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   watchpair: (el) => { S.view.watch = +el.dataset.k; V.liveCache = ""; renderLive(); },
   minidone: () => run(async () => { await api({ action: "mini_done", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
+  mmtab: (el) => { miniSync(); mini().mt = el.dataset.t; render(); const b = document.querySelector(".minipop .popbody"); if (b) b.scrollTop = 0; },
   motab: (el) => { miniSync(); mini().otab = el.dataset.tab; render(); },
   minibuyfree: (el) => run(async () => { await api({ action: "mini_buy_free", gameId: S.G.game.id, id: el.dataset.id }); toast("Joueur recruté ✓"); await loadGame(S.G.game.id); }),
   minisell: () => { const u = mini(); if ([...u.give].some((id) => S.G.pl.find((p) => p.id === id)?.retiring)) return toast("Un joueur retraité est invendable en vente rapide.", true); if (u.give.size) { S.view.cfm = { pids: [...u.give], clear: true }; render(); } },
