@@ -33,6 +33,19 @@ document.addEventListener("click", (e) => {
   if (k === "rules") { sheet = null; paint(); clickQ("#rulesbtn"); return; }
 });
 
+// Pastille rouge du bouton chat de l'en-tête : recopie le compteur de messages non lus du chat
+let badgeObs = null, badgeEl = null;
+function syncChatBadge() {
+  const src = document.querySelector(".chatbadge"), dst = document.querySelector(".mchatb");
+  if (!dst) return;
+  const n = src && !src.hidden ? src.textContent.trim() : "";
+  dst.hidden = !n; dst.textContent = n;
+}
+function watchChatBadge() {
+  const src = document.querySelector(".chatbadge");
+  if (src && src !== badgeEl) { badgeObs?.disconnect(); badgeEl = src; badgeObs = new MutationObserver(syncChatBadge); badgeObs.observe(src, { childList: true, characterData: true, subtree: true, attributes: true }); }
+  syncChatBadge();
+}
 export function mobileSync(o) {
   let bar = document.getElementById("mbar");
   if (!MQ.matches || !o?.inGame) {
@@ -44,6 +57,7 @@ export function mobileSync(o) {
     return;
   }
   document.body.classList.add("mob");
+  watchChatBadge();
   document.body.dataset.mtab = o.tab || "play";
   const hasTabs = !!$(".tabs [data-tab=squad]"), hasForm = !!$(".ftile[data-act=openform]"), hasClub = !!$(".lside");
   const unread = $(".chatbadge") && !$(".chatbadge").hidden ? $(".chatbadge").textContent : "";

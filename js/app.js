@@ -875,8 +875,8 @@ function mobTopBar() {
     <div class="mpan mclubp"><span class="dot" style="background:${esc(g?.color)}"></span><b>${esc(g?.club_name)}</b></div>
     <button class="mb" data-act="guidepop" title="Message de la phase">⚽</button>
     <button class="mb mstep" data-act="stepspop" title="Étapes de la partie"><span>${stepIdx() + 1}</span></button>
-    <div class="mpan mwait" ${w ? `title="${esc(tr(w.label))}"` : ""}>${wait}</div>
-    ${w && host ? `<button class="mb mforce" data-act="force" title="Forcer la suite (hôte)" aria-label="Forcer la suite">⏩</button>` : `<span></span>`}
+    <div class="mpan mwait" ${w ? `title="${esc(tr(w.label))}"` : ""}>${wait}${w && host ? `<button class="mfs" data-act="force" title="Forcer la suite (hôte)" aria-label="Forcer la suite">⏩</button>` : ""}</div>
+    <button class="mb mchat" data-m="chat" title="Chat" aria-label="Chat">💬<b class="mchatb" hidden></b></button>
   </div>`;
 }
 function guidePop() {

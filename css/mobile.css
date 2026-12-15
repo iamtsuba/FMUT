@@ -491,6 +491,10 @@ body.mob .mdot { flex: none; box-sizing: content-box; width: 16px; height: 16px;
 body.mob .mdot.ok { border-color: #22c55e; }
 body.mob .mback { flex: none; min-height: 32px; padding: 2px 8px; font-size: 16px; border-radius: 8px; width: auto; height: auto; }
 body.mob .mforce { font-size: 22px; }
+body.mob .mwait { justify-content: center; align-items: center; gap: 8px; }
+body.mob .mfs { flex: none; width: 36px; height: 36px; padding: 0; margin-left: 2px; border-radius: 10px; font-size: 18px; line-height: 1; display: flex; align-items: center; justify-content: center; }
+body.mob .mchat { position: relative; font-size: 22px; }
+body.mob .mchatb { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #e5484d; color: #fff; border: 2px solid #0e1530; font-size: 11px; font-weight: 800; line-height: 16px; text-align: center; box-sizing: border-box; }
 body.mob .guidepop { padding: 4px 2px 8px; font-size: 15px; line-height: 1.5; }
 /* popup des étapes */
 .stplist { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
@@ -563,3 +567,7 @@ body.mob .lside .mclose button { min-width: 160px; min-height: 42px; }
 html body.mob .layout3 > .lside { max-height: calc(100dvh - 110px); padding-bottom: 0; }
 body.mob .lside .mclose { position: sticky; bottom: 0; background: #0e1530; padding: 8px 0 12px; margin-top: 4px; z-index: 2; }
 body.mob .lside .bcard { padding-top: 8px; padding-bottom: 8px; }
+
+/* Chat : fenêtre centrée (popup) */
+html body.mob .chatwin { left: 8px !important; right: 8px !important; top: 50% !important; transform: translateY(-50%); width: auto !important; height: calc(100dvh - 170px) !important; max-height: calc(100dvh - 170px); max-width: none; border-radius: 16px; box-shadow: 0 10px 40px #000c; }
+body.mob .chatbtns [data-c=size] { display: none; }
