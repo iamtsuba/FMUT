@@ -416,21 +416,33 @@ body.mob .fm3 .linebar { margin: 0; }
 body.mob .fm3 .fm-m .chips { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; overflow: visible; }
 body.mob .fm3 .fm-m .chips .chip { padding: 9px 0; text-align: center; font-size: 13px; }
 
-/* ---- Panneau du haut : étape · managers · forcer ---- */
+/* ---- En-tête de partie : grille 3 × 3 alignée ---- */
 body.mob .stepper { display: none; }
+body.mob.ingame .top > .brand, body.mob.ingame .top > #topright, body.mob #mclub { display: none; }
+body.mob.ingame .top { padding: 8px 10px; }
+body.mob.ingame #topmid { flex: 1 0 100%; padding: 0; overflow: visible; }
 body.mob .mainc > .row.sp:first-child > div:last-child { display: none; }
 body.mob .mainc > .row.sp:first-child { margin-bottom: 4px !important; }
 body.mob .mainc > .row.sp:first-child:has(.hbtn:empty) { display: none; }
-body.mob .mtopbar { display: flex; align-items: center; gap: 8px; width: 100%; }
-body.mob .mstep { flex: none; width: 52px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 12px; border: 1.5px solid #1f4d4f; background: #0b2326; box-shadow: none; }
+body.mob .todoline, body.mob .card.mguide { display: none; }
+body.mob .mhead { --bw: 58px; --bh: 50px; display: grid; grid-template-columns: var(--bw) 1fr var(--bw); grid-auto-rows: var(--bh); gap: 8px; width: 100%; align-items: stretch; }
+body.mob .mhead > * { min-width: 0; box-sizing: border-box; }
+body.mob .mb { display: flex; align-items: center; justify-content: center; text-align: center; padding: 0; margin: 0; width: 100%; height: 100%; min-height: 0; border-radius: 12px; border: 1px solid var(--line); background: var(--card, #141c3a); color: var(--txt, #eef2fb); font-size: 24px; line-height: 1.1; text-decoration: none; box-shadow: none; }
+body.mob .mb.mbud { font-size: 13px; font-weight: 800; color: var(--gold, #f6c453); line-height: 1.25; }
+body.mob .mlogo { display: flex; align-items: center; justify-content: center; }
+body.mob .mlogo img { height: 100%; max-height: var(--bh); width: auto; }
+body.mob .mpan { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 12px; border-radius: 12px; background: var(--card, #141c3a); border: 1px solid var(--line); overflow: hidden; }
+body.mob .mclubp { font-size: 17px; font-weight: 700; gap: 9px; }
+body.mob .mclubp b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.mob .mclubp .dot { flex: none; width: 14px; height: 14px; border-radius: 50%; }
+body.mob .mstep { border: 1.5px solid #1f4d4f; background: #0b2326; }
 body.mob .mstep span { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #22c55e55, #16a34a30); border: 2px solid #22c55e55; color: #5dffa0; font-size: 18px; font-weight: 800; line-height: 1; }
-body.mob .mwait { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 10px; height: 44px; padding: 0 12px; border-radius: 12px; background: var(--card, #141c3a); border: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
-body.mob .mwait.mnone { visibility: hidden; }
-body.mob .mhg { font-size: 20px; flex: none; }
+body.mob .mhg { font-size: 22px; flex: none; }
 body.mob .mdot { flex: none; box-sizing: content-box; width: 16px; height: 16px; border-radius: 50%; border: 3px solid #f59e0b; }
 body.mob .mdot.ok { border-color: #22c55e; }
-body.mob .mback { flex: none; margin-left: 2px; min-height: 32px; padding: 2px 8px; font-size: 16px; border-radius: 8px; }
-body.mob .mforce { flex: none; width: 44px; height: 44px; padding: 0; border-radius: 12px; font-size: 20px; }
+body.mob .mback { flex: none; min-height: 32px; padding: 2px 8px; font-size: 16px; border-radius: 8px; width: auto; height: auto; }
+body.mob .mforce { font-size: 22px; }
+body.mob .guidepop { padding: 4px 2px 8px; font-size: 15px; line-height: 1.5; }
 /* popup des étapes */
 .stplist { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .stp { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); color: var(--muted); }

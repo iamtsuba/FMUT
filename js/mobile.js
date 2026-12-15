@@ -59,10 +59,5 @@ export function mobileSync(o) {
   const tb = (k, ico, lab, dis) => `<button data-m="${k}" ${dis ? "disabled" : ""}><i>${ico}</i><span>${lab}</span></button>`;
   const sHtml = `<div class="mgrip"></div><div class="mgrid">${tb("tab:budget", "💰", "Budget", !hasTabs)}${tb("tab:calendar", "📅", "Calendrier", !hasTabs)}${tb("tab:results", "📊", "Résultats", !hasTabs)}${tb("tab:rank", "🏆", "Classement", !hasTabs)}${tb("log", "📜", "Journal")}${tb("chat", "💬", "Chat")}${tb("rules", "📖", "Règles")}${tb("gset", "⚙️", "Paramètres")}</div>`;
   if (sh._h !== sHtml) { sh.innerHTML = sHtml; sh._h = sHtml; }
-  // bandeau club dans l'en-tête
-  let cl = document.getElementById("mclub");
-  const top = $(".top");
-  if (!cl && top) { cl = document.createElement("div"); cl.id = "mclub"; top.insertBefore(cl, document.getElementById("topright")); }
-  if (cl) { const h = `<span class="dot" style="background:${o.color || "#888"}"></span><b>${o.club || ""}</b><em>${o.budget ?? ""} M€</em>`; if (cl._h !== h) { cl.innerHTML = h; cl._h = h; } }
   paint();
 }
