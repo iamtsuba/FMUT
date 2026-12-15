@@ -198,6 +198,11 @@ function pcard(p, o = {}) {
     ${p.injured > 0 ? `<div class="cross${p.suspended ? " susp" : ""}" title="${p.suspended ? "Suspendu (carton rouge)" : "Blessé"}">${p.suspended ? `<span class="rcard"></span>` : "🩹"}<span class="crn">${p.injured}</span></div>` : ""}
   </div>`;
 }
+function pitchLinesV() {
+  return `<svg class="lines" viewBox="0 0 68 105" preserveAspectRatio="none" fill="none" stroke="#ffffff99" stroke-width=".4">
+    <rect x="1" y="1" width="66" height="103"/><line x1="1" y1="52.5" x2="67" y2="52.5"/><circle cx="34" cy="52.5" r="9.15"/><circle cx="34" cy="52.5" r=".6" fill="#fff"/>
+    <rect x="13.85" y="1" width="40.3" height="16.5"/><rect x="24.85" y="1" width="18.3" height="5.5"/><rect x="13.85" y="87.5" width="40.3" height="16.5"/><rect x="24.85" y="98.5" width="18.3" height="5.5"/></svg>`;
+}
 function pitchLines() {
   return `<svg class="lines" viewBox="0 0 105 68" preserveAspectRatio="none" fill="none" stroke="#ffffff99" stroke-width=".4">
     <rect x="1" y="1" width="103" height="66"/><line x1="52.5" y1="1" x2="52.5" y2="67"/><circle cx="52.5" cy="34" r="9.15"/><circle cx="52.5" cy="34" r=".6" fill="#fff"/>
@@ -1612,7 +1617,7 @@ function finishedPanel() {
 // ======================================================================
 //  Match en direct : duel des milieux, puis attaques / défenses
 // ======================================================================
-const LIVE = { sel: [], key: "", boost: false, cap: false, sub: null, sync: {}, intro: false };
+const LIVE = { sheet: "", sel: [], key: "", boost: false, cap: false, sub: null, sync: {}, intro: false };
 const liveOk = (P) => !!P && P.v === 2;
 const waitPick = () => { const P = liveMine(), q = P?.pend?.[0]; return !!q && q.by !== UID(); };
 // Remplacements : 5 remplaçants max, répartis sur 3 sessions (phase d'attaque ou de défense) au plus
@@ -1686,15 +1691,17 @@ function liveEst(P, S2, role) {
 // Jeton d'un joueur sur le terrain
 // Spectateur (manager qui ne joue pas la journée) : une fois par match, +1 à un titulaire de son choix
 const specOk = (P) => !liveMine() && P.stage !== "done" && !(P.spec && P.spec[UID()]);
+let LFLIP = false;
+const lpos = (x, y) => (isMobile() ? { l: LFLIP ? 100 - y : y, t: 5 + 0.9 * (LFLIP ? x : 100 - x) } : { l: x, t: y });
 function liveTok(P, S2, p, line, i, n, mirror, mine) {
   const used = S2.spent.includes(p.id), role = mine ? liveRole(P) : null, can = role && !used && lineOk(P, S2, role, line), sel = mine && LIVE.sel.includes(p.id);
   const pk = P.pend?.[0]?.by === UID() ? P.pend[0] : null, sid = S2.uid || "ghost", out = S2.out?.[p.id];
   const pickable = pk && sid === pk.of && (pk.kind === "return" ? used && !out : !out && (!used || !!P.cur?.atk?.ids?.includes(p.id)));
   const spec = !mine && !pickable && specOk(P) && !S2.out?.[p.id], tgt = (mine && (LIVE.boost || LIVE.sub) && !used) || (mine && LIVE.cap && out !== "red") || pickable;
-  const xy = slotXY(line, i, n, VIEW_X, S2.formation), x = mirror ? 100 - xy.x : xy.x;
+  const xy = slotXY(line, i, n, VIEW_X, S2.formation), x = mirror ? 100 - xy.x : xy.x, ps = lpos(x, xy.y);
   const cls = ["tok", "lt", used ? "used" : "", sel ? "sel" : "", can || tgt || spec ? "elig" : "", tgt ? "tgt" : "", p.adj > 0 ? "boosted" : ""].join(" ");
   const pen = p.eff < p.rating ? `<span class="pen">−${p.rating - p.eff}</span>` : p.eff > p.rating ? `<span class="pen up">+${p.eff - p.rating}</span>` : "";
-  return `<div class="${cls}" ${pickable ? `data-act="livepick"` : mine ? `data-act="livecard"` : spec ? `data-act="livespec"` : ""} ${mine && P.stage !== "done" && (out !== "red" || line === "gk") ? `draggable="true"` : ""} data-pid="${p.id}" data-line="${line}" data-i="${i}" data-side="${mirror ? "b" : "a"}" style="left:${x}%;top:${xy.y}%">${pen}${p.cap ? `<span class="capb" title="Capitaine +${p.cap}">C</span>` : ""}${pcard({ ...p, owner_id: null, injured: 0 }, { size: "nano", slot: { gk: "GK", def: "DEF", mid: "MID", att: "ATT" }[line], eff: p.eff, jersey: lcol(S2.uid || "ghost"), capc: p.cap > 0 })}${p.adj > 0 ? `<span class="bolt" title="Boost +${p.adj}">⚡</span>` : ""}${out ? `<span class="usedtag out">${{ light: "🩹 blessé", serious: "🚑 blessé", red: "🟥 expulsé" }[out]}</span>` : used ? `<span class="usedtag">joué</span>` : ""}${sel ? `<span class="seltag">✓</span>` : ""}</div>`;
+  return `<div class="${cls}" ${pickable ? `data-act="livepick"` : mine ? `data-act="livecard"` : spec ? `data-act="livespec"` : ""} ${mine && P.stage !== "done" && (out !== "red" || line === "gk") ? `draggable="true"` : ""} data-pid="${p.id}" data-line="${line}" data-i="${i}" data-side="${mirror ? "b" : "a"}" style="left:${ps.l}%;top:${ps.t}%">${pen}${p.cap ? `<span class="capb" title="Capitaine +${p.cap}">C</span>` : ""}${pcard({ ...p, owner_id: null, injured: 0 }, { size: "nano", slot: { gk: "GK", def: "DEF", mid: "MID", att: "ATT" }[line], eff: p.eff, jersey: lcol(S2.uid || "ghost"), capc: p.cap > 0 })}${p.adj > 0 ? `<span class="bolt" title="Boost +${p.adj}">⚡</span>` : ""}${out ? `<span class="usedtag out">${{ light: "🩹 blessé", serious: "🚑 blessé", red: "🟥 expulsé" }[out]}</span>` : used ? `<span class="usedtag">joué</span>` : ""}${sel ? `<span class="seltag">✓</span>` : ""}</div>`;
 }
 // Liens d'une équipe : tous les liens de la formation, ceux des joueurs engagés sont mis en valeur
 function liveLinks(S2, mirror, hi) {
@@ -1704,23 +1711,31 @@ function liveLinks(S2, mirror, hi) {
     const [ka, kb] = pair.split("-"), a = at(ka), b = at(kb); if (!a || !b) continue;
     const v = liveLinkV(a.p, b.p), col = v === 2 ? "#2fb344" : v === 1 ? "#f5a524" : "#8a93a8", on = hi.has(a.p.id) && hi.has(b.p.id) && v > 0;
     const x1 = mirror ? 100 - a.x : a.x, x2 = mirror ? 100 - b.x : b.x;
-    lines.push(`<line class="${on ? "on" : ""}" x1="${x1}" y1="${a.y}" x2="${x2}" y2="${b.y}" stroke="${col}" ${v === 0 ? 'stroke-opacity=".4"' : ""}/>`);
-    if (on) chips.push(`<span class="lkchip v${v}" style="left:${(x1 + x2) / 2}%;top:${(a.y + b.y) / 2}%">+${v}</span>`);
+    const q1 = lpos(x1, a.y), q2 = lpos(x2, b.y);
+    lines.push(`<line class="${on ? "on" : ""}" x1="${q1.l}" y1="${q1.t}" x2="${q2.l}" y2="${q2.t}" stroke="${col}" ${v === 0 ? 'stroke-opacity=".4"' : ""}/>`);
+    if (on) chips.push(`<span class="lkchip v${v}" style="left:${(q1.l + q2.l) / 2}%;top:${(q1.t + q2.t) / 2}%">+${v}</span>`);
   }
   return { svg: `<svg class="llk" viewBox="0 0 100 100" preserveAspectRatio="none">${lines.join("")}</svg>`, chips: chips.join("") };
 }
 // Coins du terrain : systèmes en haut, dés en bas (à gauche pour l'équipe de gauche, à droite pour l'autre)
-function liveCorner(P, k, meId) {
-  const id = P.ids[k], S2 = P.side[id], mine = id === meId, left = k === "a";
-  if (!S2 || id === "ghost") return "";
-  const pq = P.pend?.[0], over = P.stage === "done";
-  const sys = `<div class="lov ${left ? "tl" : "tr"}" title="${mine ? "1 changement de système par match ; glisse un joueur sur un autre pour les échanger" : ""}"><span class="lovl">Système${S2.formChanged ? " (changé)" : ""}</span>${Object.keys(FORMS).map((f) => `<button class="lchip ${f === S2.formation ? "on" : ""}" ${mine && !over && P.turn === meId && f !== S2.formation && !S2.formChanged ? `data-act="liveform" data-f="${f}"` : "disabled"}>${f}</button>`).join("")}</div>`;
+function liveSysHtml(P, k, meId, cls) {
+  const id = P.ids[k], S2 = P.side[id], mine = id === meId, over = P.stage === "done";
+  return `<div class="lov ${cls}" title="${mine ? "1 changement de système par match ; glisse un joueur sur un autre pour les échanger" : ""}"><span class="lovl">Système${S2.formChanged ? " (changé)" : ""}</span>${Object.keys(FORMS).map((f) => `<button class="lchip ${f === S2.formation ? "on" : ""}" ${mine && !over && P.turn === meId && f !== S2.formation && !S2.formChanged ? `data-act="liveform" data-f="${f}"` : "disabled"}>${f}</button>`).join("")}</div>`;
+}
+function liveDiceBtns(P, k, meId, short) {
+  const id = P.ids[k], S2 = P.side[id], mine = id === meId, left = k === "a", pq = P.pend?.[0], over = P.stage === "done";
   const opp = P.side[left ? P.ids.b : P.ids.a], d1 = S2.dice?.d1, d2 = S2.dice?.d2, oppPlayed = !!opp?.dice?.d1 || (left ? P.ids.b : P.ids.a) === "ghost";
-  const die = (w, d, ok, wait) => `<button class="lchip" ${mine && !over && !d && !pq && ok ? `data-act="liveroll" data-w="${w}"` : "disabled"} title="${w === 2 ? "Possible après le dé de l'adversaire" : "Utilisable à tout moment"}">🎲 Dé ${w} ${d ? "→ " + d.v : mine ? (ok ? "· dispo" : wait) : "· en réserve"}</button>`;
-  const dice = `<div class="lov ${left ? "bl" : "br"}">${die(1, d1, true, "")}${die(2, d2, oppPlayed, "· après le dé 1 adverse")}</div>`;
-  return sys + dice;
+  const die = (w, d, ok, wait) => `<button class="lchip" ${mine && !over && !d && !pq && ok ? `data-act="liveroll" data-w="${w}"` : "disabled"} title="${w === 2 ? "Possible après le dé de l'adversaire" : "Utilisable à tout moment"}">${short ? `<i>🎲</i><span>Dé ${w}</span><small>${d ? "→ " + d.v : ok ? "dispo" : "après adv."}</small>` : `🎲 Dé ${w} ${d ? "→ " + d.v : mine ? (ok ? "· dispo" : wait) : "· en réserve"}`}</button>`;
+  return [die(1, d1, true, ""), die(2, d2, oppPlayed, "· après le dé 1 adverse")];
+}
+function liveCorner(P, k, meId) {
+  const id = P.ids[k], S2 = P.side[id], left = k === "a";
+  if (!S2 || id === "ghost") return "";
+  const [d1b, d2b] = liveDiceBtns(P, k, meId, false);
+  return liveSysHtml(P, k, meId, left ? "tl" : "tr") + `<div class="lov ${left ? "bl" : "br"}">${d1b}${d2b}</div>`;
 }
 function livePitch(P, meId) {
+  LFLIP = !!meId && P.ids.b === meId;
   const hiFor = (id) => new Set(id === meId && LIVE.sel.length ? LIVE.sel : P.stage === "defense" && P.attacker === id ? P.cur.atk.ids : []);
   let svgs = "", chips = "", toks = "";
   [["a", false], ["b", true]].forEach(([k, mirror]) => {
@@ -1728,6 +1743,7 @@ function livePitch(P, meId) {
     svgs += L.svg; chips += L.chips;
     toks += liveTok(P, S2, sn.gk, "gk", 0, 1, mirror, mine) + ["def", "mid", "att"].map((line) => sn[line].map((p, i) => liveTok(P, S2, p, line, i, sn[line].length, mirror, mine)).join("")).join("");
   });
+  if (isMobile()) return `<div class="pitch livepitch vert">${pitchLinesV()}${svgs}${chips}${toks}</div>`;
   return `<div class="pitch livepitch">${pitchLines()}${svgs}${chips}${toks}${liveCorner(P, "a", meId)}${liveCorner(P, "b", meId)}</div>`;
 }
 // Panneau d'une équipe : calcul de l'attaque ou de la défense
@@ -1769,8 +1785,9 @@ function liveBanner(P) {
   const lt = last ? `<div class="lastt ${last.goal ? "g" : ""}">Dernier tour : ${nm(last.att)} ${names(last.a)} (${last.a.total}) contre ${nm(last.def)} ${names(last.d)} (${last.d.total}) → ${last.goal ? "⚽ BUT !" : "arrêt, pas de but"}</div>` : "";
   return `<div class="lbanner">${main}${lt}</div>`;
 }
-function liveCtl(P) {
+function liveCtl(P, split) {
   const me = UID(), S2 = P.side[me], role = liveRole(P), done = P.stage === "done";
+  if (done && split) return { main: `<p class="muted small">Ton match est terminé.</p><button class="ok" data-act="livequit">Quitter le match</button>`, sec: "" };
   if (done) return `<div class="lctl"><p class="muted small">Ton match est terminé.</p><div class="center" style="margin-top:8px"><button class="ok" data-act="livequit">Quitter le match</button></div></div>`;
   const parts = [];
   if (role === "att") {
@@ -1786,6 +1803,7 @@ function liveCtl(P) {
       <button class="ok" data-act="livedefend" ${LIVE.sel.length >= Math.min(Math.max(1, P.cur.atk.ids.length - 1), n) ? "" : "disabled"}>🛡️ Défendre</button>`
       : `<p><b>Plus aucun défenseur disponible.</b> Fais entrer un remplaçant, ou laisse passer l'attaque.</p><button data-act="livedefend">Laisser passer</button>`);
   } else parts.push(`<p class="muted">⏳ ${esc(P.side[P.turn].name)} est en train de jouer. Tu peux seulement lancer tes dés : remplacements, changements de poste ou de système, carte Boost et Staff attendent ton tour.</p>`);
+  const nMain = parts.length;
   // Choix en attente (dés) et dés du match
   const pq = P.pend?.[0];
   if (pq) {
@@ -1815,24 +1833,56 @@ function liveCtl(P) {
   if (S2.staff.some((c) => c.k !== "var")) parts.push(`<div class="lsec"><div class="small muted">Cartes Staff (jouée sur ta prochaine attaque ou défense) :</div>${S2.staff.filter((c) => c.k !== "var").map((c) => `<button class="lchip ${S2.playing?.k === c.k ? "on" : ""}" data-act="livestaff" data-k="${c.k}">🧢 ${esc(c.name)} <small>${esc(c.text)}</small></button>`).join("")}</div>`);
   let ctl = parts.join("");
   // Un choix lié à un dé est en attente : attaque / défense / passe sont bloquées jusqu'à sa résolution (tour par tour)
-  if (pq) ctl = ctl.replace(/<button class="ok" data-act="live(attack|defend)"/g, '<button class="ok" data-act="live$1" disabled').replace('data-act="livepass"', 'data-act="livepass" disabled');
+  const blk = (h) => (pq ? h.replace(/<button class="ok" data-act="live(attack|defend)"/g, '<button class="ok" data-act="live$1" disabled').replace('data-act="livepass"', 'data-act="livepass" disabled') : h);
+  if (split) { const k = nMain + (pq ? 1 : 0); return { main: blk(parts.slice(0, k).join("")), sec: parts.slice(k).join("") }; }
+  if (pq) ctl = blk(ctl);
   return `<div class="lctl mine">${ctl}</div>`;
 }
 // Remplaçants : bandeau sous le terrain, un banc de chaque côté (le tien est cliquable)
-function liveBench(P) {
+function liveBench(P, only) {
   if (P.stage === "done") return "";
-  const me = UID(), one = (k) => {
+  const me = UID(), mob = !!only, one = (k) => {
     const id = P.ids[k], S2 = P.side[id];
     if (!S2 || id === "ghost") return `<div class="lbside"><div class="small muted lbl">${esc(S2?.name || "Équipe fantôme")} — pas de remplaçants</div></div>`;
     const mine = id === me, inL = new Set([S2.lineup.gk, ...S2.lineup.def, ...S2.lineup.mid, ...S2.lineup.att]);
     const bench = S.G.pl.filter((p) => p.owner_id === id && p.injured <= 0 && !inL.has(p.id) && !S2.spent.includes(p.id)).sort((a, b) => POS_ORDER.indexOf(a.position) - POS_ORDER.indexOf(b.position) || b.rating - a.rating);
     const si = subInfo(P, S2), left = si.left, can = mine && si.ok && P.turn === me;
+    if (mob) return `<div class="lbside mine"><div class="small muted lbl">${mine ? `Remplaçants · ${left > 0 ? `${left} possible(s)` : "aucun possible"}${LIVE.sub ? " — touche le joueur à remplacer" : ""}` : esc(S2.name) + " — remplaçants"}</div><div class="benchrow">${bench.length ? bench.map((p) => `<div data-side="${k}" class="lc benchc ${mine && LIVE.sub === p.id ? "sel" : ""} ${can ? "elig" : "used"}" ${can ? `data-act="livebench" data-pid="${p.id}"` : ""}>${pcard(p, { size: "tiny", eff: p.rating })}</div>`).join("") : `<span class="muted small">Aucun remplaçant.</span>`}</div></div>`;
     return `<div class="lbside ${k === "b" ? "away" : ""} ${mine ? "mine" : ""}"><div class="small muted lbl">${esc(S2.name)} — remplaçants · ${left > 0 ? `${left} remplaçant(s) possible(s) · ${si.sess} session(s) restante(s)${mine ? " : glisse un remplaçant sur le joueur du terrain qu'il remplace (ou clique sur l'un puis sur l'autre)" : ""}` : "plus de remplacement possible"}</div>
       <div class="benchrow">${bench.length ? bench.map((p) => `<div data-side="${k}" class="lc benchc ${mine && LIVE.sub === p.id ? "sel" : ""} ${can ? "elig" : "used"}" ${can ? `data-act="livebench" data-pid="${p.id}" draggable="true"` : ""}>${pcard(p, { size: "tiny", eff: p.rating })}</div>`).join("") : `<span class="muted small">Aucun remplaçant disponible.</span>`}</div></div>`;
   };
+  if (only) return `<div class="lbench">${one(only)}</div>`;
   return `<div class="lbench">${one("a")}${one("b")}</div>`;
 }
+function liveHtmlMob(P, watching, mineKey) {
+  const me = UID(), k = mineKey || "a", ok = mineKey ? (mineKey === "a" ? "b" : "a") : "b", id = P.ids[k], oid = P.ids[ok];
+  const SH = LIVE.sheet, over = P.stage === "done", sec = (!watching && !over) ? liveCtl(P, true) : { main: "", sec: "" };
+  const last = P.turns[P.turns.length - 1], nm = (u) => esc(P.side[u].name);
+  const short = (u) => esc(P.side[u].name.length > 14 ? P.side[u].name.slice(0, 13) + "…" : P.side[u].name);
+  let ph;
+  if (over) ph = `🏁 Coup de sifflet final`;
+  else if (P.stage === "attack") ph = `🗡️ Attaque : <b>${short(P.attacker)}</b>`;
+  else ph = `🛡️ Défense : <b>${short(P.turn)}</b> · attaque adverse <b class="gold">${P.cur.atk.total}</b>`;
+  const lt = last ? `<span class="${last.goal ? "g" : ""}">${last.a.total}–${last.d.total} ${last.goal ? "⚽" : "🧤"}</span>` : "";
+  const hasSec = sec.sec && sec.sec.replace(/<[^>]+>/g, "").trim();
+  const dice = !watching && P.side[me] ? liveDiceBtns(P, k, me, true) : ["", ""];
+  const sys = !watching && P.side[me] ? liveSysHtml(P, k, me, "") : "";
+  const bar = watching ? `<div class="mwatch">👀 Spectateur${P.stage === "done" ? "" : P.spec?.[me] ? " · bonus offert" : " · touche un titulaire pour lui offrir +1"} <button class="ghost" data-act="livequit">Quitter</button></div>` : "";
+  const btn = (s, ico, t, dot) => `<button class="mub ${SH === s ? "on" : ""}" data-act="livesheet" data-s="${s}"><i>${ico}</i><span>${t}</span>${dot ? `<em></em>` : ""}</button>`;
+  const sheets = { sys: `<h4>⚙️ Système</h4>${sys}`, cards: `<h4>🎴 Cartes &amp; bonus</h4><div class="lctl mine">${sec.sec || `<p class="muted small">Aucune carte disponible.</p>`}</div>`, det: `<h4>📊 Détails</h4>${livePanel(P, P.ids.a, watching ? null : me)}${livePanel(P, P.ids.b, watching ? null : me)}${liveBanner(P)}`, opp: `<h4>👁 Banc adverse</h4>${liveBench(P, ok)}`, dice: "" };
+  const sheet = SH && sheets[SH] ? `<div class="msback" data-act="livesheet" data-s=""></div><div class="mlsheet">${sheets[SH]}<button class="ghost" data-act="livesheet" data-s="">Fermer</button></div>` : "";
+  return `<div class="mv live mlive">${bar}
+    <div class="mlscore"><div class="tm" style="border-color:${esc(lcol(P.ids.a))}"><span class="dot" style="background:${esc(lcol(P.ids.a))}"></span><div><div class="nm">${short(P.ids.a)}</div><small>${esc(P.side[P.ids.a].formation)}</small></div></div>
+      <div class="big">${P.goals.a} – ${P.goals.b}</div>
+      <div class="tm r" style="border-color:${esc(lcol(P.ids.b))}"><div><div class="nm">${short(P.ids.b)}</div><small>${esc(P.side[P.ids.b].formation)}</small></div><span class="dot" style="background:${esc(lcol(P.ids.b))}"></span></div></div>
+    <div class="mlph"><span>${ph}</span>${lt}<button class="mub mini" data-act="livemid" title="Duel des milieux">⚔️</button></div>
+    ${livePitch(P, watching ? null : me)}
+    ${over ? "" : liveBench(P, k)}
+    <div class="mlmain">${watching ? "" : sec.main}</div>
+    <div class="mlutil">${dice[0]}${dice[1]}${btn("sys", "⚙️", "Système")}${btn("cards", "🎴", "Cartes", hasSec)}${btn("det", "📊", "Détails")}${btn("opp", "👁", "Adverse")}</div>${sheet}</div>`;
+}
 function liveHtml(P) {
+  if (isMobile() && S.G.game.state.live.pairs) { const me0 = UID(); return liveHtmlMob(P, P.ids.a !== me0 && P.ids.b !== me0, P.ids.a === me0 ? "a" : P.ids.b === me0 ? "b" : null); }
   const me = UID(), mineKey = P.ids.a === me ? "a" : P.ids.b === me ? "b" : null, watching = mineKey === null;
   const myId = watching ? P.ids.a : me, oppId = P.ids[mineKey === "a" || watching ? "b" : "a"];
   const pairs = S.G.game.state.live.pairs;
@@ -2569,6 +2619,7 @@ const A = {
   minicancel: (el) => run(async () => { await api({ action: "mini_cancel", gameId: S.G.game.id, offerId: el.dataset.id }); await loadGame(S.G.game.id); }),
   livequit: () => { V.liveHide = true; renderLive(); render(); },
   livereturn: () => { V.liveHide = false; renderLive(); },
+  livesheet: (el) => { LIVE.sheet = el?.dataset?.s || ""; V.liveCache = ""; renderLive(); },
   livemid: () => { const P = liveMine() || liveWatch(); if (liveOk(P)) showMidDuel(P); },
   livecard: (el) => {
     const P = liveMine(); if (!liveOk(P) || P.stage === "done") return;
@@ -2695,6 +2746,7 @@ function onClick(e) {
   const el = e.target.closest("[data-act]");
   if (!el || el.tagName === "INPUT") return;
   if (el.tagName === "A") e.preventDefault();
+  if (LIVE.sheet && /^live/.test(el.dataset.act) && el.dataset.act !== "livesheet" && el.dataset.act !== "livemid") LIVE.sheet = "";
   A[el.dataset.act]?.(el);
 }
 $app.addEventListener("click", onClick);
