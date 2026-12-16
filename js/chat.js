@@ -13,7 +13,7 @@ export function createChat({ sb, esc, getUid }) {
   const W = () => (ui.big ? 560 : 360), H = () => (ui.big ? 640 : 440);
   const clamp = () => {
     const w = elWin.offsetWidth || W(), h = elWin.offsetHeight || H();
-    if (ui.x == null) { ui.x = window.innerWidth - w - 20; ui.y = window.innerHeight - h - 20; }
+    if (ui.x == null) { ui.x = window.innerWidth - w - 20; ui.y = window.innerHeight - h - (window.innerWidth > 900 ? 100 : 20); }
     ui.x = Math.max(0, Math.min(ui.x, window.innerWidth - Math.min(w, 120)));
     ui.y = Math.max(0, Math.min(ui.y, window.innerHeight - 44));
     elWin.style.left = ui.x + "px"; elWin.style.top = ui.y + "px";
