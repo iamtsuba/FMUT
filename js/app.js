@@ -981,12 +981,13 @@ function renderDrafter() {
       <div class="orderstrip">${strip}</div></div>
       <div style="text-align:right">${myTurn ? `<b class="ok" style="font-size:22px">👉 À toi de choisir !</b>` : `Au tour de <b>${esc(gpOf(cur)?.club_name)}</b> (${jLabel(cur)})`}<br>
       <button class="ghost" data-act="draftclose">Réduire</button> ${hostForce() ? hostForce() : ""}</div></div>
-    <div class="mdl-body"><div class="mdl-left"><div class="row sp"><h3>Pool ${d.pool + 1} — ${poolAll.length} carte(s) restante(s)</h3>${posFilter()}</div>
+    <div class="dtabs"><button data-act="dtab" data-t="pool" class="${S.view.dtab !== "squad" ? "on" : ""}">🃏 Pool</button><button data-act="dtab" data-t="squad" class="${S.view.dtab === "squad" ? "on" : ""}">👥 Mon effectif ${mine.length}/${SQUAD_SIZE}</button></div>
+    <div class="mdl-body ${S.view.dtab === "squad" ? "dt-squad" : "dt-pool"}"><div class="mdl-left"><div class="row sp"><h3>Pool ${d.pool + 1} — ${poolAll.length} carte(s) restante(s)</h3>${posFilter()}</div>
       <div class="cards pool" style="margin-top:10px">${pool.map((p) => { const legal = okCard(p) || !anyLegal; return pcard(p, { size: psize, click: myTurn && legal, act: "pick", data: { id: p.id }, sel: S.view.draftSel === p.id, dim: !legal || !myTurn, sub: `${value(p.rating)} M€` }); }).join("") || `<p class="muted">Aucune carte.</p>`}</div></div>
       <div class="mdl-right"><h3 style="margin:0 0 4px">Mon effectif <span class="${mine.length >= SQUAD_SIZE ? "ok" : ""}">${mine.length}/${SQUAD_SIZE}</span></h3>
         ${missing ? `<p class="small" style="color:var(--gold)">Il te manque encore ${missing} joueur(s) pour respecter les minimums.</p>` : `<p class="small ok">Minimums respectés ✔</p>`}
         ${["GK", "DEF", "MID", "ATT"].map((pos) => { const list = mine.filter((x) => x.position === pos).sort((a, b) => b.rating - a.rating); const k = MINS[pos]; const cn = list.length + Math.max(0, k - list.length); const ov = cn > 4 ? Math.ceil((100 * cn - 440) / (cn - 1)) : 0; return `<div class="mline"><div class="lbl">${POS_LABEL[pos]} <span class="pill ${list.length >= k ? "ok" : "wait"}">${list.length} / min ${k}</span></div>
-          <div class="cards stack" style="--ov:${ov}px">${list.map((p) => pcard(p, { size: "mini" })).join("")}${Array.from({ length: Math.max(0, k - list.length) }, () => `<div class="empty mini">?</div>`).join("")}</div></div>`; }).join("")}
+          <div class="cards stack" style="--ov:${ov}px">${list.map((p) => pcard(p, { size: isMobile() ? psize : "mini" })).join("")}${Array.from({ length: Math.max(0, k - list.length) }, () => `<div class="empty ${isMobile() ? psize : "mini"}">?</div>`).join("")}</div></div>`; }).join("")}
       </div></div>
     ${selP ? `<div class="confirm"><div style="display:flex;gap:16px;align-items:center">${pcard(selP, { size: "tiny" })}<div><b style="font-size:18px">${esc(selP.name)}</b><br><span class="muted">${POS_LABEL[selP.position].slice(0, -1)} · note ${selP.rating}</span></div></div>
       <div class="row"><button class="ghost" data-act="draftcancel">Annuler</button><button class="ok" data-act="pick" data-id="${selP.id}">Confirmer le choix</button></div></div>` : ""}</div>`;
@@ -2732,6 +2733,7 @@ const A = {
   marketbuy: (el) => run(async () => { await api({ action: "market_buy", gameId: S.G.game.id, listingId: el.dataset.id }); toast("Achat effectué ✓"); await loadGame(S.G.game.id); }),
   marketdone: () => run(async () => { await api({ action: "market_done", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
   captain: (el) => { S.ui.captain = el.dataset.id; render(); },
+  dtab: (el) => { S.view.dtab = el.dataset.t; render(); },
   draftopen: () => { S.view.draftOpen = true; render(); },
   draftclose: () => { S.view.draftOpen = false; render(); },
   draftsel: (el) => { S.view.draftSel = el.dataset.id; render(); },
