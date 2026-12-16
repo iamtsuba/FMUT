@@ -1305,7 +1305,12 @@ function loanBox() {
   return form + incB + outB + (act.length ? loanActive(act) : "");
 }
 function loanActive(list) {
-  return `<div class="card"><h2>Prêts en cours</h2>${list.map((l) => `<div class="offer"><div><b>${esc(l.name)}</b> · ${esc(clubName(l.owner))} → ${esc(clubName(l.borrower))} · ${loanKindText(l)}</div></div>`).join("")}</div>`;
+  const tile = (l) => {
+    const p = S.G.pl.find((x) => x.id === l.pid) || { id: l.pid, name: l.name, position: l.position, rating: "?" }, lent = l.owner === UID();
+    const lbl = l.kind === "none" ? "Prêt" : `${l.kind === "option" ? "Option" : "Obligation"} ${l.price}M`;
+    return `<div class="lnt ${lent ? "lent" : "borrowed"}"><div class="lwrap ${lent ? "lent" : "borrowed"}">${pcard(p, { size: "tiny" })}<span class="loanband">${lbl}</span></div><div class="lnclub">${lent ? "→ " + esc(clubName(l.borrower)) : "← " + esc(clubName(l.owner))}</div></div>`;
+  };
+  return `<div class="card lnact"><h2>Prêts en cours</h2><div class="lngrid">${list.map(tile).join("")}</div></div>`;
 }
 const MK = { sale: ["sale", "Vente"], option: ["option", "Prêt avec option"], oblig: ["oblig", "Prêt avec obligation"], none: ["simple", "Prêt simple"] };
 const mkLabel = (k, price) => (k === "sale" ? `${M(price)} M€` : k === "option" ? `Prêt · option ${price} M€` : k === "oblig" ? `Prêt · obligation ${price} M€` : "Prêt simple");

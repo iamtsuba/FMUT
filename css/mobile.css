@@ -576,3 +576,15 @@ body.mob .chatbtns [data-c=size] { display: none; }
 html body .pop.minipop .pophead button { display: none; }
 html body .pop.minipop .popfoot { display: flex; justify-content: center; flex: none; padding: 8px 0 2px; border-top: 1px solid #243a66; background: inherit; }
 html body .pop.minipop .popfoot button { min-width: 160px; min-height: 42px; }
+
+/* Accueil Mercato : prêts en cours en cartes, écran sans scroll */
+html body .lngrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+html body .lnt { max-width: none; min-width: 0; }
+html body .lnt .lwrap { width: 100%; }
+html body .lnt .lwrap .pcard { width: 100% !important; height: auto !important; aspect-ratio: 0.72; }
+html body .lnt .lwrap .loanband { font-size: 6px; padding: 2px 0; letter-spacing: 0; }
+html body .lnt .lnclub { font-size: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+html body .lnact { padding: 8px 10px; }
+html body .lnact h2 { font-size: 14px; margin: 0 0 6px; }
+html body .actbar .mkbtn, html body .actbar button { font-size: 12px !important; padding: 6px 8px !important; min-height: 34px !important; line-height: 1.15; }
+html body .actbar .ok { flex: 0 0 auto; max-width: 42%; }
