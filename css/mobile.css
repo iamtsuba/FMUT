@@ -588,3 +588,6 @@ html body .lnact { padding: 8px 10px; }
 html body .lnact h2 { font-size: 14px; margin: 0 0 6px; }
 html body .actbar .mkbtn, html body .actbar button { font-size: 12px !important; padding: 6px 8px !important; min-height: 34px !important; line-height: 1.15; }
 html body .actbar .ok { flex: 0 0 auto; max-width: 42%; }
+
+/* Feuille « Adverse » : cartes plus petites pour voir 5 défenseurs d'un coup */
+html body .mlsheet .lc { --ch: clamp(44px, 12.5vw, 56px); }
