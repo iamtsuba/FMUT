@@ -571,3 +571,8 @@ body.mob .lside .bcard { padding-top: 8px; padding-bottom: 8px; }
 /* Chat : fenêtre centrée (popup) */
 html body.mob .chatwin { left: 8px !important; right: 8px !important; top: 50% !important; transform: translateY(-50%); width: auto !important; height: calc(100dvh - 170px) !important; max-height: calc(100dvh - 170px); max-width: none; border-radius: 16px; box-shadow: 0 10px 40px #000c; }
 body.mob .chatbtns [data-c=size] { display: none; }
+
+/* Mercato / Mini-Mercato : bouton Fermer en bas, centré */
+html body .pop.minipop .pophead button { display: none; }
+html body .pop.minipop .popfoot { display: flex; justify-content: center; flex: none; padding: 8px 0 2px; border-top: 1px solid #243a66; background: inherit; }
+html body .pop.minipop .popfoot button { min-width: 160px; min-height: 42px; }

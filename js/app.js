@@ -761,7 +761,7 @@ function popupBox() {
   else if (k === "mini") { const ph = S.G.game.phase; if (ph !== "mini" && ph !== "mercato") { S.view.popup = null; return ""; } title = ph === "mercato" ? "🤝 Mercato" : "🤝 Mini-Mercato"; body = miniBoard(); }
   else if (k === "loans") { title = "🤝 Prêts de joueurs"; body = loanBox(); }
   else if (k === "recap") { const r = recapAvail(); title = r ? `🧾 Résultat de ${r.lbl}` : "Résultat"; body = r ? (r.lines.length ? r.lines.map((l) => `<div class="rl">• ${esc(l)}</div>`).join("") : `<div class="muted">Aucun changement.</div>`) : ""; }
-  return `<div class="popback" data-act="popclose"><div class="pop ${k === "formation" ? "wide" : k === "rules" ? "rules" : k === "mini" ? "minipop" : ""}" data-act="noop"><div class="row sp pophead"><h2>${title}</h2><button class="ghost" data-act="popclose">✕ Fermer</button></div><div class="popbody">${body}</div></div></div>`;
+  return `<div class="popback" data-act="popclose"><div class="pop ${k === "formation" ? "wide" : k === "rules" ? "rules" : k === "mini" ? "minipop" : ""}" data-act="noop"><div class="row sp pophead"><h2>${title}</h2><button class="ghost" data-act="popclose">✕ Fermer</button></div><div class="popbody">${body}</div>${k === "mini" ? `<div class="center popfoot"><button class="ghost" data-act="popclose">Fermer</button></div>` : ""}</div></div>`;
 }
 
 function gameView() {
