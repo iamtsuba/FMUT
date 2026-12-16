@@ -591,3 +591,34 @@ html body .actbar .ok { flex: 0 0 auto; max-width: 42%; }
 
 /* Feuille « Adverse » : cartes plus petites pour voir 5 défenseurs d'un coup */
 html body .mlsheet .lc { --ch: clamp(44px, 12.5vw, 56px); }
+
+/* Draft mobile : tout visible sans scroll de page (pool défilable, effectif compact, confirmation en bas) */
+html body #drafter .mdl { height: 100%; }
+html body .mdl-head { padding: 6px 10px; gap: 4px; flex: none; }
+html body .mdl-head h2 { font-size: 14px !important; }
+html body .mdl-head .orderstrip { display: flex; gap: 4px; overflow-x: auto; margin: 3px 0 0; }
+html body .mdl-head .orderstrip span { font-size: 10px; padding: 2px 6px; white-space: nowrap; }
+html body .mdl-head > div[style*="text-align:right"] { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; line-height: 1.2; }
+html body .mdl-head > div[style*="text-align:right"] b.ok { font-size: 15px !important; }
+html body .mdl-head > div[style*="text-align:right"] br { display: none; }
+html body .mdl-head button { min-height: 30px; padding: 3px 8px; font-size: 12px; }
+html body .mdl-body { overflow: hidden; display: flex; flex-direction: column; flex: 1; min-height: 0; }
+html body .mdl-left { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 6px 8px; display: flex; flex-direction: column; }
+html body .mdl-left > .row.sp { flex-wrap: wrap; gap: 4px; flex: none; }
+html body .mdl-left h3 { font-size: 11px; margin: 0; }
+html body .mdl-left .row.sp button, html body .mdl-left .row.sp .chip { font-size: 11px; padding: 3px 8px; min-height: 26px; }
+html body .mdl .cards.pool { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-top: 6px !important; flex: none; }
+html body .mdl .cards.pool .pcard { font-size: 7px; min-height: 0; }
+html body .mdl-right { flex: none; max-height: 34%; overflow: auto; padding: 4px 8px; border-left: 0; border-top: 1px solid var(--line); }
+html body .mdl-right h3 { font-size: 12px; display: inline; }
+html body .mdl-right p.small { display: inline; font-size: 10px; margin: 0 0 0 6px; }
+html body .mdl-right > div { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
+html body .mdl-right .cards.stack { flex-wrap: wrap; gap: 2px; --ov: 2px !important; }
+html body .mdl-right .pcard.mini, html body .mdl-right .empty.mini { width: 30px !important; height: 42px !important; font-size: 4px; margin: 0 !important; }
+html body .mdl .confirm { flex: none; padding: 6px 10px; }
+html body .mdl-head > div:first-child { min-width: 0; max-width: 100%; }
+html body .mdl-head h2 { white-space: normal; text-align: left; margin: 0; }
+html body .mdl-head { align-items: stretch; text-align: left; }
+html body .mdl-right > div > *:not(.cards) { font-size: 11px !important; margin: 0; white-space: nowrap; }
+html body .mdl-right > div > .pill, html body .mdl-right > div > span { padding: 2px 6px; }
+html body .mdl-right .cards.stack { flex: 1; min-width: 0; }
