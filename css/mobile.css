@@ -638,3 +638,8 @@ html body .mdl-right > div > *:not(.cards) { display: inline-block; margin-right
 html body .mdl-right .cards.stack { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-top: 4px; }
 html body .mdl-right .cards.stack .pcard, html body .mdl-right .cards.stack .empty { width: 100% !important; height: auto !important; aspect-ratio: 0.72; font-size: 7px; margin: 0 !important; min-height: 0; }
 html body .mdl-right .cards.stack .empty { border: 2px dashed #34466f; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+
+/* Zoom plein écran (appui long) sur une carte de la draft */
+#pzoom { position: fixed; inset: 0; z-index: 400; background: #02050de6; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+#pzoom .pcard { box-shadow: 0 0 40px #000; }
+html body #drafter .pcard { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }

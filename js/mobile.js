@@ -75,3 +75,33 @@ export function mobileSync(o) {
   if (sh._h !== sHtml) { sh.innerHTML = sHtml; sh._h = sHtml; }
   paint();
 }
+
+// Draft mobile : appui long sur une carte (Pool / Mon effectif) = joueur affiché en grand, plein écran
+(() => {
+  let timer = null, zoomed = false, lastLong = 0, sx = 0, sy = 0;
+  const hide = () => { document.getElementById("pzoom")?.remove(); zoomed = false; };
+  const cancel = () => { clearTimeout(timer); timer = null; };
+  document.addEventListener("touchstart", (e) => {
+    if (!MQ.matches) return;
+    const c = e.target.closest?.("#drafter .pcard");
+    if (!c || e.touches.length !== 1) return;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    cancel();
+    timer = setTimeout(() => {
+      timer = null; zoomed = true; lastLong = Date.now();
+      const w = Math.min(window.innerWidth * 0.8, (window.innerHeight * 0.8) * 0.72, 380);
+      const el = document.createElement("div");
+      el.id = "pzoom";
+      const cl = c.cloneNode(true);
+      cl.removeAttribute("data-act"); cl.classList.remove("sel", "dim");
+      cl.style.cssText = `width:${w}px;height:${w / 0.72}px;font-size:${w * 0.1}px;margin:0;transform:none;`;
+      el.appendChild(cl);
+      document.body.appendChild(el);
+      try { navigator.vibrate?.(15); } catch {}
+    }, 420);
+  }, { passive: true });
+  document.addEventListener("touchmove", (e) => { if (timer && Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 10) cancel(); }, { passive: true });
+  for (const t of ["touchend", "touchcancel"]) document.addEventListener(t, () => { cancel(); if (zoomed) setTimeout(hide, 60); }, { passive: true });
+  document.addEventListener("click", (e) => { if (Date.now() - lastLong < 500) { e.stopPropagation(); e.preventDefault(); } }, true);
+  document.addEventListener("contextmenu", (e) => { if (MQ.matches && e.target.closest?.("#drafter .pcard")) e.preventDefault(); });
+})();
