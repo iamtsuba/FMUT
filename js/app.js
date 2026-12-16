@@ -471,7 +471,8 @@ function render() {
   renderDrafter();
   renderLive();
   centerActbar();
-  try { const mg = me?.(); mobileSync({ inGame: !!(m && S.G && S.G.game.id === m[1] && S.G.game.phase !== "lobby"), tab: S.view.tab, club: mg ? esc(mg.club_name) : "", color: mg?.color, budget: mg ? M(mg.budget) : "", openForm: () => A.openform(), openGSet: () => { S.view.popup = "gset"; render(); } }); } catch {}
+  if (!m) { try { mobileSync({ inGame: false }); } catch {} }
+  try { const mg = m ? me?.() : null; mobileSync({ inGame: !!(m && S.G && S.G.game.id === m[1] && S.G.game.phase !== "lobby"), tab: S.view.tab, club: mg ? esc(mg.club_name) : "", color: mg?.color, budget: mg ? M(mg.budget) : "", openForm: () => A.openform(), openGSet: () => { S.view.popup = "gset"; render(); } }); } catch {}
   document.querySelectorAll(".mscroll").forEach((e, i) => { if (ms0[i]) e.scrollTop = ms0[i]; });
   if (pst) { const pb = document.querySelector(".popbody"); if (pb) pb.scrollTop = pst; }
   if (pq0) { const q = document.getElementById("rulesq"); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
@@ -2936,8 +2937,8 @@ async function route() {
   if (!S.session) { S.pseudo = undefined; return render(); }
   loadProfile();
   const m = location.hash.match(/^#\/game\/(.+)$/);
-  if (m) await loadGame(m[1]);
-  else { unsubscribe(); S.G = null; S.home = null; render(); await loadHome(); loadRooms(); }
+  if (m) { if (!S.G || S.G.game.id !== m[1]) S.view.tab = "play"; await loadGame(m[1]); }
+  else { S.view.tab = "play"; unsubscribe(); S.G = null; S.home = null; render(); await loadHome(); loadRooms(); }
 }
 window.addEventListener("hashchange", route);
 initI18n();
