@@ -690,3 +690,12 @@ html body .pop.mpop .popfoot button { min-width: 160px; min-height: 42px; }
 .strow b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .strow .mdot { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 3px solid #5b6a94; box-sizing: content-box; }
 .strow .mdot.ok { border-color: #22c55e; } .strow .mdot.wait { border-color: #f59e0b; }
+
+/* Formation mobile : remplaçants = même taille que les joueurs du terrain */
+html body .fm3 .bench { --ch: clamp(48px, 14.5vw, 64px); --cw: calc(var(--ch) * .72); }
+html body .fm3 .bench .cards { grid-template-columns: repeat(auto-fill, var(--cw)); gap: 6px; justify-content: start; }
+html body .fm3 .bench .cards .pcard.tiny { width: var(--cw) !important; height: var(--ch) !important; aspect-ratio: auto; font-size: calc(var(--ch) / 12); padding: 0 !important; }
+html body .fm3 .bench .cards .pcard.tiny .face > svg, html body .fm3 .bench .cards .pcard.tiny .fin, html body .fm3 .bench .cards .pcard.tiny .sub { display: none !important; }
+html body .fm3 .bench .cards .pcard.tiny .face { gap: .35em; justify-content: center; }
+html body .fm3 .bench .cards .pcard.tiny .flag, html body .fm3 .bench .cards .pcard.tiny .club, html body .fm3 .bench .cards .pcard.tiny img.club.logo { width: 2.9em; height: 2.9em; }
+html body .fm3 .pcard { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }

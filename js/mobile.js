@@ -83,7 +83,7 @@ export function mobileSync(o) {
   const cancel = () => { clearTimeout(timer); timer = null; };
   document.addEventListener("touchstart", (e) => {
     if (!MQ.matches) return;
-    const c = e.target.closest?.("#drafter .pcard");
+    const c = e.target.closest?.("#drafter .pcard, .fm3 .pcard");
     if (!c || e.touches.length !== 1) return;
     sx = e.touches[0].clientX; sy = e.touches[0].clientY;
     cancel();
@@ -103,5 +103,5 @@ export function mobileSync(o) {
   document.addEventListener("touchmove", (e) => { if (timer && Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 10) cancel(); }, { passive: true });
   for (const t of ["touchend", "touchcancel"]) document.addEventListener(t, () => { cancel(); if (zoomed) setTimeout(hide, 60); }, { passive: true });
   document.addEventListener("click", (e) => { if (Date.now() - lastLong < 500) { e.stopPropagation(); e.preventDefault(); } }, true);
-  document.addEventListener("contextmenu", (e) => { if (MQ.matches && e.target.closest?.("#drafter .pcard")) e.preventDefault(); });
+  document.addEventListener("contextmenu", (e) => { if (MQ.matches && e.target.closest?.("#drafter .pcard, .fm3 .pcard")) e.preventDefault(); });
 })();
