@@ -79,11 +79,12 @@ export function mobileSync(o) {
 // Draft mobile : appui long sur une carte (Pool / Mon effectif) = joueur affiché en grand, plein écran
 (() => {
   let timer = null, zoomed = false, lastLong = 0, sx = 0, sy = 0;
+  const zoomable = (t) => { const c = t.closest?.(".pcard"); return c && !c.closest(".mlive, .livepitch, .acpc, #pzoom") ? c : null; };
   const hide = () => { document.getElementById("pzoom")?.remove(); zoomed = false; };
   const cancel = () => { clearTimeout(timer); timer = null; };
   document.addEventListener("touchstart", (e) => {
     if (!MQ.matches) return;
-    const c = e.target.closest?.("#drafter .pcard, .fm3 .pcard");
+    const c = zoomable(e.target);
     if (!c || e.touches.length !== 1) return;
     sx = e.touches[0].clientX; sy = e.touches[0].clientY;
     cancel();
@@ -103,5 +104,5 @@ export function mobileSync(o) {
   document.addEventListener("touchmove", (e) => { if (timer && Math.hypot(e.touches[0].clientX - sx, e.touches[0].clientY - sy) > 10) cancel(); }, { passive: true });
   for (const t of ["touchend", "touchcancel"]) document.addEventListener(t, () => { cancel(); if (zoomed) setTimeout(hide, 60); }, { passive: true });
   document.addEventListener("click", (e) => { if (Date.now() - lastLong < 500) { e.stopPropagation(); e.preventDefault(); } }, true);
-  document.addEventListener("contextmenu", (e) => { if (MQ.matches && e.target.closest?.("#drafter .pcard, .fm3 .pcard")) e.preventDefault(); });
+  document.addEventListener("contextmenu", (e) => { if (MQ.matches && zoomable(e.target)) e.preventDefault(); });
 })();
