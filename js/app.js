@@ -448,7 +448,7 @@ function render() {
   const user = S.session?.user;
   document.getElementById("topright").innerHTML = user ? `<a href="#/"><button class="iconbtn" title="Accueil">🏠</button></a><button class="iconbtn" data-act="setopen" title="Paramètres">⚙️</button>` : langToggle();
   const sp = document.getElementById("setpop");
-  const spHtml = !user ? "" : S.pseudo === "" ? pseudoPop() : S.view.jp ? joinPop() : S.view.admin ? adminPop() : S.view.set ? settingsPop() : S.view.popup === "guide" && S.G && /^#\/game\//.test(location.hash) ? guidePop() : S.view.popup === "steps" && S.G && /^#\/game\//.test(location.hash) ? stepsPop() : S.view.popup === "gset" && S.G && /^#\/game\//.test(location.hash) ? gsetPop() : S.view.popup === "rules" && S.G && /^#\/game\//.test(location.hash) ? `<div class="popback" data-act="popclose"><div class="pop rules" data-act="noop"><div class="row sp pophead"><h2>📖 Règles du jeu</h2><button class="ghost" data-act="popclose">✕ Fermer</button></div><div class="popbody">${rulesBody()}</div></div></div>` : "";
+  const spHtml = !user ? "" : S.pseudo === "" ? pseudoPop() : S.view.jp ? joinPop() : S.view.admin ? adminPop() : S.view.set ? settingsPop() : S.view.popup === "guide" && S.G && /^#\/game\//.test(location.hash) ? guidePop() : S.view.popup === "steps" && S.G && /^#\/game\//.test(location.hash) ? stepsPop() : S.view.popup === "stat" && S.G && /^#\/game\//.test(location.hash) ? statPop() : S.view.popup === "bud" && S.G && /^#\/game\//.test(location.hash) ? mpop("budp", "💰 Budget", budgetPanel()) : S.view.popup === "steps" && false ? "" : S.view.popup === "gset" && S.G && /^#\/game\//.test(location.hash) ? gsetPop() : S.view.popup === "rules" && S.G && /^#\/game\//.test(location.hash) ? `<div class="popback" data-act="popclose"><div class="pop rules" data-act="noop"><div class="row sp pophead"><h2>📖 Règles du jeu</h2><button class="ghost" data-act="popclose">✕ Fermer</button></div><div class="popbody">${rulesBody()}</div></div></div>` : "";
   if (sp._h !== spHtml) { sp.innerHTML = spHtml; sp._h = spHtml; if (spHtml && (S.pseudo === "" || S.view.jp)) setTimeout(() => document.getElementById(S.pseudo === "" ? "ps-in" : "jp-club")?.focus(), 0); }
   let rb = document.getElementById("rulesbtn");
   if (!rb) { rb = document.createElement("button"); rb.id = "rulesbtn"; rb.title = "Règles du jeu"; rb.textContent = "📖"; rb.dataset.act = "setrules"; rb.addEventListener("click", onClick); document.body.appendChild(rb); }
@@ -866,29 +866,37 @@ function waitBar() {
 // Mobile : [numéro d'étape] [⏳ pastilles des managers] [⏩ forcer]
 function stepIdx() { const { game } = S.G; return game.phase === "finished" ? STEPS.length - 1 : Math.max(0, STEPS.findIndex(([k]) => k === (game.phase === "mini" ? "match" : game.phase))); }
 function mobTopBar() {
-  const { game } = S.G, w = waitInfo(), g = me();
-  const host = game.host_id === UID();
-  const wait = w ? `<span class="mhg">⏳</span>${w.items.map(({ u, ok }) => `<span class="mdot ${ok ? "ok" : "wait"}" style="background:${esc(gpOf(u)?.color)}" title="${esc(gpOf(u)?.club_name)}"></span>`).join("")}${w.canBack ? `<button class="mback" data-act="unready" title="Modifier mes choix">✏️</button>` : ""}` : "";
+  const { game, gps } = S.G, w = waitInfo(), g = me();
+  const items = w ? w.items : gps.map((x) => ({ u: x.user_id, ok: null }));
+  const dots = items.map(({ u, ok }) => `<span class="mdot ${ok === true ? "ok" : ok === false ? "wait" : ""}" style="background:${esc(gpOf(u)?.color)}"></span>`).join("");
   return `<div class="mhead">
     <a class="mb" href="#/" title="Accueil">🏠</a>
     <div class="mlogo"><img src="img/icon.svg" alt="FMUT"></div>
     <button class="mb" data-act="setopen" title="Paramètres">⚙️</button>
-    <button class="mb mbud" data-act="tab" data-tab="budget" title="Budget">${g ? M(g.budget) : ""}<br>M€</button>
-    <div class="mpan mclubp"><span class="dot" style="background:${esc(g?.color)}"></span><b>${esc(g?.club_name)}</b></div>
-    <button class="mb" data-act="guidepop" title="Message de la phase">⚽</button>
-    <button class="mb mstep" data-act="stepspop" title="Étapes de la partie"><span>${stepIdx() + 1}</span></button>
-    <div class="mpan mwait" ${w ? `title="${esc(tr(w.label))}"` : ""}>${wait}${w && host ? `<button class="mfs" data-act="force" title="Forcer la suite (hôte)" aria-label="Forcer la suite">⏩</button>` : ""}</div>
-    <button class="mb mchat" data-m="chat" title="Chat" aria-label="Chat">💬<b class="mchatb" hidden></b></button>
+    <div class="mrow2">
+      <button class="mb mstep" data-act="stepspop" title="Étapes de la partie"><span>${stepIdx() + 1}</span></button>
+      <button class="mb mbud" data-act="budpop" title="Budget">${g ? M(g.budget) : ""}<br>M€</button>
+      <button class="mb mdots ${items.length > 4 ? "d3" : ""}" data-act="statpop" title="Managers">${dots}</button>
+      <button class="mb" data-act="guidepop" title="Message de la phase">⚽</button>
+      <button class="mb mchat" data-m="chat" title="Chat" aria-label="Chat">💬<b class="mchatb" hidden></b></button>
+    </div>
   </div>`;
+}
+const mpop = (cls, title, body) => `<div class="popback" data-act="popclose"><div class="pop setpop mpop ${cls}" data-act="noop"><div class="row sp pophead"><h2>${title}</h2><button class="ghost" data-act="popclose">✕ Fermer</button></div><div class="popbody">${body}</div><div class="center popfoot"><button class="ghost" data-act="popclose">Fermer</button></div></div></div>`;
+function statPop() {
+  const { game } = S.G, w = waitInfo(), host = game.host_id === UID();
+  const rows = S.G.gps.map((x) => { const it = w?.items.find((i) => i.u === x.user_id), ok = it ? it.ok : null;
+    return `<div class="strow"><span class="mdot ${ok === true ? "ok" : ok === false ? "wait" : ""}" style="background:${esc(x.color)}"></span><b>${esc(x.club_name)}</b><span class="muted small">${ok === true ? "✅ prêt" : ok === false ? "⏳ en attente" : ""}</span></div>`; }).join("");
+  return mpop("statpop", "👥 Managers", `${w ? `<p class="muted small" style="margin:0 0 8px">${esc(tr(w.label))}</p>` : ""}<div class="stlist">${rows}</div>${w?.canBack ? `<div class="center" style="margin-top:10px"><button data-act="unready">✏️ Modifier mes choix</button></div>` : ""}${w && host ? `<div class="center" style="margin-top:10px"><button class="ok" data-act="force">⏩ Forcer la suite (hôte)</button></div>` : ""}`);
 }
 function guidePop() {
   const { game } = S.G, g = GUIDE[game.phase];
   const body = game.phase === "match" ? `<h2 style="margin:0 0 8px">⚽ Journée ${game.round} : prépare ton match</h2><p class="muted" style="margin:0">Formation, composition, remplaçants et tactique se règlent dans la fenêtre « Formation » (panneau à gauche). Tout reste secret jusqu'au coup d'envoi.</p>` : g ? `<h2 style="margin:0 0 8px">${g.ico} ${esc(g.title)}</h2><p class="muted" style="margin:0 0 8px">${g.what}</p><p style="margin:0">👉 ${g.todo}</p>` : "";
-  return `<div class="popback" data-act="popclose"><div class="pop setpop" data-act="noop"><div class="row sp pophead"><span></span><button class="ghost" data-act="popclose">✕ Fermer</button></div><div class="guidepop">${body}</div></div></div>`;
+  return mpop("guidep", "⚽ Info", `<div class="guidepop">${body}</div>`);
 }
 function stepsPop() {
   const { game } = S.G, idx = stepIdx(), fin = game.phase === "finished";
-  return `<div class="popback" data-act="popclose"><div class="pop setpop stepspop" data-act="noop"><div class="row sp pophead"><h2>Étapes de la partie</h2><button class="ghost" data-act="popclose">✕ Fermer</button></div><div class="stplist">${STEPS.map(([k, label], i) => `<div class="stp ${fin || i < idx ? "done" : ""} ${!fin && i === idx ? "cur" : ""}"><b>${i + 1}</b><span>${esc(stepExtra(k, label))}</span></div>`).join("")}</div></div></div>`;
+  return mpop("stepspop", "Étapes de la partie", `<div class="stplist">${STEPS.map(([k, label], i) => `<div class="stp ${fin || i < idx ? "done" : ""} ${!fin && i === idx ? "cur" : ""}"><b>${i + 1}</b><span>${esc(stepExtra(k, label))}</span></div>`).join("")}</div>`);
 }
 function gsetPop() {
   const { game } = S.G, host = game.host_id === UID();
@@ -2625,6 +2633,8 @@ const A = {
   popup: (el) => { S.view.popup = el.dataset.p; render(); },
   guidepop: () => { S.view.popup = "guide"; render(); },
   stepspop: () => { S.view.popup = "steps"; render(); },
+  statpop: () => { S.view.popup = "stat"; render(); },
+  budpop: () => { S.view.popup = "bud"; render(); },
   popclose: () => { S.view.popup = null; render(); },
   noop: () => {},
   tab: (el) => { S.view.tab = el.dataset.tab; render(); },
