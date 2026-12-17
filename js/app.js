@@ -2868,6 +2868,40 @@ document.addEventListener("keydown", (e) => {
 $app.addEventListener("dragstart", (e) => { const t = e.target.closest?.("[data-acpid]"); if (!t) return; e.dataTransfer.setData("text/plain", t.dataset.acpid); e.dataTransfer.effectAllowed = "move"; });
 $app.addEventListener("dragover", (e) => { if (e.target.closest?.("[data-aczone],[data-acslot]")) e.preventDefault(); });
 $app.addEventListener("drop", (e) => { const sb2 = e.target.closest?.("[data-acslot]"), z = sb2 || e.target.closest?.("[data-aczone]"); if (!z) return; e.preventDefault(); const id = e.dataTransfer.getData("text/plain"); if (id) academyMove(id, sb2 ? sb2.dataset.acslot : z.dataset.aczone); });
+// Centre de formation, mobile : glisser-déposer au doigt (appui long puis glisse vers une place / une zone)
+(() => {
+  let t = null, g = null, timer = null, sx = 0, sy = 0;
+  const mob = () => window.matchMedia("(max-width: 900px)").matches;
+  const end = () => { clearTimeout(timer); timer = null; g?.remove(); g = null; t = null; document.querySelectorAll(".acover").forEach((e) => e.classList.remove("acover")); };
+  $app.addEventListener("dragstart", (e) => { if (mob() && e.target.closest?.("[data-acpid]")) e.preventDefault(); }, true);
+  $app.addEventListener("touchstart", (e) => {
+    if (!mob() || e.touches.length !== 1) return;
+    const el = e.target.closest?.("[data-acpid]"); if (!el) return;
+    end(); sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    timer = setTimeout(() => {
+      t = el; const r = el.getBoundingClientRect();
+      g = el.cloneNode(true); g.removeAttribute("data-act"); g.removeAttribute("data-acpid"); g.id = "acghost";
+      g.style.cssText = `position:fixed;z-index:500;pointer-events:none;width:${r.width}px;height:${r.height}px;left:${sx - r.width / 2}px;top:${sy - r.height / 2}px;opacity:.9;transform:scale(1.15);box-shadow:0 8px 24px #000a;`;
+      document.body.appendChild(g); try { navigator.vibrate?.(15); } catch {}
+    }, 280);
+  }, { passive: true });
+  $app.addEventListener("touchmove", (e) => {
+    const x = e.touches[0].clientX, y = e.touches[0].clientY;
+    if (!g) { if (timer && Math.hypot(x - sx, y - sy) > 10) { clearTimeout(timer); timer = null; } return; }
+    e.preventDefault();
+    g.style.left = `${x - g.offsetWidth / 2}px`; g.style.top = `${y - g.offsetHeight / 2}px`;
+    document.querySelectorAll(".acover").forEach((q) => q.classList.remove("acover"));
+    const under = document.elementFromPoint(x, y)?.closest?.("[data-acslot],[data-aczone]"); under?.classList.add("acover");
+  }, { passive: false });
+  const fin = (e) => {
+    if (!g || !t) { end(); return; }
+    const ct = e.changedTouches?.[0], under = ct ? document.elementFromPoint(ct.clientX, ct.clientY)?.closest?.("[data-acslot],[data-aczone]") : null, id = t.dataset.acpid;
+    end(); window.__acDragAt = Date.now();
+    if (under && e.type === "touchend") academyMove(id, under.dataset.acslot != null ? under.dataset.acslot : under.dataset.aczone);
+  };
+  $app.addEventListener("touchend", fin); $app.addEventListener("touchcancel", fin);
+  $app.addEventListener("click", (e) => { if (Date.now() - (window.__acDragAt || 0) < 500) { e.stopPropagation(); e.preventDefault(); } }, true);
+})();
 $app.addEventListener("dragstart", (e) => { if (e.target.closest?.("[data-drag]")) e.preventDefault(); }); // le glisser est géré au pointeur (voir plus bas)
 $app.addEventListener("dragover", (e) => { const t = e.target.closest("[data-drop]"); if (t) { e.preventDefault(); if (t.classList.contains("capslot")) t.classList.add("over"); } });
 $app.addEventListener("dragleave", (e) => e.target.closest?.(".capslot")?.classList.remove("over"));
