@@ -1109,13 +1109,13 @@ function scoutingPanel() {
   const cost = [...S.ui.sign].reduce((s, id) => s + value(offers.find((o) => o.id === id)?.rating ?? 0), 0);
   const gain = [...S.ui.sell].reduce((s, id) => { const q = S.G.pl.find((p) => p.id === id); return s + (q ? pvF(q) : 0) / 2; }, 0);
   const left = draws - offers.length;
-  return `<div class="card"><div class="row sp"><h2>🔎 Joueurs proposés par tes recruteurs</h2><div><b>${offers.length}/${draws}</b> tirage(s) · achats <b>${cost} M€</b> · ventes <b>+${gain} M€</b> · budget <b>${M(g.budget)} M€</b></div></div>
+  return `<div class="card scoutp"><div class="row sp"><h2>🔎 Joueurs proposés par tes recruteurs</h2><div class="tinfo"><b>${offers.length}/${draws}</b> tirage(s) · achats <b>${cost} M€</b> · ventes <b>+${gain} M€</b> · budget <b>${M(g.budget)} M€</b></div></div>
     ${left > 0 ? `<div class="help">Il te reste <b>${left}</b> tirage(s). Choisis le poste du joueur que tes recruteurs vont chercher : sa note est aléatoire.</div>
       <div class="chips" style="margin:10px 0">${["GK", "DEF", "MID", "ATT"].map((pos) => `<span class="chip" data-act="scoutdraw" data-pos="${pos}">🎲 Tirer un ${POS_LABEL[pos].slice(0, -1).toLowerCase()}</span>`).join("")}</div>` : `<p class="muted">Tous tes tirages sont utilisés.</p>`}
     <div class="cards" style="margin-top:14px">${offers.map((o) => { const on = S.ui.sign.has(o.id), p = { ...o, owner_id: null, injured: 0 };
       const room = myRoster().length - S.ui.sell.size + S.ui.sign.size < 22, fund = value(o.rating) <= Number(g.budget) + gain - cost, can = on || (fund && room);
       return pcard(p, { click: can, dim: !can, act: "toggle", data: { set: "sign", id: o.id, max: 99 }, sel: on, sub: `${value(o.rating)} M€${can ? "" : !fund ? " · fonds insuffisants" : " · effectif complet"}`, tag: on ? "ACHAT" : "" }); }).join("") || `<p class="muted">Aucun joueur tiré pour l'instant.</p>`}</div></div>
-    <div class="card"><h2>Mon effectif — joueurs à vendre <span class="muted small">(${r.length}/22)</span></h2><div class="cards">${r.map((p) => { const on = S.ui.sell.has(p.id);
+    <div class="card scoutp"><h2>Mon effectif — joueurs à vendre <span class="muted small">(${r.length}/22)</span></h2><div class="cards">${r.map((p) => { const on = S.ui.sell.has(p.id);
       if (onLoan.has(p.id)) return pcard(p, { dim: true, sub: "en prêt", tag: "PRÊT" });
       if (p.retiring) return pcard(p, { dim: true, sub: "invendable", tag: "RETRAITE" });
       return pcard(p, { click: true, act: "toggle", data: { set: "sell", id: p.id, max: 99 }, sel: on, sub: `+${M(pvF(p) / 2)} M€`, tag: on ? "VENDU" : "" }); }).join("")}</div>
