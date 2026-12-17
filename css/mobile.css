@@ -657,3 +657,13 @@ html body .trainp .cards { grid-template-columns: repeat(6, minmax(0, 1fr)); gap
 html body .trainp .cards .pcard { aspect-ratio: 0.58; font-size: 6px; }
 html body .trainp .cards .pcard .sub { font-size: 5px !important; }
 html body .trainp .help { font-size: 10px; padding: 4px 6px; }
+
+/* Mon effectif mobile : cartes pleine largeur, 6 par ligne, même rendu que l'entraînement */
+html body.mob .squadboard .line > .cards { display: grid !important; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; width: 100%; }
+html body.mob .squadboard .line > .cards > .pcard, html body.mob .squadboard .line > .cards > .lwrap { width: 100% !important; min-width: 0; }
+html body.mob .squadboard .pcard { aspect-ratio: 0.6; height: auto; font-size: 6.6px; }
+html body.mob .squadboard { padding: 8px 6px; }
+html body.mob .squadboard h2 { font-size: 16px; margin: 0 0 2px; }
+html body.mob .squadboard .line { margin: 4px 0 6px; }
+html body.mob .squadboard .line > .cards { gap: 3px; }
+html body.mob .squadboard .pcard { font-size: 7px; }
