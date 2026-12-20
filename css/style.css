@@ -1231,3 +1231,13 @@ label.chk{display:inline-flex;gap:6px;align-items:center;font-weight:400;cursor:
 .lnt.lent .lnclub{color:#ff9a9d}.lnt.borrowed .lnclub{color:#8fb8ff}
 .lnt .lwrap .loanband{left:0;right:0;font-size:9px;padding:2px 1px;pointer-events:none}
 .dtabs{display:none}
+.crrow{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px;align-items:center}
+.cmsg.mine .crrow{justify-content:flex-end}
+.crx{padding:1px 7px;font-size:12px;border-radius:999px;background:var(--card2);border:1px solid var(--line);min-height:0;line-height:1.5}
+.crx.mine{border-color:var(--acc2);background:#1b2c52}
+.cradd{padding:0 6px;font-size:12px;border-radius:999px;background:transparent;border:1px dashed var(--line);opacity:.45;min-height:0;line-height:1.5}
+.cmsg:hover .cradd,.crpick+.crrow .cradd{opacity:1}
+.crpick{display:flex;flex-wrap:wrap;gap:2px;margin-top:3px;padding:4px;border-radius:12px;background:var(--card);border:1px solid var(--line);width:max-content;max-width:100%}
+.cmsg.mine .crpick{margin-left:auto}
+.crpick button{font-size:18px;padding:2px 5px;background:transparent;border:0;min-height:0}
+.crcpt{font-size:10px;color:var(--mut);margin-top:2px}.crcpt.read{color:#4ade80}

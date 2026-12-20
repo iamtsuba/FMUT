@@ -7,7 +7,8 @@ const save = (o) => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catc
 export function createChat({ sb, esc, getUid }) {
   const root = document.getElementById("chat");
   const ui = Object.assign({ open: false, big: false, x: null, y: null }, load());
-  const C = { gid: null, gps: [], msgs: [], seen: new Set(), conv: "all", unread: {}, online: new Set(), ch: null, ready: false };
+  const C = { gid: null, gps: [], msgs: [], seen: new Set(), conv: "all", unread: {}, online: new Set(), ch: null, ready: false, react: [], reads: {}, pick: null, sent: {} };
+  const EMO = ["👍", "❤️", "😂", "😮", "😢", "🔥", "👏", "⚽"], isBot = (u) => String(u).startsWith("b07a1e00-");
   let built = false, elWin, elBtn, elChips, elThread, elInput, elTitle;
 
   const W = () => (ui.big ? 560 : 360), H = () => (ui.big ? 640 : 440);
@@ -44,6 +45,8 @@ export function createChat({ sb, esc, getUid }) {
         if (b.dataset.c === "size") { ui.big = !ui.big; ui.w = ui.h = null; }
         applyUi(); render(); return;
       }
+      const rx = e.target.closest("[data-rx]"); if (rx) { toggleReact(+rx.dataset.rx, rx.dataset.e); C.pick = null; return; }
+      const rp = e.target.closest("[data-rxp]"); if (rp) { const id = +rp.dataset.rxp; C.pick = C.pick === id ? null : id; render(); return; }
       const chip = e.target.closest("[data-conv]"); if (chip) { C.conv = chip.dataset.conv; markRead(C.conv); render(); elInput.focus(); }
     });
     root.querySelector("#chat-form").addEventListener("submit", async (e) => {
@@ -87,6 +90,7 @@ export function createChat({ sb, esc, getUid }) {
     const mx = C.msgs.reduce((a, m) => (convOf(m) === k ? Math.max(a, m.id) : a), 0);
     if (mx && C.rk) { C.read[k] = mx; try { localStorage.setItem(C.rk, JSON.stringify(C.read)); } catch {} }
     try { if (C.gid) localStorage.setItem("fmut_chat_conv_" + C.gid, C.conv); } catch {}
+    if (mx && C.gid && ui.open && (C.sent[k] || 0) < mx) { C.sent[k] = mx; sb.from("supermanager_chat_reads").upsert({ game_id: C.gid, user_id: me(), conv: k, last_id: mx, updated_at: new Date().toISOString() }).then(() => {}, () => {}); }
   }
   const totalUnread = () => Object.values(C.unread).reduce((a, b) => a + b, 0);
   const hhmm = (t) => { const d = new Date(t); return d.getHours().toString().padStart(2, "0") + ":" + d.getMinutes().toString().padStart(2, "0"); };
@@ -109,16 +113,35 @@ export function createChat({ sb, esc, getUid }) {
     const list = C.msgs.filter((m) => convOf(m) === C.conv);
     const last = list[list.length - 1], wasBottom = elThread.scrollHeight - elThread.scrollTop - elThread.clientHeight < 80 || elThread.dataset.conv !== String(C.conv) || !!(last && last.user_id === me() && String(last.id) !== elThread.dataset.last);
     elThread.dataset.conv = C.conv; elThread.dataset.last = last ? String(last.id) : "";
+    const lastMine = [...list].reverse().find((m) => m.user_id === me());
+    const others2 = C.gps.filter((g) => g.user_id !== me() && !isBot(g.user_id));
+    const seenBy = (m) => C.conv === "all" ? others2.filter((g) => (C.reads[g.user_id + "|all"] || 0) >= m.id) : others2.filter((g) => g.user_id === C.conv && (C.reads[g.user_id + "|" + me()] || 0) >= m.id);
+    const receipt = (m) => { if (m !== lastMine || !others2.length) return "";
+      const r = seenBy(m); if (C.conv !== "all") return r.length ? `<div class="crcpt read">✓✓ Lu</div>` : `<div class="crcpt">✓ Envoyé</div>`;
+      return r.length ? `<div class="crcpt read" title="${esc(r.map((g) => g.club_name || g.display_name).join(", "))}">✓✓ Lu par ${r.length === others2.length ? "tous" : r.map((g) => esc(g.club_name || g.display_name)).join(", ")}</div>` : `<div class="crcpt">✓ Envoyé</div>`; };
+    const reacts = (m) => { const rs = C.react.filter((r) => r.msg_id === m.id), by = {}; rs.forEach((r) => (by[r.emoji] ||= []).push(r.user_id));
+      const chips = Object.entries(by).map(([e, us]) => `<button class="crx ${us.includes(me()) ? "mine" : ""}" data-rx="${m.id}" data-e="${e}" title="${esc(us.map(nameOf).join(", "))}">${e}${us.length > 1 ? ` ${us.length}` : ""}</button>`).join("");
+      const pick = C.pick === m.id ? `<div class="crpick">${EMO.map((e) => `<button data-rx="${m.id}" data-e="${e}">${e}</button>`).join("")}</div>` : "";
+      return `<div class="crrow">${chips}<button class="cradd" data-rxp="${m.id}" title="Réagir">☺</button></div>${pick}`; };
     elThread.innerHTML = list.length ? list.map((m) => {
       const mine = m.user_id === me();
-      return `<div class="cmsg ${mine ? "mine" : ""}"><div class="cwho">${mine ? "" : `<b>${esc(nameOf(m.user_id))}</b> `}<span>${hhmm(m.created_at)}</span></div><div class="ctxt">${esc(m.text)}</div></div>`;
+      return `<div class="cmsg ${mine ? "mine" : ""}"><div class="cwho">${mine ? "" : `<b>${esc(nameOf(m.user_id))}</b> `}<span>${hhmm(m.created_at)}</span></div><div class="ctxt">${esc(m.text)}</div>${reacts(m)}${receipt(m)}</div>`;
     }).join("") : `<p class="muted small cempty">Aucun message pour l'instant.</p>`;
     if (wasBottom) { scrollDown(true); requestAnimationFrame(() => scrollDown(true)); setTimeout(() => scrollDown(true), 120); }
   }
 
+  async function toggleReact(msgId, emoji) {
+    const mine = C.react.find((r) => r.msg_id === msgId && r.user_id === me() && r.emoji === emoji);
+    if (mine) { C.react = C.react.filter((r) => r !== mine); render(); if (mine.id) await sb.from("supermanager_chat_reactions").delete().eq("id", mine.id); else await sb.from("supermanager_chat_reactions").delete().match({ msg_id: msgId, user_id: me(), emoji }); return; }
+    const tmp = { msg_id: msgId, user_id: me(), emoji, game_id: C.gid }; C.react.push(tmp); render();
+    const { data, error } = await sb.from("supermanager_chat_reactions").insert({ game_id: C.gid, msg_id: msgId, user_id: me(), emoji }).select().single();
+    if (error) { C.react = C.react.filter((r) => r !== tmp); render(); return; }
+    if (!C.react.some((r) => r.id === data.id)) { const i = C.react.indexOf(tmp); if (i >= 0) C.react[i] = data; else C.react.push(data); } else C.react = C.react.filter((r) => r !== tmp);
+    render();
+  }
   function leave() {
     if (C.ch) sb.removeChannel(C.ch);
-    C.ch = null; C.gid = null; C.msgs = []; C.seen = new Set(); C.unread = {}; C.online = new Set(); C.conv = "all";
+    C.ch = null; C.gid = null; C.react = []; C.reads = {}; C.sent = {}; C.pick = null; C.msgs = []; C.seen = new Set(); C.unread = {}; C.online = new Set(); C.conv = "all";
     if (built) { elWin.hidden = true; elBtn.hidden = true; }
   }
 
@@ -131,9 +154,20 @@ export function createChat({ sb, esc, getUid }) {
     (data || []).reverse().forEach((m) => { if (!C.seen.has(m.id)) { C.seen.add(m.id); C.msgs.push(m); } });
     if (rd) C.msgs.forEach((m) => { if (m.user_id !== me() && m.id > (C.read[convOf(m)] || 0)) C.unread[convOf(m)] = (C.unread[convOf(m)] || 0) + 1; });
     else C.msgs.forEach((m) => { const k = convOf(m); C.read[k] = Math.max(C.read[k] || 0, m.id); });
+    try {
+      const [rx, rd2] = await Promise.all([sb.from("supermanager_chat_reactions").select("*").eq("game_id", gid).limit(2000), sb.from("supermanager_chat_reads").select("*").eq("game_id", gid)]);
+      if (C.gid !== gid) return;
+      C.react = rx.data || [];
+      (rd2.data || []).forEach((r) => { if (r.user_id !== me()) C.reads[r.user_id + "|" + r.conv] = r.last_id; else C.sent[r.conv] = r.last_id; });
+    } catch {}
     try { C.conv = localStorage.getItem("fmut_chat_conv_" + gid) || "all"; } catch {}
     const ch = sb.channel("fmut-chat-" + gid, { config: { presence: { key: me() } } });
     ch.on("postgres_changes", { event: "INSERT", schema: "public", table: "supermanager_chat", filter: `game_id=eq.${gid}` }, (p) => { if (add(p.new)) render(); });
+    ch.on("postgres_changes", { event: "INSERT", schema: "public", table: "supermanager_chat_reactions", filter: `game_id=eq.${gid}` }, (p) => { const r = p.new; if (!C.react.some((x) => x.id === r.id || (x.msg_id === r.msg_id && x.user_id === r.user_id && x.emoji === r.emoji))) { C.react.push(r); render(); } else { const x = C.react.find((q) => !q.id && q.msg_id === r.msg_id && q.user_id === r.user_id && q.emoji === r.emoji); if (x) x.id = r.id; } });
+    ch.on("postgres_changes", { event: "DELETE", schema: "public", table: "supermanager_chat_reactions" }, (p) => { const o = p.old; if (o?.id && C.react.some((x) => x.id === o.id)) { C.react = C.react.filter((x) => x.id !== o.id); render(); } });
+    const onRead = (p) => { const r = p.new; if (r && r.user_id !== me()) { C.reads[r.user_id + "|" + r.conv] = r.last_id; render(); } };
+    ch.on("postgres_changes", { event: "INSERT", schema: "public", table: "supermanager_chat_reads", filter: `game_id=eq.${gid}` }, onRead);
+    ch.on("postgres_changes", { event: "UPDATE", schema: "public", table: "supermanager_chat_reads", filter: `game_id=eq.${gid}` }, onRead);
     ch.on("presence", { event: "sync" }, () => { C.online = new Set(Object.keys(ch.presenceState())); render(); });
     ch.subscribe((st) => { if (st === "SUBSCRIBED") ch.track({ at: Date.now() }); });
     C.ch = ch; C.ready = true;
