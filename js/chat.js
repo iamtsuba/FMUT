@@ -37,7 +37,7 @@ export function createChat({ sb, esc, getUid }) {
     elWin = root.querySelector("#chat-win"); elBtn = root.querySelector("#chat-btn"); elChips = root.querySelector("#chat-chips");
     elThread = root.querySelector("#chat-thread"); elInput = root.querySelector("#chat-input"); elTitle = root.querySelector("#chat-title");
     built = true;
-    elBtn.addEventListener("click", () => { ui.open = true; markRead(C.conv); applyUi(); render(); elInput.focus(); });
+    elBtn.addEventListener("click", () => { ui.open = true; elThread.dataset.conv = ""; markRead(C.conv); applyUi(); render(); elInput.focus(); });
     elWin.addEventListener("click", (e) => {
       const b = e.target.closest("[data-c]"); if (b) {
         if (b.dataset.c === "min") ui.open = false;
@@ -107,11 +107,13 @@ export function createChat({ sb, esc, getUid }) {
     elTitle.innerHTML = C.conv === "all" ? "💬 Chat" : `${dot(C.conv)} ${esc(nameOf(C.conv))} <span class="muted small">· privé</span>`;
     if (!ui.open) return;
     const list = C.msgs.filter((m) => convOf(m) === C.conv);
+    const last = list[list.length - 1], wasBottom = elThread.scrollHeight - elThread.scrollTop - elThread.clientHeight < 80 || elThread.dataset.conv !== String(C.conv) || !!(last && last.user_id === me() && String(last.id) !== elThread.dataset.last);
+    elThread.dataset.conv = C.conv; elThread.dataset.last = last ? String(last.id) : "";
     elThread.innerHTML = list.length ? list.map((m) => {
       const mine = m.user_id === me();
       return `<div class="cmsg ${mine ? "mine" : ""}"><div class="cwho">${mine ? "" : `<b>${esc(nameOf(m.user_id))}</b> `}<span>${hhmm(m.created_at)}</span></div><div class="ctxt">${esc(m.text)}</div></div>`;
     }).join("") : `<p class="muted small cempty">Aucun message pour l'instant.</p>`;
-    scrollDown();
+    if (wasBottom) { scrollDown(true); requestAnimationFrame(() => scrollDown(true)); setTimeout(() => scrollDown(true), 120); }
   }
 
   function leave() {
