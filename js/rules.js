@@ -174,6 +174,27 @@ export const RULES_SECTIONS = [
   { id: "boost", ico: "⚡", title: "La carte Boost", html: `
     <p>Le vainqueur du duel des milieux tire une carte Boost : <b>+1 (60 %), +2 (30 %), +3 (9 %), +4 (1 %)</b>.</p>
     <p>Tu la poses <b>à tout moment du match</b> sur un joueur de ton équipe : sa note augmente de la valeur de la carte <b>pour tout le match</b> (un éclair ⚡ apparaît sur sa carte). Clique sur le bouton Boost, puis sur le joueur.</p>` },
+  { id: "gamechanger", ico: "🎴", title: "La carte Game Changer (toutes les possibilités)", html: `
+    <p>Avant chaque match, chaque manager reçoit <b>une carte Game Changer tirée au hasard parmi 20</b>. Elle ajoute (ou retire) des points à ton total sur un ou deux postes : <b>défense, milieu, attaque</b>. Tu peux la jouer <b>une seule fois par match</b>. Elle est révélée après le duel des milieux.</p>
+    <h4>Comment elle se déclenche</h4>
+    <ul>
+      <li><b>À la main</b> : sur ton tour, clique sur le bouton <b>Game Changer</b> pour l'armer, puis lance ton attaque ou ta défense : le bonus s'ajoute au total de <b>cette confrontation</b> (la ligne « GC » du panneau des notes). Tu peux la désarmer tant que tu n'as pas lancé l'action.</li>
+      <li><b>D'office</b> : si tu ne l'as pas jouée, elle se déclenche toute seule à ton <b>dernier appel du poste concerné</b> (dernière attaque pour une carte d'attaque, dernière défense pour une carte de défense, dernier appel d'un milieu pour une carte de milieu). Pour une carte à deux postes (milieu + attaque ou milieu + défense), c'est au <b>dernier appel doublé</b>, sinon au dernier appel du poste. Elle est aussi déclenchée à ta toute dernière action du match.</li>
+      <li><b>Cartes du gardien</b> (<i>L'ange s'est envolé</i> et <i>Crucifié, crucifié..</i>) : elles se déclenchent <b>d'office dès que ton gardien est engagé en défense</b>. Tu ne peux ni les armer ni les retenir.</li>
+      <li><b>Carte inutile</b> : le bouton est grisé si la carte ne peut rien changer pour les joueurs engagés (par exemple une carte d'attaque sur une défense) : elle n'est alors pas consommée. Une carte sans effet n'est jamais imposée.</li>
+      <li><b>Attaque annulée</b> (changement de décision, remplacement…) : si ton Game Changer avait été joué sur cette action, il <b>revient en main</b>.</li>
+      <li>Une carte à malus peut aussi être jouée ou subie d'office : elle compte quand même (−1, −2…). Le Game Changer <b>ne compte pas dans le duel des milieux</b>.</li>
+    </ul>
+    <h4>Les 20 cartes</h4>
+    <table class="rtab"><tr><th>Type</th><th>Carte</th><th>Effet</th></tr>
+    <tr><td rowspan="2">Gardien (auto)</td><td>L'ange s'est envolé</td><td>+2 défense</td></tr><tr><td>Crucifié, crucifié..</td><td>−2 défense</td></tr>
+    <tr><td rowspan="4">Défense</td><td>La lumière est venue de Laurent Blanc</td><td>+2</td></tr><tr><td>I love this game</td><td>+1</td></tr><tr><td>On a bien défendu… sauf quand ils ont marqué</td><td>−1</td></tr><tr><td>Naaaaaan ! Oh non, pas ça</td><td>−2</td></tr>
+    <tr><td rowspan="4">Milieu</td><td>Va y mon petit</td><td>+2</td></tr><tr><td>Muscle ton jeu, Robert</td><td>+1</td></tr><tr><td>I recup the ball</td><td>−1</td></tr><tr><td>Oh non Zinedine, pas ça...</td><td>−2</td></tr>
+    <tr><td rowspan="5">Attaque</td><td>Vous êtes pas content ? Triplé</td><td>+3</td></tr><tr><td>Il va venir lui faire l'amour sans préliminaire</td><td>+2</td></tr><tr><td>Moi tu m'parles pas d'âge</td><td>+1</td></tr><tr><td>Il vient de vidanger une occasion</td><td>−1</td></tr><tr><td>Tu es le joueur le plus nul de la planète</td><td>−2</td></tr>
+    <tr><td rowspan="2">Milieu + attaque</td><td>Le football il a changé</td><td>+1 milieu / +1 attaque</td></tr><tr><td>La roue tourne va tourner</td><td>−1 milieu / −1 attaque</td></tr>
+    <tr><td rowspan="2">Milieu + défense</td><td>C'est le gâteau sur la cerise</td><td>+1 milieu / +1 défense</td></tr><tr><td>On a perdu car on n’a pas gagné</td><td>−1 milieu / −1 défense</td></tr>
+    <tr><td>Sans effet</td><td>Inconsciemment, il faut pas s'endormir</td><td>0</td></tr></table>
+    <p>Pour une carte à deux postes, le bonus du milieu ne s'applique que si <b>au moins un milieu est engagé</b> dans l'action.</p>` },
   { id: "tours", ico: "🗡️", title: "Le match, étape 2 : attaques et défenses", html: `${imgTimeline()}${imgTurn()}
     <p>Le match est une suite de <b>tours</b>. Un tour = <b>une attaque</b> d'une équipe contre <b>une défense</b> de l'autre.</p>
     <ul><li><b>Attaque</b> : l'attaquant choisit <b>1 à 3 joueurs</b> non utilisés, uniquement des <b>milieux et des attaquants</b>.</li>
