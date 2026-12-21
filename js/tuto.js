@@ -10,16 +10,18 @@ export function tutoEnable(gid) { try { localStorage.setItem("fmut_tuto_seen", "
 export function tutoRestart(gid) { tutoEnable(gid); run = null; hide(); }
 
 // ---- Étapes -------------------------------------------------------------------------------------------------------------
+const MAIN = ".mainc > :not(.row):not(.tabs):not(.stepper):not(.actbar):not(.mclose)";
 const INTRO = [
-  { t: "👋 Bienvenue dans FMUT !", x: "Je te guide pas à pas pendant ta première saison. Tu peux m'arrêter quand tu veux avec « Passer le tutoriel » et le relancer plus tard dans ⚙️ Paramètres." },
-  { sel: ".stepper", side: "right", t: "🗺️ La saison, étape par étape", x: "Ici tu vois où en est la partie : tirage de l'ordre, couleurs, draft, puis chaque intersaison (bilan, entraînement, recrutement, formation, investissements, mercato) et enfin les matchs de la saison." },
-  { sel: ".lside .clubcard", side: "right", t: "🏟️ Ton club", x: "Le nom de ton club, ton numéro de joueur (J1, J2…) et ton budget en M€. L'argent sert à acheter des joueurs, payer les salaires et améliorer tes infrastructures." },
-  { sel: ".lside .bcard", side: "right", t: "🏗️ Tes infrastructures", x: "Stade, centre d'entraînement, recruteurs, centre de formation et coaching. Tu les améliores à l'étape « Investissements » : ce sont des gains durables." },
-  { sel: ".lside .ftile", side: "right", t: "📋 Ta formation", x: "Ta formation du moment. Tu la modifies avant chaque match : formation, 11 joueurs sur le terrain et tactique." },
-  { sel: ".mainc .tabs", side: "bottom", t: "🧭 Les onglets", x: "Accueil (ce que tu dois faire maintenant), Effectif (tous tes joueurs), Budget, Calendrier, Résultats et Classement." },
-  { sel: ".logcard", side: "left", t: "📜 Le journal", x: "Tout ce qui se passe dans la partie : actions des managers, résultats, offres, blessures… C'est la mémoire de la saison." },
-  { sel: "#topmid", side: "bottom", t: "⏳ Qui a validé ?", x: "Les pastilles de couleur sont les managers. Le jeu avance quand tout le monde a validé son étape. En solo, les IA jouent toutes seules." },
-  { sel: "#rulesbtn", side: "top", t: "📖 Les règles", x: "Le livre ouvre les règles complètes, avec une recherche. Le bouton à côté ouvre le chat." },
+  { t: "👋 Bienvenue dans FMUT !", x: "Je vais te présenter chaque zone de l'écran, de gauche à droite, puis le bouton pour lancer le dé. Tu peux m'arrêter quand tu veux avec « Passer le tutoriel » et me relancer dans ⚙️ Paramètres." },
+  { sel: ".stepper", side: "right", t: "🗺️ La saison, étape par étape", x: "Ce panneau à gauche montre où en est la partie : tirage de l'ordre, couleurs, draft, puis chaque intersaison (bilan, entraînement, recrutement, formation, investissements, mercato) et enfin les matchs de la saison. L'étape en cours est en surbrillance." },
+  { sel: ".lside .clubcard", side: "right", t: "🏟️ Ton club", x: "Le nom de ton club, ta couleur, ton numéro de joueur (J1, J2…) et ton budget en M€. L'argent sert à acheter des joueurs, payer les salaires et améliorer tes infrastructures." },
+  { sel: ".lside .bcard", side: "right", t: "🏗️ Tes infrastructures", x: "Stade, centre d'entraînement, recruteurs, centre de formation et coaching. Tu les améliores à l'étape « Investissements » : ce sont des gains durables (revenus, entraînements, tirages de joueurs, jeunes…)." },
+  { sel: ".lside .ftile", side: "right", t: "📋 Ta formation", x: "Ta formation du moment (ici 4-3-3). Tu la modifies avant chaque match : formation, 11 joueurs sur le terrain et tactique." },
+  { sel: "#topmid", side: "bottom", t: "⏳ Qui a validé ?", x: "Les pastilles de couleur sont les managers. Le jeu avance quand tout le monde a validé son étape. En solo, les IA jouent toutes seules. L'hôte peut aussi forcer la suite." },
+  { sel: MAIN, side: "bottom", t: "🎯 Le panneau central : ce que tu dois faire", x: "C'est ici que tout se joue. Le bandeau en haut résume l'étape en cours et ce qu'il faut faire ; en dessous, tu trouves l'écran de l'étape (ici le tirage de l'ordre). Les onglets Accueil, Effectif, Budget, Calendrier, Résultats et Classement apparaissent plus tard dans la partie." },
+  { sel: ".logcard", side: "left", t: "📜 Le journal", x: "À droite, tout ce qui se passe dans la partie : actions des managers, résultats, offres, blessures… C'est la mémoire de la saison." },
+  { sel: "#rulesbtn, #chat-btn", side: "left", t: "📖 Règles et 💬 chat", x: "En bas à droite : le livre ouvre les règles complètes du jeu, et la bulle ouvre le chat avec les autres managers." },
+  { sel: ".actbar", side: "top", t: "🎲 Lance ton dé !", x: "Et voilà le bouton d'action de l'étape : chaque manager lance un dé, le plus grand chiffre devient Joueur 1 et commence la draft. En cas d'égalité, les managers à égalité relancent. À toi de jouer : clique sur « Lancer mon dé » !" },
 ];
 const TIPS = {
   draft: "Il te faut au minimum 1 gardien, 3 défenseurs, 3 milieux et 3 attaquants dans ton effectif de 16. Appuie longtemps sur une carte (ou survole-la) pour la voir en grand.",
@@ -47,7 +49,7 @@ let root = null;
 function hide() { root?.remove(); root = null; }
 
 function stepsFor(gid, phase, guide, st) {
-  if (!st.intro) return { key: "intro", steps: INTRO, done: (s) => { s.intro = true; } };
+  if (!st.intro) return { key: "intro", steps: INTRO, done: (s) => { s.intro = true; if (phase === "order") s.phases.order = true; } };
   if (!st.live && document.querySelector(".mv.live")) return { key: "live", steps: LIVE, done: (s) => { s.live = true; } };
   const g = guide?.[phase];
   if (g && !st.phases[phase] && phase !== "finished" && !document.querySelector(".mv.live")) {
@@ -58,17 +60,21 @@ function stepsFor(gid, phase, guide, st) {
   return null;
 }
 
-function place(spot, bub, el, side) {
+function place(spot, bub, el, side, els, dim) {
   bub.style.width = Math.min(380, window.innerWidth - 24) + "px";
   const W = window.innerWidth, H = window.innerHeight, bw = bub.offsetWidth, bh = bub.offsetHeight, m = 14;
-  if (!el) { spot.style.cssText = "left:50%;top:50%;width:0;height:0;box-shadow:0 0 0 9999px rgba(2,6,16,.78);border:0"; bub.style.left = `${(W - bw) / 2}px`; bub.style.top = `${(H - bh) / 2}px`; return; }
+  if (!el) { dim.style.clipPath = "none"; spot.style.cssText = "left:50%;top:50%;width:0;height:0;box-shadow:0 0 0 9999px rgba(2,6,16,.78);border:0"; bub.style.left = `${(W - bw) / 2}px`; bub.style.top = `${(H - bh) / 2}px`; return; }
   el.scrollIntoView?.({ block: "nearest" });
-  const r = el.getBoundingClientRect(), pad = 6;
+  const rs = els.map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0);
+  const r = rs.length > 1 ? { left: Math.min(...rs.map((q) => q.left)), top: Math.min(...rs.map((q) => q.top)), right: Math.max(...rs.map((q) => q.right)), bottom: Math.max(...rs.map((q) => q.bottom)) } : el.getBoundingClientRect(), pad = 6;
+  r.width = r.right - r.left; r.height = r.bottom - r.top;
+  { const l = r.left - pad, t = r.top - pad, rr = r.right + pad, bb = r.bottom + pad, W2 = window.innerWidth, H2 = window.innerHeight;
+    dim.style.clipPath = `polygon(evenodd, 0 0, ${W2}px 0, ${W2}px ${H2}px, 0 ${H2}px, 0 0, ${l}px ${t}px, ${l}px ${bb}px, ${rr}px ${bb}px, ${rr}px ${t}px, ${l}px ${t}px)`; }
   spot.style.cssText = `left:${r.left - pad}px;top:${r.top - pad}px;width:${r.width + pad * 2}px;height:${r.height + pad * 2}px`;
   const tryPos = { right: [r.right + m + pad, r.top], left: [r.left - bw - m - pad, r.top], bottom: [r.left, r.bottom + m + pad], top: [r.left, r.top - bh - m - pad] };
   let [x, y] = tryPos[side || "bottom"];
   const fits = (px, py) => px >= 8 && py >= 8 && px + bw <= W - 8 && py + bh <= H - 8;
-  if (!fits(x, y)) for (const s of ["right", "left", "bottom", "top"]) { const [px, py] = tryPos[s]; if (fits(px, py)) { x = px; y = py; break; } }
+  if (!fits(x, y)) { let ok = false; for (const s of ["right", "left", "bottom", "top"]) { const [px, py] = tryPos[s]; if (fits(px, py)) { x = px; y = py; ok = true; break; } } if (!ok) { x = r.left + (r.width - bw) / 2; y = r.top + Math.min(40, Math.max(0, r.height - bh - 8)); } }
   bub.style.left = `${Math.max(8, Math.min(W - bw - 8, x))}px`; bub.style.top = `${Math.max(8, Math.min(H - bh - 8, y))}px`;
 }
 
@@ -80,8 +86,8 @@ function paint(dir = 1) {
   const html = `<div class="tdim"></div><div class="tspot"></div><div class="tbub"><div class="tcount">${run.i + 1} / ${run.steps.length}</div><h3>${s.t}</h3><p>${s.x.replace(/\n\n/g, "</p><p>").replace(/&/g, "&amp;")}</p>
     <div class="trow"><button class="ghost" data-t="skip">Passer le tutoriel</button><span class="tsp"></span>${run.i > 0 ? `<button class="ghost" data-t="prev">← Précédent</button>` : ""}<button class="primary" data-t="next">${last ? "Compris ✓" : "Suivant →"}</button></div></div>`;
   if (root._k !== run.key + run.i) { root.innerHTML = html; root._k = run.key + run.i; }
-  const spot = root.querySelector(".tspot"), bub = root.querySelector(".tbub"), el = s.sel ? document.querySelector(s.sel) : null;
-  place(spot, bub, el, s.side);
+  const spot = root.querySelector(".tspot"), bub = root.querySelector(".tbub"), el = s.sel ? document.querySelector(s.sel) : null, els = s.sel ? [...document.querySelectorAll(s.sel)] : [];
+  place(spot, bub, el, s.side, els, root.querySelector(".tdim"));
 }
 
 function onClick(e) {
