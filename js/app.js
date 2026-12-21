@@ -4,7 +4,8 @@ import { RULES_SECTIONS } from "./rules.js";
 import { landingView } from "./landing.js";
 import { createChat } from "./chat.js";
 import { mobileSync } from "./mobile.js";
-import { tutoSync, tutoEnable, tutoRestart, tutoSeen } from "./tuto.js";
+import { tutoSync, tutoEnable, tutoRestart, tutoSeen, tutoSetOverrides, tutoDefaults } from "./tuto.js";
+async function tutoLoadTexts() { try { const { data } = await sb.from("supermanager_tuto").select("k,title,body"); tutoSetOverrides(data || []); } catch {} }
 import { initI18n, setLang, getLang, isEn, tr } from "./i18n.js";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -283,6 +284,7 @@ async function loadHome() {
   render();
 }
 async function loadGame(id) {
+  tutoLoadTexts();
   loadClubs().then(() => { if (REAL_CLUBS.__ok && !REAL_CLUBS.__drawn) { REAL_CLUBS.__drawn = true; render(); } });
   const prevPhase = S.G?.game?.id === id ? S.G.game.phase : null;
   const [g, gps, pl, ma, lg, ld, pre, hi] = await Promise.all([
@@ -507,12 +509,17 @@ function settingsPop() {
 }
 function adminPop() {
   const A = (S.admin ||= { pw: "", ok: false, tab: "users", users: null, err: "", busy: false });
-  const tabs = [["users", "👥 Utilisateurs"]];
+  const tabs = [["users", "👥 Utilisateurs"], ["tuto", "🎓 Tutoriel"]];
   if (!A.ok) return `<div class="popback" data-act="adminclose"><div class="pop setpop" data-act="noop"><div class="row sp pophead"><h2>🛡️ Admin Mode</h2><button class="ghost" data-act="adminclose">✕ Fermer</button></div>
     <div class="popbody"><label>Mot de passe administrateur</label><input id="admin-pw" type="password" autocomplete="off" value="${esc(A.pw)}"><p class="bad small">${esc(A.err)}</p><p><button class="primary" data-act="adminlogin" ${A.busy ? "disabled" : ""}>${A.busy ? "Vérification…" : "Entrer"}</button></p></div></div></div>`;
   const fd = (d) => (d ? new Date(d).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "—");
   let body = "";
-  if (A.tab === "users") {
+  if (A.tab === "tuto") {
+    const defs = tutoDefaults(GUIDE); let grp = "";
+    body = `<div class="row sp"><h2>🎓 Textes du tutoriel</h2><button class="primary" data-act="tutosave" ${A.busy ? "disabled" : ""}>${A.busy ? "Enregistrement…" : "💾 Enregistrer tout"}</button></div>
+      <p class="muted small">Modifie les titres et les textes affichés dans le tutoriel (PC). Une ligne vide = paragraphe suivant. Le bouton ↺ remet le texte d'origine. ${A.msg ? `<b class="${A.msg.bad ? "bad" : "ok"}">${esc(A.msg.t)}</b>` : ""}</p>
+      ${defs.map((d) => { const h = d.group !== grp ? `<h3 style="margin:22px 0 6px">${esc(grp = d.group)}</h3>` : ""; return h + `<div class="tutoed" data-k="${esc(d.k)}" data-dt="${esc(d.title)}" data-db="${esc(d.body)}"><div class="row sp"><label><code>${esc(d.k)}</code>${d.custom ? " · ✏️ modifié" : ""}</label><button class="ghost" data-act="tutoreset">↺ Valeur d'origine</button></div><input class="te-t" value="${esc(d.curTitle)}" style="width:100%"><textarea class="te-b" rows="${Math.min(10, Math.max(3, Math.ceil(d.curBody.length / 110) + (d.curBody.split("\n").length - 1)))}" style="width:100%;margin-top:6px">${esc(d.curBody)}</textarea></div>`; }).join("")}`;
+  } else if (A.tab === "users") {
     const us = A.users;
     body = `<div class="row sp"><h2>👥 Utilisateurs${us ? ` (${us.length})` : ""}</h2><button data-act="adminrefresh">↻ Actualiser</button></div>
       <p class="muted small">En ligne = actif dans les 2 dernières minutes avec la page ouverte.</p>
@@ -2573,6 +2580,15 @@ const A = {
   adminclose: () => { S.view.admin = false; if (S.admin) { S.admin.pw = ""; S.admin.ok = false; S.admin.users = null; } render(); },
   adminlogin: () => { const A = S.admin; A.pw = document.getElementById("admin-pw")?.value || ""; A.busy = true; A.err = ""; render(); adminLoad(); },
   adminrefresh: () => { S.admin.users = null; render(); adminLoad(); },
+  tutoreset: (el) => { const b = el.closest(".tutoed"); b.querySelector(".te-t").value = b.dataset.dt; b.querySelector(".te-b").value = b.dataset.db; },
+  tutosave: async () => {
+    const A = S.admin;
+    const items = [...document.querySelectorAll(".tutoed")].map((b) => { const t = b.querySelector(".te-t").value.trim(), x = b.querySelector(".te-b").value.trim(); return t === b.dataset.dt && x === b.dataset.db.trim() ? { k: b.dataset.k, title: "", body: "" } : { k: b.dataset.k, title: t, body: x }; });
+    A.busy = true; A.msg = null; render();
+    const { error } = await sb.rpc("supermanager_tuto_save", { p: A.pw, items });
+    if (error) A.msg = { bad: true, t: error.message }; else { await tutoLoadTexts(); A.msg = { t: "✓ Enregistré" }; }
+    A.busy = false; render();
+  },
   admintab: (el) => { S.admin.tab = el.dataset.k; render(); },
   setopen: () => { S.view.set = true; render(); },
   setclose: () => { S.view.set = false; render(); },

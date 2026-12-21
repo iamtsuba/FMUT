@@ -1254,3 +1254,5 @@ label.chk{display:inline-flex;gap:6px;align-items:center;font-weight:400;cursor:
 #tuto .trow .tsp{flex:1}
 #tuto .trow button{font-size:13px;padding:7px 12px;white-space:nowrap}
 @media (max-width:900px){#tuto{display:none!important}}
+.tutoed{background:#121c38;border:1px solid #26305a;border-radius:10px;padding:10px 12px;margin:8px 0}
+.tutoed code{color:#f5c542}
