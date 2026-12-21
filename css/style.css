@@ -1241,3 +1241,16 @@ label.chk{display:inline-flex;gap:6px;align-items:center;font-weight:400;cursor:
 .cmsg.mine .crpick{margin-left:auto}
 .crpick button{font-size:18px;padding:2px 5px;background:transparent;border:0;min-height:0}
 .crcpt{font-size:10px;color:var(--mut);margin-top:2px}.crcpt.read{color:#4ade80}
+
+/* ===== Tutoriel guidé (PC) ===== */
+#tuto{position:fixed;inset:0;z-index:9000;pointer-events:none}
+#tuto .tdim{position:absolute;inset:0;pointer-events:auto;background:transparent}
+#tuto .tspot{position:absolute;border-radius:12px;box-shadow:0 0 0 9999px rgba(2,6,16,.72),0 0 0 3px #f5c542,0 0 24px 4px rgba(245,197,66,.55);transition:all .25s ease;pointer-events:none}
+#tuto .tbub{position:absolute;width:380px;max-width:calc(100vw - 24px);background:#0f1b33;border:2px solid #f5c542;border-radius:14px;padding:16px 18px 14px;color:#e8eefc;box-shadow:0 12px 40px rgba(0,0,0,.6);pointer-events:auto;transition:left .25s ease,top .25s ease}
+#tuto .tbub h3{margin:0 0 8px;font-size:17px;color:#f5c542}
+#tuto .tbub p{margin:0 0 8px;font-size:14px;line-height:1.45}
+#tuto .tcount{position:absolute;top:10px;right:14px;font-size:11px;opacity:.6}
+#tuto .trow{display:flex;gap:8px;align-items:center;margin-top:10px}
+#tuto .trow .tsp{flex:1}
+#tuto .trow button{font-size:13px;padding:7px 12px;white-space:nowrap}
+@media (max-width:900px){#tuto{display:none!important}}

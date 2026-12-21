@@ -4,6 +4,7 @@ import { RULES_SECTIONS } from "./rules.js";
 import { landingView } from "./landing.js";
 import { createChat } from "./chat.js";
 import { mobileSync } from "./mobile.js";
+import { tutoSync, tutoEnable, tutoRestart, tutoSeen } from "./tuto.js";
 import { initI18n, setLang, getLang, isEn, tr } from "./i18n.js";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -459,6 +460,7 @@ function render() {
   const gm0 = location.hash.match(/^#\/game\/(.+)$/);
   document.body.classList.toggle("ingame", !!(user && gm0));
   document.body.classList.toggle("onhome", !!(user && !gm0));
+  try { tutoSync(user && gm0 && S.G && S.G.game.id === gm0[1] && S.G.game.phase !== "lobby" ? { gid: gm0[1], phase: S.G.game.phase, guide: GUIDE } : {}); } catch {}
   chat.sync(user && gm0 && S.G && S.G.game.id === gm0[1] ? { id: gm0[1], gps: S.G.gps } : null);
   const landing = !user && !/^#\/(login|join\/)/.test(location.hash);
   document.body.classList.toggle("landing", landing);
@@ -498,6 +500,7 @@ function settingsPop() {
   return `<div class="popback" data-act="setclose"><div class="pop setpop" data-act="noop"><div class="row sp pophead"><h2>⚙️ Paramètres</h2><button class="ghost" data-act="setclose">✕ Fermer</button></div>
     <div class="popbody"><p class="small"><b>👤 ${esc(S.pseudo || "")}</b></p><p class="muted small">${esc(u.email)}</p>
       <div class="setrow"><button data-act="setrules">📖 Règles du jeu</button></div>
+      ${S.G && /^#\/game\//.test(location.hash) && !isMobile() ? `<div class="setrow"><button data-act="tutorestart">🎓 Revoir le tutoriel</button></div>` : ""}
       <div class="setrow"><span>🌐 Langue</span>${langToggle()}</div>
       <div class="setrow"><button data-act="adminopen">🛡️ Admin Mode</button></div>
       <div class="setrow"><button class="danger" data-act="logout">Déconnexion</button></div></div></div></div>`;
@@ -589,7 +592,7 @@ function homeView() {
         <div class="grid g2" style="margin-top:10px"><div><label>Budget de départ (M€)</label><input id="s-budget" type="number" value="120" min="60" max="300"></div>
         <div><label>Gloire à atteindre</label><input id="s-target" type="number" value="40" min="20" max="100"></div></div>
         <div style="margin-top:10px"><label>Mode de jeu</label><select id="s-real"><option value="0">Joueurs fictifs</option><option value="1">Joueurs réels</option></select></div>
-        <div style="margin-top:10px"><label class="chk"><input type="checkbox" id="s-acad" checked> 🎓 Mode Centre de formation</label><br><label class="chk"><input type="checkbox" id="s-ret" checked> 👴 Mode Retraités</label></div>
+        <div style="margin-top:10px"><label class="chk"><input type="checkbox" id="s-acad" checked> 🎓 Mode Centre de formation</label><br><label class="chk"><input type="checkbox" id="s-ret" checked> 👴 Mode Retraités</label><br><label class="chk"><input type="checkbox" id="s-tuto"${tutoSeen() ? "" : " checked"}> 🎓 Tutoriel activé (PC)</label></div>
         <div id="s-champ-wrap" style="margin-top:10px;display:none"><label>Championnats (un ou plusieurs)</label><div id="s-champ" class="champlist"><span class="muted small">Chargement…</span></div></div>
         <p class="muted small">Le niveau ne joue que sur les matchs (composition et jeu en direct : à chaque décision, l'IA applique sa stratégie complète avec une probabilité de 25 / 50 / 75 / 100 %). Partout ailleurs (draft, finances, entraînement, recrutement, offres, prêts, enchères…) les IA jouent toujours au meilleur de leurs moyens.</p>
         <p style="margin-top:14px"><button class="primary" data-act="solocreate">Lancer la partie solo</button></p>
@@ -2582,8 +2585,10 @@ const A = {
   solocreate: () => run(async () => {
     const real = val("s-real") === "1";
     const r = await api({ action: "create_game", clubName: val("s-club"), settings: { solo: true, ai: val("s-ai"), startBudget: +val("s-budget"), targetGloire: +val("s-target"), academy: document.getElementById("s-acad")?.checked !== false, retirees: document.getElementById("s-ret")?.checked !== false, realPlayers: real, championships: real ? [...document.querySelectorAll("#s-champ input:checked")].map((i) => i.value) : [] } });
+    if (document.getElementById("s-tuto")?.checked) tutoEnable(r.gameId);
     location.hash = "#/game/" + r.gameId;
   }),
+  tutorestart: () => { const g = S.G?.game; if (!g) return; S.view.set = false; tutoRestart(g.id); render(); },
   refreshrooms: () => loadRooms(),
   joinpub: (el) => { S.view.jp = { code: el.dataset.code, name: el.dataset.name || "" }; render(); },
   copylink: () => { const u = inviteLink(); (navigator.clipboard?.writeText(u) || Promise.reject()).then(() => toast("Lien d'invitation copié ✓"), () => prompt(tr("Copie ce lien :"), u)); },
