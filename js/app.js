@@ -1,3 +1,4 @@
+import "./zoom.js?v=20261343";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { SUPABASE_URL, SUPABASE_KEY } from "./config.js";
 import { RULES_SECTIONS } from "./rules.js";
