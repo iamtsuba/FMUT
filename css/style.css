@@ -1258,3 +1258,8 @@ label.chk{display:inline-flex;gap:6px;align-items:center;font-weight:400;cursor:
 .tutoed code{color:#f5c542}
 .pcard .stb{position:absolute;left:3px;bottom:22px;z-index:3;font-size:9px;font-weight:700;background:#f5c542;color:#1a1200;border-radius:6px;padding:0 4px;line-height:14px}
 .mdl-right .mfit{flex:1;min-height:0;overflow:hidden}
+/* Draft PC : la taille du texte, des drapeaux et des écussons suit la largeur réelle des cartes (petits écrans) */
+@media (min-width:901px){
+  .mdl .cards.pool{container-type:inline-size}
+  .mdl .cards.pool .pcard{font-size:clamp(8px,calc(100cqw * .0145),14px)}
+}
