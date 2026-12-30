@@ -94,27 +94,21 @@ const CARDS = [
   // Sans effet
   { name: "Inconsciemment, il faut pas s'endormir", mods: {} },
 ];
-// Cartes « Staff » : proposées par le Coaching, achetées au moment d'un match, valables pour ce match seulement.
-type Staff = { k: string; name: string; role: string; text: string; cost: number; mods: Record<string, number>; reroll?: number; tie?: boolean; noInjury?: boolean };
+// Cartes « Staff » : proposées par le Coaching, achetées à l'intersaison, puis ATTACHÉES à un joueur du poste concerné.
+// Une carte attachée donne son bonus de note au joueur pour tous les matchs jusqu'à la fin de la saison, puis disparaît.
+type Staff = { k: string; name: string; role: string; text: string; cost: number; pos: "GK" | "DEF" | "MID" | "ATT"; bonus: number; mods?: Record<string, number> };
+const POSTE: Record<string, string> = { GK: "gardien", DEF: "défenseur", MID: "milieu", ATT: "attaquant" };
+const mkStaff = (k: string, name: string, role: string, pos: "GK" | "DEF" | "MID" | "ATT", bonus: number, cost: number): Staff =>
+  ({ k, name, role, pos, bonus, cost, text: `+${bonus} pour un ${POSTE[pos]}` });
 const STAFF: Staff[] = [
-  { k: "coach_att", name: "Rémi Castaldi", role: "Coach offensif", text: "+3 en attaque", cost: 18, mods: { att: 3 } },
-  { k: "coach_def", name: "Anselm Brecht", role: "Coach défensif", text: "+3 en défense", cost: 18, mods: { def: 3 } },
-  { k: "coach_mid", name: "Dolores Vidal", role: "Coach du milieu", text: "+3 au milieu", cost: 18, mods: { mid: 3 } },
-  { k: "psy", name: "Inès Marchetti", role: "Psychologue du sport", text: "+2 au milieu", cost: 12, mods: { mid: 2 } },
-  { k: "prepa", name: "Gaspard Lunel", role: "Préparateur physique", text: "+1 à chaque confrontation", cost: 15, mods: { mid: 1, att: 1, def: 1 } },
-  { k: "nutri", name: "Odile Brandão", role: "Nutritionniste", text: "+1 milieu, +1 défense", cost: 12, mods: { mid: 1, def: 1 } },
-  { k: "video", name: "Tomasz Wirth", role: "Analyste vidéo", text: "+2 en attaque", cost: 12, mods: { att: 2 } },
-  { k: "gkcoach", name: "Hanae Mizuno", role: "Entraîneur des gardiens", text: "+2 en défense", cost: 12, mods: { def: 2 } },
-  { k: "tacticien", name: "Mikael Sorensen", role: "Tacticien", text: "Relance les dés d'une confrontation perdue", cost: 16, mods: {}, reroll: 1 },
-  { k: "stratege", name: "Léonie Gauthier", role: "Stratège", text: "Relance les dés de deux confrontations perdues", cost: 28, mods: {}, reroll: 2 },
-  { k: "delegue", name: "Hector Daval", role: "Délégué du club", text: "Tu gagnes les confrontations à égalité", cost: 12, mods: {}, tie: true },
-  { k: "fou", name: "Dario Kessler", role: "Entraîneur fou", text: "+4 en attaque, −2 en défense", cost: 12, mods: { att: 4, def: -2 } },
-  { k: "bunker", name: "Pavel Novak", role: "Maître du bunker", text: "+4 en défense, −2 en attaque", cost: 12, mods: { def: 4, att: -2 } },
-  { k: "maestro", name: "Luca Verdi", role: "Maestro du milieu", text: "+4 au milieu, −1 en attaque", cost: 13, mods: { mid: 4, att: -1 } },
-  { k: "dirsport", name: "Amara Diallo", role: "Directeur sportif", text: "+1 à chaque confrontation et 1 relance", cost: 30, mods: { mid: 1, att: 1, def: 1 }, reroll: 1 },
-  { k: "ancien", name: "Joao Pessoa", role: "Ancien international", text: "+2 en attaque, +1 au milieu", cost: 18, mods: { att: 2, mid: 1 } },
-  { k: "capitaine", name: "Stefan Holm", role: "Capitaine historique", text: "+2 en défense, +1 au milieu", cost: 16, mods: { def: 2, mid: 1 } },
-  { k: "supporters", name: "Rosa Benítez", role: "Cheffe des supporters", text: "+3 au milieu, −1 en défense", cost: 10, mods: { mid: 3, def: -1 } },
+  mkStaff("gk4", "Endou Mamoru", "Entraîneur des Gardiens", "GK", 4, 20), mkStaff("gk3", "Genzo Wakabayashi", "Entraîneur des Gardiens", "GK", 3, 15),
+  mkStaff("gk2", "Ken Wakashimazu", "Entraîneur des Gardiens", "GK", 2, 8), mkStaff("gk1", "Enshin Akiyama", "Entraîneur des Gardiens", "GK", 1, 5),
+  mkStaff("def4", "Ashito Aoi", "Entraîneur de la Défense", "DEF", 4, 20), mkStaff("def3", "Hiroshi Jito", "Entraîneur de la Défense", "DEF", 3, 15),
+  mkStaff("def2", "Kabeyama Heigorō", "Entraîneur de la Défense", "DEF", 2, 10), mkStaff("def1", "Ryo Ishizaki", "Entraîneur de la Défense", "DEF", 1, 5),
+  mkStaff("mid4", "Haruhisa Kuribayashi", "Entraîneur des Milieux de Terrain", "MID", 4, 40), mkStaff("mid3", "Jun Misugi", "Entraîneur des Milieux de Terrain", "MID", 3, 30),
+  mkStaff("mid2", "Kidou Yuuto", "Entraîneur des Milieux de Terrain", "MID", 2, 20), mkStaff("mid1", "Taro Misaki", "Entraîneur des Milieux de Terrain", "MID", 1, 10),
+  mkStaff("att4", "Tsubasa Ozora", "Entraîneur des Attaquants", "ATT", 4, 40), mkStaff("att3", "Kojirō Hyūga", "Entraîneur des Attaquants", "ATT", 3, 30),
+  mkStaff("att2", "Gouenji Shuuya", "Entraîneur des Attaquants", "ATT", 2, 20), mkStaff("att1", "Kenta Yoshitsune", "Entraîneur des Attaquants", "ATT", 1, 10),
 ];
 const BUILDINGS: Record<string, string> = {
   stadium: "lvl_stadium", training: "lvl_training", scouting: "lvl_scouting", academy: "lvl_academy", medical: "lvl_medical", // « medical » = Coaching (colonne conservée)
@@ -778,6 +772,7 @@ async function seasonTail(game: any, gps: any[], ranked: any[]) {
   const so = seasonOrderOf(game, gps);
   game.state.seasonOrder = [...so.slice(1), so[0]];
   await addLog(game.id, `Nouvel ordre : ${game.state.seasonOrder.map((u: string, i: number) => `Joueur ${i + 1} = ${clubOf(gps, u)}`).join(" · ")}`, "phase");
+  game.state.staffInv = {}; game.state.staffAtt = {}; // les cartes Staff sont consommées en fin de saison
   game.season += 1; game.round = 0;
   await must(admin.from(T.pl).update({ injured: 0, suspended: false }).eq("game_id", game.id));
   game.phase = "finance"; game.round = 0;
@@ -878,7 +873,8 @@ const elig = (P: any, uid: string, role: "att" | "def", spent?: string[]) => {
 };
 // Une « session » = une phase d'attaque ou de défense. 5 remplaçants maximum, répartis sur 3 sessions au plus.
 const sessId = (P: any) => `${P.stage}:${P.n}`;
-const subLeft = (P: any, S: any) => S.subs < MAX_SUBS && ((S.subSess ??= []).length < MAX_SUB_SESSIONS || S.subSess.includes(sessId(P)));
+const maxSubs = (S: any) => MAX_SUBS + (S.xsub ?? 0), maxSess = (S: any) => MAX_SUB_SESSIONS + (S.xsub ?? 0);
+const subLeft = (P: any, S: any) => S.subs < maxSubs(S) && ((S.subSess ??= []).length < maxSess(S) || S.subSess.includes(sessId(P)));
 function canSub(P: any, uid: string, pl: any[]) {
   if (isGhost(uid)) return false;
   const S = P.side[uid];
@@ -903,7 +899,7 @@ async function startLive(game: any, chsIn?: Record<string, any>) {
     const formation = FORMS[c.formation] ? c.formation : g.formation;
     let L: any;
     try { L = buildLineup(roster, formation, c.lineup); } catch { L = buildLineup(roster, formation); }
-    const staff: Staff[] = ((game.state.staffInv?.[uid] ?? []) as Staff[]).map((x) => ({ ...x })); // cartes Staff possédées, non utilisées
+    const staff: Staff[] = []; // seule la carte VAR (dé 2) peut s'y trouver pendant le match
     return mk(uid, g.club_name, formation, TACTICS[c.tactic] ? c.tactic : "balance", idsOfLineup(L), c.captain ?? null, staff);
   };
   const pairs: any[] = [];
@@ -919,6 +915,8 @@ async function startLive(game: any, chsIn?: Record<string, any>) {
     // Joueurs bonifiés par un spectateur lors d'un match précédent : −1 pour ce match seulement
     const pen = (game.state.specPen ??= {});
     for (const u of [P.ids.a, P.ids.b]) if (!isGhost(u)) for (const p of rosterOf(P, u, pl)) if (pen[p.id]) { P.adj[p.id] = (P.adj[p.id] ?? 0) - 1; delete pen[p.id]; }
+    // Cartes Staff attachées à un joueur : bonus de note pour tout le match (donc toute la saison)
+    for (const u of [P.ids.a, P.ids.b]) if (!isGhost(u)) for (const [pid, c] of Object.entries((game.state.staffAtt?.[u] ?? {}) as Record<string, Staff>)) if (pl.find((x: any) => x.id === pid && x.owner_id === u)) P.adj[pid] = (P.adj[pid] ?? 0) + c.bonus;
     liveRefresh(game, P, pl);
     // Duel des milieux (sans dés)
     const duel: any = {};
@@ -996,42 +994,24 @@ function engage(game: any, P: any, uid: string, ids: string[], role: "att" | "de
   const sum = parts.reduce((s: number, x: any) => s + x.v, 0);
   const links = pairLinks(S.formation, L, uniq), linkSum = links.reduce((s, l) => s + l.v, 0);
   const tactic = uniq.length ? (TACTICS[S.tactic] as any)[role] : 0;
-  // Game Changer : le manager le joue à la main sur la confrontation de son choix (sauf les cartes du gardien, d'office dès que le gardien défend).
-  // S'il ne l'a pas joué, il se déclenche d'office au dernier appel du poste qu'il touche (attaque, défense ou milieu) ou, pour une carte
-  // « milieu + attaque » / « milieu + défense », au dernier appel doublé ; au pire sur la dernière action du match.
-  // Valeur = bonus du rôle (attaque ou défense) + bonus « milieu » si au moins un milieu est engagé.
+  // Game Changer : se déclenche AUTOMATIQUEMENT la première fois que les postes qu'il concerne sont engagés ensemble
+  // (ex. carte « −1 défense / −1 milieu » : dès qu'un défenseur ET un milieu défendent). Si ces postes ne sont jamais réunis, il ne se passe rien.
+  // Cartes du gardien : dès que le gardien défend.
   const gcMods: Record<string, number> = S.card?.mods ?? {};
-  const aft = [...S.spent, ...uniq]; // joueurs déjà utilisés, cet appel compris
-  const free = (ids: string[]) => ids.some((id: string) => !aft.includes(id) && !S.out?.[id]); // il reste quelqu'un d'appelable parmi ces joueurs
-  // Les remplacements ne comptent pas (facultatifs) : « dernier appel » = dernier appel avec les joueurs de la composition.
-  // Y aura-t-il encore un appel de ce type après celui-ci ? (un match s'arrête quand plus personne ne peut attaquer : des défenseurs peuvent rester intacts)
-  const opp = otherId(P, uid), oppCanAtt = elig(P, opp, "att").length > 0 || swapAtt(P, opp);
-  const futureAtt = elig(P, uid, "att", aft).length > 0 || swapAtt(P, uid, aft);
-  const futureDef = oppCanAtt && elig(P, uid, "def", aft).length > 0;
-  const futureOf = (r: string) => (r === "att" ? futureAtt : futureDef);
-  const lastAction = !futureAtt && !futureDef;
-  const gcTrig = S.card?.trig === "gk" && role === "def" && uniq.includes(S.lineup.gk); // cartes du gardien : dès que le gardien défend
-  const midIn = uniq.some((id) => line[id] === "MID");
-  const gcRaw = (gcMods[role] ?? 0) + (midIn ? gcMods.mid ?? 0 : 0);
-  const gcKeys = Object.keys(gcMods).filter((k) => gcMods[k]), gcLine = gcKeys.find((k) => k !== "mid"); // poste « attaque » ou « défense » de la carte
-  const midLeft = free(S.lineup.mid); // un milieu de la composition pourra encore être appelé
-  let gcAuto = false;
-  if (!S.card?.trig && gcKeys.length) {
-    if (!gcKeys.includes("mid")) gcAuto = role === gcLine && !futureOf(role); // attaque seule / défense seule : dernier appel de ce poste
-    else if (!gcLine) gcAuto = midIn && !midLeft; // milieu seul : dernier appel d'un milieu
-    else gcAuto = role === gcLine && !(futureOf(role) && midLeft); // doublé : dernier appel doublé (milieu + attaque / défense), sinon dernier appel du poste
-  }
-  // imposée seulement si elle y change quelque chose
-  const gcOn = !!uniq.length && !S.gcUsed && ((!!S.gcArm && gcRaw !== 0) || gcTrig || ((gcAuto || lastAction) && gcRaw !== 0));
-  const card = gcOn ? gcRaw : 0;
-  const staff = uniq.length ? (S.playing?.mods?.[role] ?? 0) + (S.playing?.reroll ?? 0) : 0;
-  return { ids: uniq, parts, sum, links, linkSum, tactic, card, gcOn, gcForced: gcOn && !S.gcArm, staff, total: Math.max(0, round1(sum + linkSum + tactic + card + staff)), tie: !!S.playing?.tie, last: lastChance || undefined };
+  const gcTrig = S.card?.trig === "gk" && role === "def" && uniq.includes(S.lineup.gk);
+  const gcKeys = Object.keys(gcMods).filter((k) => gcMods[k]);
+  const posOf: Record<string, string> = { att: "ATT", def: "DEF", mid: "MID" };
+  const gcRole = gcKeys.find((k) => k !== "mid"); // poste « attaque » ou « défense » de la carte
+  const gcMatch = gcKeys.length > 0 && (!gcRole || gcRole === role) && gcKeys.every((k) => uniq.some((id: string) => line[id] === posOf[k]));
+  const gcOn = !!uniq.length && !S.gcUsed && (gcTrig || (!S.card?.trig && gcMatch));
+  const card = gcOn ? (gcMods[role] ?? 0) + (uniq.some((id: string) => line[id] === "MID") ? gcMods.mid ?? 0 : 0) : 0;
+  const staff = 0;
+  return { ids: uniq, parts, sum, links, linkSum, tactic, card, gcOn, gcForced: gcOn, staff, total: Math.max(0, round1(sum + linkSum + tactic + card + staff)), tie: false, last: lastChance || undefined };
 }
 function commit(P: any, uid: string, role: "att" | "def", e: any) {
   const S = P.side[uid];
   S.spent.push(...e.ids);
   if (e.gcOn) { S.gcUsed = true; S.gcArm = false; }
-  if (S.playing && e.ids.length) { S.used.push({ ...S.playing, turn: P.n + 1 }); S.staff = S.staff.filter((c: Staff) => c.k !== S.playing.k); S.playing = null; }
 }
 function ghostBoost(P: any, uid: string, ids: string[]) {
   const S = P.side[uid];
@@ -1126,15 +1106,15 @@ async function liveSub(game: any, uid: string, line: string, index: number, play
   if (np.injured > 0) fail("Ce joueur est blessé.");
   if ([L.gk, ...L.def, ...L.mid, ...L.att].includes(playerId)) fail("Ce joueur est déjà sur le terrain.");
   if (S.spent.includes(playerId)) fail("Ce joueur a déjà joué : il ne peut plus rentrer.");
-  if (S.subs >= MAX_SUBS) fail(`Tu as déjà fait entrer tes ${MAX_SUBS} remplaçants.`);
-  if (!subLeft(P, S)) fail(`Tu as déjà utilisé tes ${MAX_SUB_SESSIONS} sessions de remplacements (une session = une phase d'attaque ou de défense).`);
+  if (S.subs >= maxSubs(S)) fail(`Tu as déjà fait entrer tes ${maxSubs(S)} remplaçants.`);
+  if (!subLeft(P, S)) fail(`Tu as déjà utilisé tes ${maxSess(S)} sessions de remplacements (une session = une phase d'attaque ou de défense).`);
   if (S.out?.[line === "gk" ? L.gk : L[line][index]] === "red") fail("Un joueur expulsé ne peut pas être remplacé.");
   // Un seul gardien sur le terrain : un gardien ne peut entrer à un poste de champ que si la cage est tenue par un expulsé/blessé
   if (line !== "gk" && np.position === "GK" && !S.out?.[L.gk]) fail("Tu ne peux pas avoir deux gardiens sur le terrain.");
   if (P.cur?.atk?.ids.includes(line === "gk" ? L.gk : L[line][index]) && P.turn !== uid) { /* joueur engagé : le remplacer reste possible */ }
   if (line === "gk") L.gk = playerId; else L[line][index] = playerId;
   S.subs += 1; if (!S.subSess.includes(sessId(P))) S.subSess.push(sessId(P));
-  await addLog(game.id, `🔁 ${S.name} effectue un remplacement (${S.subs}/${MAX_SUBS} remplaçants · session ${S.subSess.length}/${MAX_SUB_SESSIONS}).`, "match");
+  await addLog(game.id, `🔁 ${S.name} effectue un remplacement (${S.subs}/${maxSubs(S)} remplaçants · session ${S.subSess.length}/${maxSess(S)}).`, "match");
   await liveAfter(game);
 }
 // Déplacement d'un joueur sur le terrain : échange de deux postes (les liens sont recalculés)
@@ -1181,7 +1161,7 @@ async function liveForm(game: any, uid: string, formation: string, lineup: any) 
 // Dé 1 (à tout moment) : 1 blessure légère (match) · 2 blessure grave (saison) + carton rouge subi · 6 carton rouge subi (ce match et le suivant)
 // Dé 2 (après le dé adverse) : 1 +1 à toute l'équipe · 3 carte VAR · 6 un joueur grisé revient
 const fieldIds = (S: any) => [S.lineup.gk, ...S.lineup.def, ...S.lineup.mid, ...S.lineup.att] as string[];
-const VAR_CARD: Staff = { k: "var", name: "VAR", role: "Arbitrage vidéo", text: "Annule un but encaissé (ce match)", cost: 0, mods: {} };
+const VAR_CARD: Staff = { k: "var", name: "VAR", role: "Arbitrage vidéo", text: "Annule un but encaissé (ce match)", cost: 0, pos: "GK", bonus: 0 };
 const OUT_RANK: Record<string, number> = { light: 1, red: 2, serious: 3 };
 function applyOut(P: any, of: string, id: string, kind: string) {
   const S = P.side[of]; S.out ??= {};
@@ -1193,6 +1173,12 @@ async function pendDo(game: any, P: any, pl: any[], by: string, of: string, kind
   if (kind === "return") {
     S.spent = S.spent.filter((x: string) => x !== id);
     await addLog(game.id, `🔄 ${S.name} : ${nm} revient sur le terrain.`, "match");
+    return;
+  }
+  if (kind === "double") {
+    const p = rosterOf(P, of, pl).find((x: any) => x.id === id), cur = p ? effC(p, p.position, null, P.adj) : 0;
+    P.adj[id] = (P.adj[id] ?? 0) + cur; liveRefresh(game, P, pl);
+    await addLog(game.id, `✖️2 ${S.name} : la note de ${nm} est doublée (${cur} → ${cur * 2}) jusqu'à la fin du match.`, "match");
     return;
   }
   applyOut(P, of, id, kind);
@@ -1228,7 +1214,7 @@ async function pendDo(game: any, P: any, pl: any[], by: string, of: string, kind
 async function cancelAttack(game: any, P: any, of: string, id: string, nm: string, kind: string, atk: any) {
   const S = P.side[of];
   S.spent = S.spent.filter((x: string) => !atk.ids.includes(x) || x === id || S.out?.[x]);
-  if (atk.gcOn) { S.gcUsed = false; S.gcArm = true; } // attaque annulée : le Game Changer joué revient en main
+  if (atk.gcOn) S.gcUsed = false; // attaque annulée : le Game Changer redevient disponible
   const last = S.used[S.used.length - 1];
   if (last && last.turn === P.n + 1) { S.used.pop(); delete last.turn; S.staff.push(last); }
   P.cur = null; P.stage = "attack"; P.turn = of; P.attacker = of;
@@ -1289,16 +1275,21 @@ async function liveDie(game: any, uid: string, which: number) {
   const v = d(6); S.dice[key] = { v };
   const pend: any[] = (P.pend ??= []);
   let txt = "il ne se passe rien";
+  const pl = await getPlayers(game.id);
   if (which === 1) {
     if (v === 1) { pend.push({ by: uid, of: opp, kind: "light" }); txt = "blessure légère : choisis un joueur adverse"; }
     else if (v === 2) { pend.push({ by: uid, of: opp, kind: "serious" }, { by: opp, of: uid, kind: "red" }); txt = "blessure grave pour un adversaire… mais carton rouge pour toi !"; }
+    else if (v === 5) { for (const p of rosterOf(P, opp, pl)) P.adj[p.id] = (P.adj[p.id] ?? 0) - 1; txt = "−1 pour chaque joueur adverse (titulaires et remplaçants) jusqu'à la fin du match"; liveRefresh(game, P, pl); }
     else if (v === 6) { pend.push({ by: opp, of: uid, kind: "red" }); txt = "carton rouge ! l'adversaire choisit le joueur expulsé"; }
   } else {
-    if (v === 1) { for (const id of fieldIds(S)) P.adj[id] = (P.adj[id] ?? 0) + 1; txt = "+1 pour chaque joueur de l'équipe"; }
-    else if (v === 3) { S.staff.push({ ...VAR_CARD }); txt = "carte VAR gagnée (annule un but encaissé)"; }
-    else if (v === 6) {
+    if (v === 1) {
       if (fieldIds(S).some((id) => S.spent.includes(id) && !S.out?.[id])) { pend.push({ by: uid, of: uid, kind: "return" }); txt = "un joueur grisé revient : choisis-le"; } else txt = "personne à faire revenir";
     }
+    else if (v === 2) { S.xsub = (S.xsub ?? 0) + 1; txt = "un remplacement supplémentaire"; }
+    else if (v === 3) { S.staff.push({ ...VAR_CARD }); txt = "carte VAR gagnée (annule un but encaissé)"; }
+    else if (v === 4) { pend.push({ by: uid, of: uid, kind: "double" }); txt = "la note d'un de tes joueurs est doublée : choisis-le"; }
+    else if (v === 5) { for (const p of rosterOf(P, uid, pl)) P.adj[p.id] = (P.adj[p.id] ?? 0) + 1; txt = "+1 pour chaque joueur de l'équipe (titulaires et remplaçants) jusqu'à la fin du match"; liveRefresh(game, P, pl); }
+    else if (v === 6) { pend.push({ by: opp, of: uid, kind: "red" }); txt = "🟥 carton rouge ! l'adversaire choisit un de tes joueurs"; }
   }
   pushEvent(game, uid, `🎲 ${S.name} lance son dé ${which}`, [{ label: txt, dice: [{ f: 6, v }] }], [P.ids.a, P.ids.b]); // visible seulement par les deux équipes du match
   await addLog(game.id, `🎲 ${S.name} (dé ${which}) : ${v} → ${txt}.`, "match");
@@ -1338,24 +1329,24 @@ async function liveSpec(game: any, uid: string, k: number, pid: string) {
   await addLog(game.id, text, "match");
   await liveAfter(game);
 }
-async function liveStaff(game: any, uid: string, key: string | null) {
-  await liveGuard(game);
-  const P = livePair(game, uid) ?? fail("Tu ne joues pas ce match."), S = P.side[uid];
-  if (P.stage === "done") fail("Ton match est terminé.");
-  needTurn(P, uid);
-  if (key) { S.playing = S.staff.find((c: Staff) => c.k === key) ?? fail("Tu ne possèdes pas cette carte Staff."); } else S.playing = null;
-  await saveGame(game);
+// Attache une carte Staff de l'inventaire à un joueur du bon poste : bonus de note jusqu'à la fin de la saison, définitif.
+async function attachStaff(game: any, uid: string, key: string, pid: string) {
+  const inv: Staff[] = (game.state.staffInv ??= {})[uid] ?? [];
+  const card = inv.find((c) => c.k === key) ?? fail("Tu ne possèdes pas cette carte Staff.");
+  const p = (await getPlayers(game.id)).find((x: any) => x.id === pid && x.owner_id === uid) ?? fail("Ce joueur n'est pas dans ton effectif.");
+  if (p.position !== card.pos) fail(`Cette carte ne s'attache qu'à un ${POSTE[card.pos]}.`);
+  const att = ((game.state.staffAtt ??= {})[uid] ??= {});
+  if (att[pid]) fail("Ce joueur a déjà une carte Staff.");
+  att[pid] = card;
+  game.state.staffInv[uid] = inv.filter((c) => c.k !== key);
+  await addLog(game.id, `🧢 ${card.name} (${card.role}) est attaché à ${p.name} : +${card.bonus} de note jusqu'à la fin de la saison.`, "info");
+}
+async function liveStaff(_game: any, _uid: string, _key: string | null) {
+  fail("Les cartes Staff sont attachées à un joueur (onglet Effectif) : elles agissent toute la saison, pas pendant le match.");
 }
 // Game Changer : le manager l'arme pour sa confrontation en cours (une seule fois par match)
-async function liveGc(game: any, uid: string, on: boolean) {
-  await liveGuard(game);
-  const P = livePair(game, uid) ?? fail("Tu ne joues pas ce match."), S = P.side[uid];
-  if (P.stage === "done") fail("Ton match est terminé.");
-  needTurn(P, uid);
-  if (S.gcUsed) fail("Ta carte Game Changer a déjà été jouée.");
-  if (S.card?.trig === "gk") fail("Cette carte se déclenche d'office dès que ton gardien est engagé en défense.");
-  S.gcArm = !!on;
-  await saveGame(game);
+async function liveGc(_game: any, _uid: string, _on: boolean) {
+  fail("Le Game Changer se déclenche automatiquement quand les postes concernés sont engagés.");
 }
 // Carte Boost : posée à tout moment sur un joueur de sa composition
 async function liveBoost(game: any, uid: string, pid: string) {
@@ -1812,7 +1803,6 @@ async function finishLive(game: any) {
       if (!uid) continue;
       const g = byUid(uid);
       g.season_pts += pts[i]; g.season_gf += gf; g.season_ga += gaa;
-      if (S.used.length) game.state.staffInv[uid] = (game.state.staffInv?.[uid] ?? []).filter((x: Staff) => !S.used.some((u: any) => u.k === x.k));
       // Les blessures n'existent que par le dé 1 / dé 2 du match (voir S.out) : aucune blessure aléatoire.
     }
     for (const [S, uid] of [[A, ua], [B, ub]] as any[]) {
@@ -1954,7 +1944,11 @@ async function resolvePhase(game: any) {
           if (Number(g.budget) >= card.cost) {
             g.budget = r2(Number(g.budget) - card.cost); await led(game, g, -card.cost, `Staff : ${card.name} (${card.role})`);
             ((game.state.staffInv ??= {})[g.user_id] ??= []).push(card);
-            await log(`Staff : ${g.club_name} recrute ${card.name} (${card.role}) pour ${card.cost} M€. La carte reste disponible jusqu'à son utilisation.`);
+            await log(`Staff : ${g.club_name} recrute ${card.name} (${card.role}) pour ${card.cost} M€. À attacher à un joueur (${POSTE[card.pos]}) : elle agira jusqu'à la fin de la saison.`);
+            if (isBot(g.user_id)) { // les managers IA attachent tout de suite la carte à leur meilleur joueur du poste
+              const best = (await getPlayers(game.id)).filter((p: any) => p.owner_id === g.user_id && p.position === card.pos && !((game.state.staffAtt?.[g.user_id] ?? {})[p.id])).sort((a: any, b: any) => b.rating - a.rating)[0];
+              if (best) await attachStaff(game, g.user_id, card.k, best.id);
+            }
           }
           continue;
         }
@@ -2588,7 +2582,7 @@ function botInvest(game: any, g: any, pl: any[]) {
 }
 function botCoachPick(game: any, g: any) {
   const offers: Staff[] = game.state.coachOffers?.[g.user_id] ?? [], budget = Number(g.budget);
-  const val = (c: Staff) => Object.values(c.mods).reduce((s, x) => s + x, 0) + (c.reroll ?? 0) * 2 + (c.tie ? 2 : 0);
+  const val = (c: Staff) => c.bonus;
   return offers.filter((c) => c.cost <= budget).sort((a, c) => val(c) / c.cost - val(a) / a.cost)[0]?.k ?? null;
 }
 
@@ -3023,7 +3017,7 @@ function botChoose(game: any, P: any, uid: string, role: "att" | "def", pl: any[
     const top = od.sort((a, b) => (oroster.get(b)?.rating ?? 0) - (oroster.get(a)?.rating ?? 0)).slice(0, 5);
     let m = 0;
     for (const set of subsOf(top, 1, MAX_ENGAGE)) { const e = (() => { try { return engage(game, P, opp, set, "def", pl); } catch { return null; } })(); if (e) m = Math.max(m, e.total); }
-    need = m + (O.playing ? 1 : 0);
+    need = m;
   }
   const wins = (e: any) => (role === "def" ? !(atk.total > e.total || (atk.total === e.total && atk.tie)) : e.total > need || (e.total === need && e.tie));
   const best = (cands: string[][]) => {
@@ -3031,14 +3025,7 @@ function botChoose(game: any, P: any, uid: string, role: "att" | "def", pl: any[
     return good.sort((a, b) => cost(a.s) - cost(b.s))[0]?.s ?? null;
   };
   let pick = best(sets);
-  if (pick) return { ids: pick, card: S.playing?.k ?? null, w: true };
-  // essaie avec une carte Staff
-  for (const c of (tier(game) >= 1 ? [...S.staff] : []).filter((x: Staff) => x.k !== "var").sort((a: Staff, b: Staff) => a.cost - b.cost)) {
-    const prev = S.playing; S.playing = c;
-    pick = best(sets);
-    S.playing = prev;
-    if (pick) return { ids: pick, card: c.k, w: true };
-  }
+  if (pick) return { ids: pick, card: null, w: true };
   if (role === "def") return auto(); // attaque trop forte : on sacrifie les plus faibles
   // attaque impossible à passer à coup sûr : on met la pression avec des joueurs peu coûteux
   const ranked = sets.map((s) => ({ s, e: ev(s) })).filter((x) => x.e && (x.e as any).total >= need * 0.85).sort((a, b) => cost(a.s) - cost(b.s));
@@ -3104,7 +3091,7 @@ function botLivePlan(game: any, pl: any[]): any[] {
         }
       }
       // Légendaire : un titulaire grisé cède sa place (donc ses voisins de liens) à un remplaçant qui renforce le mieux la prochaine attaque ou défense, liens compris
-      if (!seq.length && smart && tier(game) >= 3 && S.subs < MAX_SUBS && canSub(P, uid, pl)) {
+      if (!seq.length && smart && tier(game) >= 3 && S.subs < maxSubs(S) && canSub(P, uid, pl)) {
         const inL = new Set<string>(fieldIds(S)), bench = roster.filter((p: any) => p.injured <= 0 && !inL.has(p.id) && !S.spent.includes(p.id) && p.position !== "GK");
         const byAll = new Map<string, any>(roster.map((p: any) => [p.id, p]));
         const base = freshBest(S, byAll, "att") + freshBest(S, byAll, "def");
@@ -3121,7 +3108,7 @@ function botLivePlan(game: any, pl: any[]): any[] {
         if (bs) seq.push({ action: "live_sub", line: bs.line, index: bs.i, playerId: bs.id });
       }
       // remplacement tactique : un titulaire déjà engagé (grisé) cède sa place à un remplaçant frais, s'il apporte quelque chose à ce poste
-      if (!seq.length && S.subs < (smart ? MAX_SUBS : 2) && (smart || rnd(3) === 0) && canSub(P, uid, pl)) {
+      if (!seq.length && S.subs < (smart ? maxSubs(S) : 2) && (smart || rnd(3) === 0) && canSub(P, uid, pl)) {
         const inL = new Set<string>(fieldIds(S));
         let best: any = null;
         for (const line of ["def", "mid", "att"] as const) S.lineup[line].forEach((id: string, i: number) => {
@@ -3161,14 +3148,6 @@ function botLivePlan(game: any, pl: any[]): any[] {
           if (!target && ch.ids.length) target = rank(ch.ids)[0] ?? null;
           if (target && S.captain !== target) bodies.push({ action: "live_captain", playerId: target });
         }
-      }
-      if (ch.card && S.playing?.k !== ch.card) bodies.push({ action: "live_staff", key: ch.card });
-      // Game Changer : joué dès qu'il rapporte quelque chose sur cette confrontation (sinon il sera imposé sur la dernière action)
-      if (!S.gcUsed && !S.card?.trig && tier(game) >= 1 && ch.ids.length) {
-        const gm: Record<string, number> = S.card?.mods ?? {};
-        const midIn = ch.ids.some((id: string) => S.lineup.mid.includes(id));
-        const v = (gm[role] ?? 0) + (midIn ? gm.mid ?? 0 : 0);
-        if (v > 0 !== !!S.gcArm) bodies.push({ action: "live_gc", on: v > 0 });
       }
       if (!ch.ids.length) {
         if (role === "att") bodies.push({ action: "live_pass" });
@@ -3579,6 +3558,10 @@ async function handleInner(user: any, b: any, held: string[]) {
     }
     case "live_swap": { await liveSwap(game, user.id, String(b.line), Number(b.index), String(b.line2), Number(b.index2)); return { ok: true }; }
     case "live_form": { await liveForm(game, user.id, String(b.formation), b.lineup); return { ok: true }; }
+    case "staff_attach": {
+      if (game.state.live) fail("Attache ta carte Staff en dehors d'un match en cours.");
+      await attachStaff(game, user.id, String(b.key), String(b.playerId)); await saveGame(game); return { ok: true };
+    }
     case "live_staff": { await liveStaff(game, user.id, b.key ? String(b.key) : null); return { ok: true }; }
     case "live_gc": { await liveGc(game, user.id, !!b.on); return { ok: true }; }
     case "forced_sell": {
@@ -3615,7 +3598,7 @@ async function handleInner(user: any, b: any, held: string[]) {
       if (gp.ready) fail("Tu as déjà validé ta phase.");
       const co = (game.state.coachOffers ??= {});
       if (!co[user.id]) {
-        const owned = ((game.state.staffInv?.[user.id] ?? []) as Staff[]).map((c) => c.k);
+        const owned = [...((game.state.staffInv?.[user.id] ?? []) as Staff[]), ...Object.values(game.state.staffAtt?.[user.id] ?? {}) as Staff[]].map((c) => c.k);
         co[user.id] = shuffle(STAFF.filter((c) => !owned.includes(c.k))).slice(0, 2);
         await saveGame(game);
       }

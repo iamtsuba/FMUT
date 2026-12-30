@@ -32,7 +32,7 @@ const BUILD = {
   training: { ico: "🏋️", name: "Centre d'entraînement", desc: "+1 joueur entraîné à chaque intersaison." },
   scouting: { ico: "🔭", name: "Recruteurs", desc: "+1 joueur proposé (tirage) à chaque intersaison." },
   academy: { ico: "🎓", name: "Centre de formation", desc: "Chaque saison, des jeunes te sont proposés (gratuit : 1 · 20 M€ : 2 · 35 M€ : 2 · 50 M€ : 2) et tu remplis les places du centre (1 · 2 · 3 · 3), avec des jeunes ou des joueurs de ton effectif (note 1 à 5). Chaque place donne un bonus de fin de saison (+1 à +3) et permet de revendre le joueur (70 % à 120 % de sa valeur estimée). Hors des 22, indisponibles pour les matchs." },
-  medical: { ico: "🧢", name: "Coaching", desc: "Choix exclusif et définitif : 2 cartes Staff te sont proposées, tu peux en acheter 0 ou 1. Pas de niveau. Elle reste à toi jusqu'à ce que tu la joues en match." },
+  medical: { ico: "🧢", name: "Coaching", desc: "Choix exclusif et définitif : 2 cartes Staff te sont proposées, tu peux en acheter 0 ou 1. Pas de niveau. La carte s'attache à un joueur du poste (onglet Effectif) : bonus de note jusqu'à la fin de la saison." },
 };
 const LINE_NAME = { mid: "milieu", att: "attaque", def: "défense" };
 const SALARY = { 1: 0.25, 2: 0.5, 3: 1, 4: 2, 5: 3, 6: 4, 7: 5, 8: 7.5, 9: 10, 10: 15 };
@@ -200,6 +200,7 @@ function pcard(p, o = {}) {
     <div class="nm">${esc(o.full ? p.name : surname(p.name))}</div>
     ${o.ghost ? "" : `<div class="fin" title="Valeur marchande · salaire par saison"><span>${HS}${M(pvF(p))}M</span><span>${BN}${M(salary(p.rating))}M</span></div>`}
     <div class="sub">${o.sub ?? ""}</div>
+    ${!o.ghost && p.owner_id && staffOf(p) ? `<span class="stb" title="Carte Staff : ${esc(staffOf(p).name)} (+${staffOf(p).bonus} jusqu'à la fin de la saison)">🧢+${staffOf(p).bonus}</span>` : ""}
     ${p.retiring ? `<span class="retb" title="Dernière saison : retraite en fin de saison">👴</span>` : ""}
     ${o.tag ? `<span class="tag">${o.tag}</span>` : ""}
     ${p.injured > 0 ? `<div class="cross${p.suspended ? " susp" : ""}" title="${p.suspended ? `Suspendu (carton rouge) : ${injTxt(p)}` : isSer(p) ? `Blessure grave : ${injTxt(p)} avant la fin de la saison` : `Blessé : ${injTxt(p)}`}">${p.suspended ? `<span class="rcard"></span>` : isSer(p) ? "🚑" : "🩹"}<span class="crn">${injTxt(p)}</span></div>` : ""}
@@ -818,7 +819,8 @@ function squadPanel() {
   const view = [...r, ...lentOut];
   const centre = S.G.pl.filter((p) => p.ac === UID()), sel = view.concat(centre).find((p) => p.id === S.ui.sqSel);
   const card = (p) => ({ click: true, sel: p.id === S.ui.sqSel, data: { act: "sqpick", id: p.id } });
-  return `<div class="card"><h2>Mon effectif (${r.length} joueurs${lentOut.length ? `, ${lentOut.length} prêté${lentOut.length > 1 ? "s" : ""}` : ""})</h2><p class="muted small">Masse salariale : ${M(r.reduce((s, p) => s + (SALARY[Math.max(1, Math.min(10, Math.round(p.rating)))] || 0), 0))} M€ par saison.</p>
+  const stOn = Object.keys(S.G.game.state.staffAtt?.[UID()] || {}).length || (S.G.game.state.staffInv?.[UID()] || []).length;
+  return (stOn ? staffBox(me()) : "") + `<div class="card"><h2>Mon effectif (${r.length} joueurs${lentOut.length ? `, ${lentOut.length} prêté${lentOut.length > 1 ? "s" : ""}` : ""})</h2><p class="muted small">Masse salariale : ${M(r.reduce((s, p) => s + (SALARY[Math.max(1, Math.min(10, Math.round(p.rating)))] || 0), 0))} M€ par saison.</p>
     <div class="sqwrap"><div><div class="sqfit" style="zoom:${squadZoom(view)}">${squadBoard(view, { band, card })}</div>${centre.length ? `<h3 style="margin:12px 0 6px">🎓 Au centre de formation <span class="muted small">(hors des 22 · +2 en fin de saison)</span></h3><div class="cards nozoom">${centre.map((p) => pcard(p, { size: "tiny", ...card(p) })).join("")}</div>` : ""}</div>
     <aside class="sqhist">${sel ? playerHistory(sel) : `<p class="muted small">Clique sur un joueur pour voir son parcours : clubs, notes et prix saison par saison.</p>`}</aside></div>${sel && window.matchMedia("(max-width: 900px)").matches ? `<div class="popback sqpopback" data-act="sqclose"><div class="pop sqpop" data-act="noop"><div class="pophead sqhead"><h2>${esc(sel.name)}</h2></div><div class="popbody"><div class="sqbig">${pcard(sel, {})}</div>${playerHistory(sel)}</div><div class="center sqfoot"><button class="ghost" data-act="sqclose">Fermer</button></div></div></div>` : ""}</div>`;
 }
@@ -1214,7 +1216,7 @@ function investPanel() {
         <div class="row sp"><span class="big">${b.ico}</span><b style="font-size:20px">${on ? "✓ " : ""}${max ? "Niveau max" : buildCost(lvl) + " M€"}</b></div>${broke ? `<div class="bad small">Fonds insuffisants</div>` : ""}
         <h3 style="color:#fff;font-size:17px;text-transform:none;letter-spacing:0">${b.name}</h3><div class="pips">${[0, 1, 2].map((i) => `<i class="${i < lvl ? "f" : i === lvl && on ? "n" : ""}"></i>`).join("")}</div>
         <div class="muted">${b.desc}</div><div class="small" style="margin-top:4px">Niveau ${lvl} ${max ? "" : `→ ${lvl + 1}`}</div></div>`; }).join("")}</div>
-    ${coach ? `<div style="margin-top:16px"><h3 style="text-transform:none;letter-spacing:0;font-size:17px">🧢 Cartes Staff proposées <span class="muted small">(0 ou 1 à acheter · tu ne paies que la carte que tu choisis · elle reste à toi jusqu'à son utilisation en match)</span></h3>
+    ${coach ? `<div style="margin-top:16px"><h3 style="text-transform:none;letter-spacing:0;font-size:17px">🧢 Cartes Staff proposées <span class="muted small">(0 ou 1 à acheter · tu ne paies que la carte que tu choisis · tu l'attaches ensuite à un joueur du poste : bonus de note jusqu'à la fin de la saison, puis elle disparaît)</span></h3>
       ${offers.length ? `<div class="staffs">${offers.map((c) => `<div class="staff ${S.ui.coach === c.k ? "on" : ""} ${S.ui.coach !== c.k && c.cost > Number(g.budget) ? "dim" : ""}" data-act="coachpick" data-k="${c.k}">
         <div class="sn">${esc(c.name)}</div><div class="sr">${esc(c.role)}</div><div class="sx">${esc(c.text)}</div><div class="sp">${c.cost} M€</div>${S.ui.coach === c.k ? `<div class="stag">✓ ACHETÉE</div>` : ""}</div>`).join("")}</div>
         <p class="muted small">Ne rien choisir est possible : rien n'est alors facturé.</p>` : `<p class="muted small">Tirage des cartes en cours…</p>`}</div>` : ""}
@@ -1446,11 +1448,16 @@ function miniPanel() {
     <div class="actbar"><button class="mkbtn swapbtn" data-act="popup" data-p="mini">🤝 Entrer dans le ${MN}</button>${g.ready ? "" : `<button class="ok" data-act="minidone">✅ Terminer le ${MN}</button>`}</div>`;
 }
 const staffTotal = () => 0;
+const staffOf = (p) => S.G?.game.state.staffAtt?.[p.owner_id]?.[p.id] || null;
 function staffBox(g) {
-  const inv = S.G.game.state.staffInv?.[UID()] || [];
-  if (!inv.length) return `<div class="card"><h2>🧢 Cartes Staff</h2><p class="muted small">Tu n'as aucune carte Staff. Choisis le <b>Coaching</b> pendant l'intersaison : on te propose alors 2 cartes, dont tu peux acheter une.</p></div>`;
-  return `<div class="card"><h2>🧢 Mes cartes Staff <span class="muted small">(à jouer pendant tes matchs, avant ton lancer de dés ; conservées tant qu'elles ne sont pas utilisées)</span></h2>
-    <div class="staffs">${inv.map((c) => `<div class="staff on"><div class="sn">${esc(c.name)}</div><div class="sr">${esc(c.role)}</div><div class="sx">${esc(c.text)}</div></div>`).join("")}</div></div>`;
+  const st = S.G.game.state, inv = st.staffInv?.[UID()] || [], att = st.staffAtt?.[UID()] || {}, roster = (S.G.pl || []).filter((p) => p.owner_id === UID());
+  const attached = Object.entries(att).map(([pid, c]) => ({ c, p: roster.find((x) => x.id === pid) })).filter((x) => x.p);
+  if (!inv.length && !attached.length) return `<div class="card"><h2>🧢 Cartes Staff</h2><p class="muted small">Tu n'as aucune carte Staff. Choisis le <b>Coaching</b> pendant l'intersaison : on te propose alors 2 cartes, dont tu peux acheter une. Une carte s'attache à un joueur du poste concerné et lui donne son bonus de note <b>jusqu'à la fin de la saison</b>.</p></div>`;
+  const sel = inv.find((c) => c.k === S.view.staffk), POS = { GK: "gardien", DEF: "défenseur", MID: "milieu", ATT: "attaquant" };
+  return `<div class="card"><h2>🧢 Mes cartes Staff <span class="muted small">(attachée à un joueur du bon poste, elle agit à tous tes matchs jusqu'à la fin de la saison, puis disparaît)</span></h2>
+    ${inv.length ? `<p class="small">À attacher (choix définitif) :</p><div class="staffs">${inv.map((c) => `<div class="staff ${sel?.k === c.k ? "on" : ""}" data-act="staffpick" data-k="${c.k}" style="cursor:pointer"><div class="sn">${esc(c.name)}</div><div class="sr">${esc(c.role)}</div><div class="sx">${esc(c.text)}</div></div>`).join("")}</div>` : ""}
+    ${sel ? `<p class="small" style="margin-top:8px">Choisis le ${POS[sel.pos]} qui recevra <b>${esc(sel.name)}</b> (+${sel.bonus}) :</p><div class="staffs">${roster.filter((p) => p.position === sel.pos && !att[p.id]).sort((a, b) => b.rating - a.rating).map((p) => `<button class="lchip" data-act="staffattach" data-k="${sel.k}" data-id="${p.id}">${esc(p.name)} <small>${p.rating}</small></button>`).join("") || `<span class="muted small">Aucun ${POS[sel.pos]} disponible dans ton effectif.</span>`}</div>` : ""}
+    ${attached.length ? `<p class="small" style="margin-top:10px">Déjà attachées (jusqu'à la fin de la saison) :</p><div class="staffs">${attached.map(({ c, p }) => `<div class="staff on"><div class="sn">${esc(c.name)}</div><div class="sr">${esc(c.role)}</div><div class="sx">+${c.bonus} → <b>${esc(p.name)}</b> (${p.rating} → ${p.rating + c.bonus})</div></div>`).join("")}</div>` : ""}</div>`;
 }
 const PH_LAB = { lobby: "Départ", order: "Ordre", draft: "Draft", finance: "Finances", training: "Entraînement", scouting: "Recrutement", academy: "Formation", invest: "Investissements", mercato: "Mercato", deadline: "Dernier jour", mini: "Mini-Mercato", match: "Saison" };
 const r2n = (v) => Math.round(v * 100) / 100;
@@ -1653,7 +1660,7 @@ const LIVE = { sheet: "", sel: [], key: "", boost: false, cap: false, sub: null,
 const liveOk = (P) => !!P && P.v === 2;
 const waitPick = () => { const P = liveMine(), q = P?.pend?.[0]; return !!q && q.by !== UID(); };
 // Remplacements : 5 remplaçants max, répartis sur 3 sessions (phase d'attaque ou de défense) au plus
-const subInfo = (P, S2) => { const l = S2.subSess || [], cur = `${P.stage}:${P.n}`, left = Math.max(0, 5 - (S2.subs || 0)); return { left, sess: Math.max(0, 3 - l.length), ok: left > 0 && (l.length < 3 || l.includes(cur)) }; };
+const subInfo = (P, S2) => { const l = S2.subSess || [], cur = `${P.stage}:${P.n}`, xs = S2.xsub || 0, left = Math.max(0, 5 + xs - (S2.subs || 0)); return { left, sess: Math.max(0, 3 + xs - l.length), ok: left > 0 && (l.length < 3 + xs || l.includes(cur)) }; };
 const myT = () => { const P = liveMine(); return !!P && P.turn === UID() && !waitPick(); };
 const NOT_TURN = "Ce n'est pas votre tour.";
 const notTurn = () => (waitPick() ? "En attente du choix de l'adversaire (blessure ou carton rouge)." : NOT_TURN);
@@ -1702,22 +1709,22 @@ function gcValue(S2, role, ids) {
   const m = S2.card?.mods || {}, midIn = (ids || []).some((id) => (S2.lineup?.mid || []).includes(id));
   return (m[role] ?? 0) + (midIn ? m.mid ?? 0 : 0);
 }
-// Texte : à quel appel une carte non jouée se déclenche d'office (selon les postes qu'elle touche)
-function gcAutoText(mods) {
-  const ks = Object.keys(mods || {}).filter((k) => mods[k]), line = ks.find((k) => k !== "mid"), lab = { att: "attaque", def: "défense" };
-  if (!ks.length) return "";
-  if (ks.includes("mid") && line) return `ton dernier appel doublé (milieu + ${lab[line]})`;
-  if (ks.includes("mid")) return "ton dernier appel d'un milieu";
-  return `ton dernier appel en ${lab[line]}`;
+// Le Game Changer se déclenche tout seul la 1re fois que TOUS les postes qu'il concerne sont engagés (même logique que le moteur)
+function gcMatch(S2, role, ids) {
+  const m = S2.card?.mods || {}, ks = Object.keys(m).filter((k) => m[k]), line = ks.find((k) => k !== "mid"), L = S2.lineup || {};
+  const has = { att: (L.att || []).some((id) => (ids || []).includes(id)), def: (L.def || []).some((id) => (ids || []).includes(id)), mid: (L.mid || []).some((id) => (ids || []).includes(id)) };
+  return !!ks.length && (!line || line === role) && ks.every((k) => has[k]);
 }
+const GC_POSTES = { att: "un attaquant", mid: "un milieu", def: "un défenseur" };
+const gcWhen = (mods) => { const ks = Object.keys(mods || {}).filter((k) => mods[k]); return ks.length ? `dès que tu engages ${ks.map((k) => GC_POSTES[k]).join(" ET ")}` : ""; };
 // Les cartes du gardien se déclenchent d'office dès que le gardien est engagé en défense
 const gcTrig = (S2, role, ids) => S2.card?.trig === "gk" && role === "def" && (ids || []).includes(S2.lineup?.gk);
 function liveEst(P, S2, role) {
   const sum = LIVE.sel.reduce((s, id) => s + (liveSnapById(S2, id)?.eff ?? 0), 0);
   const links = liveSelLinks(S2, LIVE.sel), lk = links.reduce((s, l) => s + l.v, 0);
   const tac = LIVE.sel.length ? TACTICS[S2.tactic].mod[role] : 0;
-  const card = LIVE.sel.length && !S2.gcUsed && (S2.gcArm || gcTrig(S2, role, LIVE.sel)) ? gcValue(S2, role, LIVE.sel) : 0;
-  const st = LIVE.sel.length ? (S2.playing?.mods?.[role] ?? 0) + (S2.playing?.reroll ?? 0) : 0;
+  const card = LIVE.sel.length && !S2.gcUsed && (gcTrig(S2, role, LIVE.sel) || (!S2.card?.trig && gcMatch(S2, role, LIVE.sel))) ? gcValue(S2, role, LIVE.sel) : 0;
+  const st = 0;
   return { sum, links, lk, tac, card, st, total: Math.max(0, Math.round((sum + lk + tac + card + st) * 10) / 10) };
 }
 // Jeton d'un joueur sur le terrain
@@ -1845,9 +1852,9 @@ function liveCtl(P, split) {
   // Choix en attente (dés) et dés du match
   const pq = P.pend?.[0];
   if (pq) {
-    const KT = { light: "blesser légèrement (ce match)", serious: "blesser gravement (toute la saison)", red: "expulser (ce match et le suivant)", return: "faire revenir sur le terrain" };
+    const KT = { light: "blesser légèrement (ce match)", serious: "blesser gravement (toute la saison)", red: "expulser (ce match et le suivant)", return: "faire revenir sur le terrain", double: "doubler la note (jusqu'à la fin du match)" };
     const nx = P.pend.length > 1 ? ` <span class="muted small">Ensuite : ${esc(P.side[P.pend[1].by]?.name || "l'adversaire")} choisira à son tour.</span>` : "";
-    parts.unshift(pq.by === me ? `<div class="lsec dicepick"><b>🎲 Clique sur le joueur à ${KT[pq.kind]}</b>${pq.kind === "return" ? " (un de tes joueurs grisés)" : pq.of === me ? " (un de tes joueurs)" : " (un joueur adverse)"}.${nx}</div>` : `<div class="lsec muted small">⏳ ${esc(P.side[pq.by]?.name || "L'adversaire")} doit choisir un joueur (dé).${nx}</div>`);
+    parts.unshift(pq.by === me ? `<div class="lsec dicepick"><b>🎲 Clique sur le joueur à ${KT[pq.kind]}</b>${pq.kind === "return" ? " (un de tes joueurs grisés)" : pq.kind === "double" ? " (un de tes joueurs encore disponibles)" : pq.of === me ? " (un de tes joueurs)" : " (un joueur adverse)"}.${nx}</div>` : `<div class="lsec muted small">⏳ ${esc(P.side[pq.by]?.name || "L'adversaire")} doit choisir un joueur (dé).${nx}</div>`);
   }
   if (S2.staff.some((c) => c.k === "var")) {
     const t = P.turns[P.turns.length - 1], can = t && t.goal && t.def === me && !t.var && P.stage !== "done";
@@ -1857,18 +1864,14 @@ function liveCtl(P, split) {
   { const cp = [S2.snap.gk, ...S2.snap.def, ...S2.snap.mid, ...S2.snap.att].find((x) => x.cap); if (cp) { const cok = S2.spent.includes(cp.id) || S2.out?.[cp.id]; parts.push(`<div class="lsec"><button class="lchip boostbtn ${LIVE.cap ? "on" : ""}" data-act="livecapmode" ${cok ? "" : "disabled"} title="${cok ? "" : "Le brassard ne peut bouger que si ton capitaine a déjà joué (grisé)"}">🎖️ Capitaine +${cp.cap} : ${esc(cp.name)} ${cok ? (LIVE.cap ? "— clique sur le joueur qui reçoit le brassard" : "(déplacer le brassard)") : "(pas encore joué : brassard bloqué)"}</button></div>`); } }
   if (S2.boost && !S2.boost.used) parts.push(`<div class="lsec"><button class="lchip boostbtn ${LIVE.boost ? "on" : ""}" data-act="liveboostmode">⚡ Carte Boost +${S2.boost.value} ${LIVE.boost ? "— clique sur un de tes joueurs" : "(à poser sur un joueur)"}</button></div>`);
   else if (S2.boost) parts.push(`<div class="lsec muted small">⚡ Boost +${S2.boost.value} posé sur ${esc(liveSnapById(S2, S2.boost.target)?.name || "un joueur")}.</div>`);
-  // Game Changer : jouable une fois dans le match, sur la confrontation de son choix
+  // Game Changer : automatique (plus de bouton)
   if (S2.card && Object.keys(S2.card.mods || {}).length) {
-    const role = P.stage === "attack" ? "att" : "def", v = gcValue(S2, role, LIVE.sel);
+    const role = P.stage === "attack" ? "att" : "def", on = !S2.gcUsed && (gcTrig(S2, role, LIVE.sel) || (!S2.card.trig && gcMatch(S2, role, LIVE.sel)));
     const eff2 = Object.entries(S2.card.mods).map(([k, x]) => `${sign(x)} ${{ att: "att", mid: "mil", def: "déf" }[k] || k}`).join(" · ");
     parts.push(S2.gcUsed
-      ? `<div class="lsec muted small">🎴 Game Changer « ${esc(S2.card.name)} » déjà joué.</div>`
-      : S2.card.trig === "gk"
-        ? `<div class="lsec"><div class="lchip boostbtn ${gcTrig(S2, role, LIVE.sel) ? "on" : ""}" style="cursor:default">🎴 Game Changer — ${esc(S2.card.name)} <small>${esc(eff2)}</small></div><div class="small muted">Automatique : il se déclenche dès que tu engages ton gardien en défense.</div></div>`
-        : `<div class="lsec"><button class="lchip boostbtn ${S2.gcArm && v ? "on" : ""}" data-act="livegc" ${!v && !S2.gcArm ? "disabled" : ""} title="${v ? "" : "Aucun joueur sélectionné ne profite de cette carte"}">🎴 Game Changer — ${esc(S2.card.name)} <small>${esc(eff2)}</small> ${S2.gcArm ? (v ? `— joué sur cette action (${sign(v)})` : "— armé, mais sans effet avec cette sélection") : v ? "(à jouer quand tu veux)" : "(aucun effet avec cette sélection)"}</button><div class="small muted">Si tu ne le joues pas, il se déclenche d'office à ${gcAutoText(S2.card.mods)}.</div></div>`);
+      ? `<div class="lsec muted small">🎴 Game Changer « ${esc(S2.card.name)} » (${esc(eff2)}) déjà déclenché.</div>`
+      : `<div class="lsec"><div class="lchip boostbtn ${on ? "on" : ""}" style="cursor:default">🎴 Game Changer — ${esc(S2.card.name)} <small>${esc(eff2)}</small>${on ? " — se déclenche avec cette sélection" : ""}</div><div class="small muted">Automatique : ${S2.card.trig === "gk" ? "il se déclenche dès que tu engages ton gardien en défense." : `il se déclenche ${esc(gcWhen(S2.card.mods))}.`}</div></div>`);
   }
-  // Staff
-  if (S2.staff.some((c) => c.k !== "var")) parts.push(`<div class="lsec"><div class="small muted">Cartes Staff (jouée sur ta prochaine attaque ou défense) :</div>${S2.staff.filter((c) => c.k !== "var").map((c) => `<button class="lchip ${S2.playing?.k === c.k ? "on" : ""}" data-act="livestaff" data-k="${c.k}">🧢 ${esc(c.name)} <small>${esc(c.text)}</small></button>`).join("")}</div>`);
   let ctl = parts.join("");
   // Un choix lié à un dé est en attente : attaque / défense / passe sont bloquées jusqu'à sa résolution (tour par tour)
   const blk = (h) => (pq ? h.replace(/<button class="ok" data-act="live(attack|defend)"/g, '<button class="ok" data-act="live$1" disabled').replace('data-act="livepass"', 'data-act="livepass" disabled') : h);
@@ -1902,16 +1905,14 @@ function liveMobBits(P) {
   if (S2.boost) tiles.push(S2.boost.used ? tile("used", "⚡", `Boost +${S2.boost.value}`, "posé", "", false, true) : tile("", "⚡", `Boost +${S2.boost.value}`, LIVE.boost ? "touche un joueur" : "à poser", 'data-act="liveboostmode"', LIVE.boost, false));
   if (S2.card && Object.keys(S2.card.mods || {}).length) {
     const r = P.stage === "attack" ? "att" : "def", v = gcValue(S2, r, LIVE.sel), eff = Object.entries(S2.card.mods).map(([k, x]) => `${sign(x)} ${{ att: "att", mid: "mil", def: "déf" }[k] || k}`).join(" ");
-    if (S2.gcUsed) tiles.push(tile("used", "🎴", "Game Changer", "joué", "", false, true));
-    else if (S2.card.trig === "gk") tiles.push(tile("", "🎴", "Game Changer", `auto · ${esc(eff)}`, "", gcTrig(S2, r, LIVE.sel), true));
-    else tiles.push(tile("", "🎴", "Game Changer", esc(eff), 'data-act="livegc"', S2.gcArm && v, !v && !S2.gcArm));
+    if (S2.gcUsed) tiles.push(tile("used", "🎴", "Game Changer", "déclenché", "", false, true));
+    else tiles.push(tile("", "🎴", "Game Changer", `auto · ${esc(eff)}`, "", !S2.card.trig ? gcMatch(S2, r, LIVE.sel) : gcTrig(S2, r, LIVE.sel), true));
   }
-  S2.staff.filter((c) => c.k !== "var").forEach((c) => tiles.push(tile("", "🧢", esc(c.name), esc(c.text), `data-act="livestaff" data-k="${c.k}"`, S2.playing?.k === c.k, false)));
   const sq = (l, v, cls = "") => `<div class="sq ${cls}"><small>${l}</small><b>${v}</b></div>`;
   let calc = "", btn = "";
   if (over) { calc = `<div class="calcwait">🏁 Match terminé</div>`; btn = `<button class="ok" data-act="livequit">Quitter le match</button>`; }
   else if (pq && pq.by === me) {
-    const KT = { light: "blesser légèrement", serious: "blesser gravement", red: "expulser", return: "faire revenir" };
+    const KT = { light: "blesser légèrement", serious: "blesser gravement", red: "expulser", return: "faire revenir", double: "doubler" };
     calc = `<div class="calcwait pick">🎲 Touche le joueur à ${KT[pq.kind]}${pq.of === me ? "" : " (équipe adverse)"}</div>`;
     btn = `<button class="ok" disabled>⏳ Choisis un joueur</button>`;
   } else if (role === "att" || role === "def") {
@@ -2757,6 +2758,8 @@ const A = {
   liveroll: (el) => run(async () => { await api({ action: "live_die", gameId: S.G.game.id, which: +el.dataset.w }); await loadGame(S.G.game.id); }),
   livepick: (el) => run(async () => { await api({ action: "live_pick", gameId: S.G.game.id, playerId: el.dataset.pid }); await loadGame(S.G.game.id); }),
   livevar: () => run(async () => { await api({ action: "live_var", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),
+  staffpick: (el) => { S.view.staffk = S.view.staffk === el.dataset.k ? null : el.dataset.k; render(); },
+  staffattach: (el) => run(async () => { await api({ action: "staff_attach", gameId: S.G.game.id, key: el.dataset.k, playerId: el.dataset.id }); S.view.staffk = null; await loadGame(S.G.game.id); }),
   livegc: () => !myT() ? toast(notTurn(), true) : run(async () => { const S2 = liveMine()?.side[UID()]; await api({ action: "live_gc", gameId: S.G.game.id, on: !S2?.gcArm }); await loadGame(S.G.game.id); }),
   livestaff: (el) => !myT() ? toast(notTurn(), true) : run(async () => { const P = liveMine(), cur = P?.side[UID()]?.playing; await api({ action: "live_staff", gameId: S.G.game.id, key: cur?.k === el.dataset.k ? null : el.dataset.k }); await loadGame(S.G.game.id); }),
   rolldice: () => run(async () => { await api({ action: "roll_dice", gameId: S.G.game.id }); await loadGame(S.G.game.id); }),

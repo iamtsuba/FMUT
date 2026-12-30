@@ -65,17 +65,14 @@ const imgDice = () => svg(560, 120, [1, 2, 3, 4, 5, 6].map((n, i) => die(10 + i 
 const imgTimeline = () => svg(600, 120, defs + [["⚔️", "Duel des\nmilieux"], ["🗡️", "Attaque"], ["🛡️", "Défense"], ["⚽", "But ?"], ["🔁", "Tour\nsuivant"]].map((s, i) => box(8 + i * 118, 14, 104, 64, C.card, C.line) + T(60 + i * 118, 42, s[0], { s: 22 }) + s[1].split("\n").map((l, k) => T(60 + i * 118, 62 + k * 12, l, { s: 11, c: C.mut })).join("") + (i < 4 ? arrow(114 + i * 118, 46, 124 + i * 118, 46) : "")).join("") +
   T(300, 108, "Le défenseur devient l'attaquant du tour suivant, jusqu'à la fin du match.", { s: 12, c: C.mut }), "Le fil d'un match.");
 
-// --- Cartes Staff : effet réel en match, selon que la carte est jouée sur une attaque ou sur une défense ---
+// --- Cartes Staff : bonus de note attaché à un joueur jusqu'à la fin de la saison ---
 const STAFF_ROWS = [
-  ["Rémi Castaldi", "Coach offensif", 18, "+3", "—"], ["Anselm Brecht", "Coach défensif", 18, "—", "+3"], ["Tomasz Wirth", "Analyste vidéo", 12, "+2", "—"],
-  ["Hanae Mizuno", "Entraîneur des gardiens", 12, "—", "+2"], ["Gaspard Lunel", "Préparateur physique", 15, "+1", "+1"], ["Odile Brandão", "Nutritionniste", 12, "—", "+1"],
-  ["Mikael Sorensen", "Tacticien (relance)", 16, "+1", "+1"], ["Léonie Gauthier", "Stratège (2 relances)", 28, "+2", "+2"], ["Amara Diallo", "Directeur sportif", 30, "+2", "+2"],
-  ["Joao Pessoa", "Ancien international", 18, "+2", "—"], ["Stefan Holm", "Capitaine historique", 16, "—", "+2"], ["Dario Kessler", "Entraîneur fou", 12, "+4", "−2"],
-  ["Pavel Novak", "Maître du bunker", 12, "−2", "+4"], ["Luca Verdi", "Maestro du milieu", 13, "−1", "—"], ["Rosa Benítez", "Cheffe des supporters", 10, "—", "−1"],
-  ["Hector Daval", "Délégué du club", 12, "égalité = but", "—"], ["Dolores Vidal", "Coach du milieu", 18, "—", "—"], ["Inès Marchetti", "Psychologue du sport", 12, "—", "—"],
+  ["Endou Mamoru", "Entraîneur des Gardiens", "gardien", "+4", 20], ["Genzo Wakabayashi", "Entraîneur des Gardiens", "gardien", "+3", 15], ["Ken Wakashimazu", "Entraîneur des Gardiens", "gardien", "+2", 8], ["Enshin Akiyama", "Entraîneur des Gardiens", "gardien", "+1", 5],
+  ["Ashito Aoi", "Entraîneur de la Défense", "défenseur", "+4", 20], ["Hiroshi Jito", "Entraîneur de la Défense", "défenseur", "+3", 15], ["Kabeyama Heigorō", "Entraîneur de la Défense", "défenseur", "+2", 10], ["Ryo Ishizaki", "Entraîneur de la Défense", "défenseur", "+1", 5],
+  ["Haruhisa Kuribayashi", "Entraîneur des Milieux de Terrain", "milieu", "+4", 40], ["Jun Misugi", "Entraîneur des Milieux de Terrain", "milieu", "+3", 30], ["Kidou Yuuto", "Entraîneur des Milieux de Terrain", "milieu", "+2", 20], ["Taro Misaki", "Entraîneur des Milieux de Terrain", "milieu", "+1", 10],
+  ["Tsubasa Ozora", "Entraîneur des Attaquants", "attaquant", "+4", 40], ["Kojirō Hyūga", "Entraîneur des Attaquants", "attaquant", "+3", 30], ["Gouenji Shuuya", "Entraîneur des Attaquants", "attaquant", "+2", 20], ["Kenta Yoshitsune", "Entraîneur des Attaquants", "attaquant", "+1", 10],
 ];
-const staffTable = () => `<table class="rtab"><tr><th>Carte</th><th>Coût</th><th>Jouée sur une attaque</th><th>Jouée sur une défense</th></tr>${STAFF_ROWS.map((r) => `<tr><td><b>${r[0]}</b><br><span class="muted small">${r[1]}</span></td><td>${r[2]} M€</td><td>${r[3]}</td><td>${r[4]}</td></tr>`).join("")}</table>
-<p class="muted small">Les cartes dont le seul bonus concerne le milieu (Coach du milieu, Psychologue) n'ont pour l'instant aucun effet pendant les tours de jeu, et le bonus « milieu » des autres cartes n'est pas pris en compte non plus. Le Délégué ne joue qu'en attaque : à égalité, c'est but.</p>`;
+const staffTable = () => `<table class="rtab"><tr><th>Carte</th><th>Poste</th><th>Bonus de note</th><th>Coût</th></tr>${STAFF_ROWS.map((r) => `<tr><td><b>${r[0]}</b><br><span class="muted small">${r[1]}</span></td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]} M€</td></tr>`).join("")}</table>`;
 
 export const RULES_SECTIONS = [
   { id: "intro", ico: "🎮", title: "Le jeu en 2 minutes", html: `<p><b>Football Manager Ultimate Team (FMUT)</b> est un jeu de gestion de club de football, de 2 à 6 managers. Tu recrutes, tu entraînes, tu gères ton budget, puis tu joues tes matchs en direct contre les autres.</p><p>L'essentiel en 5 points :</p><ul><li><b>Une partie</b> = plusieurs saisons. Chaque saison : une <b>intersaison</b> (bilan, entraînement, recrutement, investissements, Mercato) puis des <b>matchs</b>.</li><li><b>Les matchs</b> se jouent en direct, tour par tour : une attaque contre une défense, avec des dés.</li><li><b>Le classement</b> donne des points de <b>gloire</b> et de l'argent.</li><li><b>Le premier</b> à atteindre la gloire cible gagne la partie.</li><li>Le hasard : les <b>dés</b> (entraînement, matchs), les joueurs tirés au recrutement et les enchères.</li></ul><p>Astuce : utilise la barre de recherche pour retrouver une règle (par exemple « lien », « blessure », « salaire », « contre-offre »).</p>` },
@@ -136,7 +133,7 @@ export const RULES_SECTIONS = [
     <li><b>Centre d'entraînement</b> : +1 joueur entraîné par niveau.</li>
     <li><b>Recruteurs</b> : +1 tirage de joueur par niveau.</li>
     <li><b>Centre de formation</b> : des jeunes te sont proposés chaque saison et tu remplis les places du centre (voir « Formation »).</li>
-    <li><b>Coaching</b> : pas de niveau. Le choisir est <b>gratuit mais définitif</b> et grise Stade, Entraînement, Recruteurs et Centre de formation pour cette intersaison. On te propose alors <b>2 cartes Staff</b> tirées au hasard ; tu peux en acheter <b>0 ou 1</b> et tu ne paies que la carte. La carte reste à toi jusqu'à ce que tu la joues dans un match. Voir « Cartes Staff ».</li></ul>
+    <li><b>Coaching</b> : pas de niveau. Le choisir est <b>gratuit mais définitif</b> et grise Stade, Entraînement, Recruteurs et Centre de formation pour cette intersaison. On te propose alors <b>2 cartes Staff</b> tirées au hasard ; tu peux en acheter <b>0 ou 1</b> et tu ne paies que la carte. Tu l'attaches ensuite à un joueur du poste : bonus de note jusqu'à la fin de la saison. Voir « Cartes Staff ».</li></ul>
     <p>Tu ne peux jamais dépenser plus que ton budget.</p>` },
   { id: "encheres", ico: "⚡", title: "Intersaison 5 — Dernier jour du mercato (enchères)", html: `
     <p>Les enchères se jouent <b>en direct</b>. Chaque manager choisit à son tour un <b>poste</b> : un joueur de ce poste (note de <b>1 à 10</b>, au hasard) est alors mis aux enchères pendant <b>30 secondes</b>.</p>
@@ -153,7 +150,7 @@ export const RULES_SECTIONS = [
     <li>ton <b>capitaine</b>, si tu as une carte Capitaine (voir « Fin de saison »).</li></ul>
     <table class="rtab"><tr><th>Tactique</th><th>Milieu</th><th>Quand tu attaques</th><th>Quand tu défends</th></tr>
     <tr><td>Offensif</td><td>0</td><td>+2</td><td>−2</td></tr><tr><td>Défensif</td><td>0</td><td>−2</td><td>+2</td></tr><tr><td>Équilibré</td><td>+1</td><td>0</td><td>0</td></tr><tr><td>Contrôle</td><td>+2</td><td>−1</td><td>−1</td></tr></table>
-    <p><b>Rapport sur l'adversaire</b> : sur l'Accueil, avant chaque match, un rapport sur ton prochain adversaire montre sa <b>dernière formation</b> sur un terrain (avec les liens), ses <b>5 derniers résultats</b>, vos <b>5 dernières confrontations</b>, les cartes de ses <b>3 meilleurs joueurs</b>, son <b>classement de la saison</b> et son <b>classement général de gloire</b>. La formation affichée est celle de son dernier match : ce qu'il prépare pour ce match reste secret.</p><p><b>Mes compositions</b> : tu peux enregistrer une composition (formation, 11 joueurs, tactique, capitaine) sous un nom, la recharger plus tard, ou l'enregistrer <b>par-dessus</b> une composition existante avec le bouton 💾.</p><p>Chaque manager reçoit une carte <b>Game Changer</b> tirée au hasard parmi 20 : un bonus ou un malus sur un ou deux postes (défense, milieu, attaque), ou aucun effet. Elle est révélée après le duel des milieux. Le bouton de jeu de la carte est désactivé si elle ne peut aider aucun des joueurs sélectionnés (la carte n'est alors pas consommée).</p><p>Tu peux la jouer une seule fois, quand tu veux. Si tu ne la joues pas, elle se déclenche d'office à ton dernier appel du poste concerné (ou à ton dernier appel doublé, milieu + attaque ou milieu + défense, pour les cartes à deux postes). <i>L'ange s'est envolé</i> (+2 défense) et <i>Crucifié, crucifié..</i> (−2 défense) sont automatiques dès que ton gardien défend.</p>
+    <p><b>Rapport sur l'adversaire</b> : sur l'Accueil, avant chaque match, un rapport sur ton prochain adversaire montre sa <b>dernière formation</b> sur un terrain (avec les liens), ses <b>5 derniers résultats</b>, vos <b>5 dernières confrontations</b>, les cartes de ses <b>3 meilleurs joueurs</b>, son <b>classement de la saison</b> et son <b>classement général de gloire</b>. La formation affichée est celle de son dernier match : ce qu'il prépare pour ce match reste secret.</p><p><b>Mes compositions</b> : tu peux enregistrer une composition (formation, 11 joueurs, tactique, capitaine) sous un nom, la recharger plus tard, ou l'enregistrer <b>par-dessus</b> une composition existante avec le bouton 💾.</p><p>Chaque manager reçoit une carte <b>Game Changer</b> tirée au hasard parmi 20 : un bonus ou un malus sur un ou deux postes (défense, milieu, attaque), ou aucun effet. Elle est révélée après le duel des milieux. Elle est <b>automatique</b> : elle se déclenche toute seule, une seule fois, la première fois que tous les postes qu'elle concerne sont sélectionnés (par exemple « −1 défense / −1 milieu » : dès que tu engages un défenseur ET un milieu en défense). Si ces postes ne sont jamais réunis, il ne se passe rien. <i>L'ange s'est envolé</i> (+2 défense) et <i>Crucifié, crucifié..</i> (−2 défense) sont automatiques dès que ton gardien défend.</p>
     <ul>
       <li><b>Défense</b> : <i>La lumière est venue de Laurent Blanc</i> (+2), <i>I love this game</i> (+1), <i>On a bien défendu… sauf quand ils ont marqué</i> (−1), <i>Naaaaaan ! Oh non, pas ça</i> (−2).</li>
       <li><b>Milieu</b> : <i>Va y mon petit</i> (+2), <i>Muscle ton jeu, Robert</i> (+1), <i>I recup the ball</i> (−1), <i>Oh non Zinedine, pas ça...</i> (−2).</li>
@@ -178,12 +175,12 @@ export const RULES_SECTIONS = [
     <p>Avant chaque match, chaque manager reçoit <b>une carte Game Changer tirée au hasard parmi 20</b>. Elle ajoute (ou retire) des points à ton total sur un ou deux postes : <b>défense, milieu, attaque</b>. Tu peux la jouer <b>une seule fois par match</b>. Elle est révélée après le duel des milieux.</p>
     <h4>Comment elle se déclenche</h4>
     <ul>
-      <li><b>À la main</b> : sur ton tour, clique sur le bouton <b>Game Changer</b> pour l'armer, puis lance ton attaque ou ta défense : le bonus s'ajoute au total de <b>cette confrontation</b> (la ligne « GC » du panneau des notes). Tu peux la désarmer tant que tu n'as pas lancé l'action.</li>
-      <li><b>D'office</b> : si tu ne l'as pas jouée, elle se déclenche toute seule à ton <b>dernier appel du poste concerné</b> (dernière attaque pour une carte d'attaque, dernière défense pour une carte de défense, dernier appel d'un milieu pour une carte de milieu). Pour une carte à deux postes (milieu + attaque ou milieu + défense), c'est au <b>dernier appel doublé</b>, sinon au dernier appel du poste. Elle est aussi déclenchée à ta toute dernière action du match.</li>
-      <li><b>Cartes du gardien</b> (<i>L'ange s'est envolé</i> et <i>Crucifié, crucifié..</i>) : elles se déclenchent <b>d'office dès que ton gardien est engagé en défense</b>. Tu ne peux ni les armer ni les retenir.</li>
-      <li><b>Carte inutile</b> : le bouton est grisé si la carte ne peut rien changer pour les joueurs engagés (par exemple une carte d'attaque sur une défense) : elle n'est alors pas consommée. Une carte sans effet n'est jamais imposée.</li>
-      <li><b>Attaque annulée</b> (changement de décision, remplacement…) : si ton Game Changer avait été joué sur cette action, il <b>revient en main</b>.</li>
-      <li>Une carte à malus peut aussi être jouée ou subie d'office : elle compte quand même (−1, −2…). Le Game Changer <b>ne compte pas dans le duel des milieux</b>.</li>
+      <li><b>Automatiquement</b> : la carte se déclenche toute seule <b>la première fois que les postes qu'elle concerne sont sélectionnés</b> sur une attaque ou une défense. Exemple : une carte « −1 défense, −1 milieu » se déclenche dès que tu défends avec au moins un défenseur <b>et</b> un milieu.</li>
+      <li>Une carte « attaque » demande un attaquant dans ton attaque ; une carte « défense » demande un défenseur dans ta défense ; une carte « milieu » demande un milieu (en attaque ou en défense).</li>
+      <li><b>Cartes du gardien</b> (<i>L'ange s'est envolé</i> et <i>Crucifié, crucifié..</i>) : elles se déclenchent <b>dès que ton gardien est engagé en défense</b>.</li>
+      <li>Si à la fin du match la carte ne s'est jamais déclenchée, il ne se passe rien.</li>
+      <li><b>Attaque annulée</b> (changement de décision, remplacement…) : si ton Game Changer s'était déclenché sur cette action, il redevient disponible.</li>
+      <li>Une carte à malus compte aussi (−1, −2…). Le Game Changer <b>ne compte pas dans le duel des milieux</b>.</li>
     </ul>
     <h4>Les 20 cartes</h4>
     <table class="rtab"><tr><th>Type</th><th>Carte</th><th>Effet</th></tr>
@@ -200,13 +197,13 @@ export const RULES_SECTIONS = [
     <ul><li><b>Attaque</b> : l'attaquant choisit <b>1 à 3 joueurs</b> non utilisés, uniquement des <b>milieux et des attaquants</b>.</li>
     <li><b>Défense</b> : le défenseur voit le total de l'attaque, puis choisit <b>1 à 3 joueurs</b> non utilisés parmi le <b>gardien, les défenseurs et les milieux</b>. Les attaquants ne défendent jamais.</li>
     <li><b>Minimum de défenseurs</b> : face à une attaque à <b>2 joueurs</b>, il faut au moins <b>1 défenseur</b> ; face à une attaque à <b>3 joueurs</b>, au moins <b>2 défenseurs</b> (si tu n'en as plus assez de disponibles, tu envoies tous ceux qui restent).</li>
-    <li><b>Total</b> = somme des notes des joueurs engagés + liens entre eux + bonus de tactique (attaque ou défense) + Game Changer si tu le joues sur cette confrontation + carte Staff jouée.</li>
+    <li><b>Total</b> = somme des notes des joueurs engagés + liens entre eux + bonus de tactique (attaque ou défense) + Game Changer s'il se déclenche sur cette confrontation (les cartes Staff sont déjà comprises dans la note des joueurs).</li>
     <li><b>But</b> si le total d'attaque est <b>strictement supérieur</b> à celui de la défense. À égalité, la défense l'emporte.</li>
     <li>Après le tour, les joueurs engagés sont <b>utilisés</b> (grisés) : ils ne rejouent plus, sauf s'ils sont remplacés par un joueur du banc. Le <b>défenseur devient l'attaquant</b> du tour suivant, qu'il y ait eu but ou non.</li>
     <li>Une animation montre chaque attaque, chaque défense (cartes et liens) et chaque but.</li></ul>
     <p><b>Fin du match</b> : quand plus personne ne peut attaquer ni remplacer. Une équipe sans attaquant disponible <b>passe la main</b> ; deux passes de suite terminent le match. L'équipe fantôme (s'il y en a une) joue seule.</p>` },
   { id: "banc", ico: "🔁", title: "Remplacements, formation et déplacements en match", html: `
-    <ul><li><b>Remplacements</b> : <b>5 remplaçants maximum par match, répartis sur 3 sessions au plus</b> (une session = une de tes phases d’attaque ou de défense : si tu remplaces pendant une attaque, puis une défense, puis une autre attaque, tu n’as plus le droit à aucun remplacement). Clique sur un remplaçant (bandeau sous le terrain), puis sur le joueur du terrain qu'il remplace. Un joueur déjà utilisé ne peut pas revenir (sauf avec le dé 2, résultat 6). Le banc des deux équipes est visible.</li>
+    <ul><li><b>Remplacements</b> : <b>5 remplaçants maximum par match, répartis sur 3 sessions au plus</b> (une session = une de tes phases d’attaque ou de défense : si tu remplaces pendant une attaque, puis une défense, puis une autre attaque, tu n’as plus le droit à aucun remplacement). Clique sur un remplaçant (bandeau sous le terrain), puis sur le joueur du terrain qu'il remplace. Un joueur déjà utilisé ne peut pas revenir (sauf avec le dé 2, résultat 1). Le banc des deux équipes est visible.</li>
     <li><b>Changer de système</b> : <b>une seule fois par match</b> (boutons « Système » en haut du terrain), avec les 11 joueurs déjà sur le terrain, replacés à leur poste naturel.</li>
     <li><b>Glisser-déposer</b> : tu peux faire glisser un joueur sur un autre pour échanger leurs places. Les liens et les totaux sont recalculés immédiatement. C'est gratuit et illimité.</li></ul>` },
   { id: "des", ico: "🎲", title: "Les dés du match, blessures et cartons", html: `${imgDice()}
@@ -214,17 +211,20 @@ export const RULES_SECTIONS = [
     <table class="rtab"><tr><th>Dé 1 (à tout moment)</th><th>Effet</th></tr>
     <tr><td>1</td><td>🩹 <b>Blessure légère</b> : tu choisis un joueur adverse, il est écarté pour ce match seulement.</td></tr>
     <tr><td>2</td><td>🚑 <b>Blessure grave</b> : tu choisis un joueur adverse, absent <b>toute la saison</b>, et sa note <b>baisse de 1</b> définitivement (une animation montre la carte et la note qui tombe). Mais ça entraîne un <b>carton rouge pour toi</b> : l'adversaire choisit un de tes joueurs, absent ce match et le suivant.</td></tr>
-    <tr><td>3, 4, 5</td><td>Il ne se passe rien.</td></tr>
+    <tr><td>3, 4</td><td>Il ne se passe rien.</td></tr>
+    <tr><td>5</td><td>📉 <b>−1 pour chaque joueur de l'équipe adverse</b>, jusqu'à la fin du match (titulaires et remplaçants).</td></tr>
     <tr><td>6</td><td>🟥 <b>Carton rouge</b> : l'adversaire choisit un de tes joueurs, absent ce match et le suivant.</td></tr></table>
     <table class="rtab"><tr><th>Dé 2 (après le dé 1 de l’adversaire)</th><th>Effet</th></tr>
-    <tr><td>1</td><td>+1 pour <b>chaque joueur</b> de ton équipe, jusqu'à la fin du match.</td></tr>
-    <tr><td>2, 4, 5</td><td>Il ne se passe rien.</td></tr>
+    <tr><td>1</td><td>🔄 Un de tes joueurs grisés <b>revient sur le terrain</b> : tu le choisis.</td></tr>
+    <tr><td>2</td><td>🔁 Tu as droit à <b>un remplacement supplémentaire</b> (un remplaçant et une session de plus).</td></tr>
     <tr><td>3</td><td>📺 <b>Carte VAR</b> (dans ton Staff, valable pour ce match) : elle <b>annule un but encaissé</b>. À jouer sur le dernier but encaissé, tant qu'aucun nouveau tour n'a été joué (même si la main est déjà passée à l'adversaire). Animation « BUT ANNULÉ ».</td></tr>
-    <tr><td>6</td><td>Un de tes joueurs grisés <b>revient sur le terrain</b> : tu le choisis.</td></tr></table>
+    <tr><td>4</td><td>✖️2 La <b>note d'un de tes joueurs est doublée</b> jusqu'à la fin du match : tu le choisis.</td></tr>
+    <tr><td>5</td><td>📈 <b>+1 pour chaque joueur</b> de ton équipe, jusqu'à la fin du match (titulaires et remplaçants).</td></tr>
+    <tr><td>6</td><td>🟥 <b>Carton rouge</b> : l'adversaire choisit un de tes joueurs, absent ce match et le suivant.</td></tr></table>
     <p>Un joueur écarté est grisé et marqué (🩹 / 🚑 / 🟥) ; seul un remplaçant peut prendre sa place. Quand un dé demande un choix à l'adversaire, le match attend sa décision.</p>
     <p><b>Absences</b> : blessure légère = ce match ; carton rouge = ce match et le suivant ; blessure grave = jusqu'à la fin de la saison, avec −1 à la note du joueur. Un joueur absent ne peut pas être aligné. Il n'existe aucune autre blessure dans le jeu.</p>` },
   { id: "staff", ico: "🧢", title: "Les cartes Staff", html: `
-    <p>Une carte Staff s'achète via le <b>Coaching</b> (voir « Investissements »). Elle t'appartient jusqu'à ce que tu la joues. Pendant un match, <b>avant d'attaquer ou de défendre</b>, tu peux la jouer : elle ajoute son bonus (ou son malus) à ce tour-là, puis elle est consommée. Une seule carte par tour.</p>
+    <p>Une carte Staff s'achète via le <b>Coaching</b> (voir « Investissements »). Elle est ensuite <b>attachée à un joueur</b> du poste indiqué (onglet <b>Effectif</b>, encadré « Mes cartes Staff »). Une fois attachée, c'est <b>définitif</b> : le joueur gagne son bonus de note à <b>tous tes matchs jusqu'à la fin de la saison</b>. En fin de saison, la carte est <b>consommée et disparaît</b>. Un joueur ne peut avoir qu'une carte Staff ; si le joueur quitte ton club, le bonus est perdu.</p>
     ${staffTable()}` },
   { id: "spectateur", ico: "👀", title: "Spectateur : offrir un bonus", html: `
     <p>Avec un nombre impair de managers, un manager ne joue pas la journée : il est <b>prêt d'office</b> et assiste au match en <b>spectateur</b>. S'il y a plusieurs matchs, des boutons permettent de choisir lequel regarder.</p>
@@ -256,7 +256,7 @@ export const RULES_SECTIONS = [
     <tr><td>Utilisé, grisé</td><td>Un joueur qui a déjà joué une attaque ou une défense dans ce match.</td></tr>
     <tr><td>Lien</td><td>Bonus entre deux joueurs voisins qui ont le même pays et/ou club.</td></tr>
     <tr><td>Boost</td><td>Carte +1 à +4 posée sur un joueur pour le match, gagnée au duel des milieux.</td></tr>
-    <tr><td>Staff</td><td>Cartes d'entraîneurs achetées via le Coaching, jouées pendant le match.</td></tr>
+    <tr><td>Staff</td><td>Cartes d'entraîneurs achetées via le Coaching et attachées à un joueur : bonus de note jusqu'à la fin de la saison.</td></tr>
     <tr><td>Gloire</td><td>Les points qui désignent le vainqueur de la partie.</td></tr>
     <tr><td>Club fantôme</td><td>Un club géré par le jeu : il rachète les joueurs invendus à 50 %.</td></tr>
     <tr><td>Contre-offre</td><td>Réponse à une offre avec un autre montant d'argent.</td></tr><tr><td>Parcours</td><td>L'historique d'un joueur : clubs, notes, prix et événements, saison par saison.</td></tr><tr><td>Spectateur</td><td>Le manager qui ne joue pas la journée.</td></tr></table>` },

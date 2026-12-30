@@ -29,7 +29,7 @@ const TIPS = {
   training: "Choisis tes joueurs à entraîner : chaque entraînement coûte de l'argent et lance 2 dés. Les joueurs de faible note progressent plus facilement.",
   scouting: "Tire des joueurs au hasard par poste, regarde leur note puis décide d'acheter ou de passer. Tu peux aussi vendre des joueurs de ton effectif.",
   academy: "Place des jeunes (ou des joueurs de note 1 à 5) sur les places du centre de formation : ils y prennent de la valeur et rapportent un bonus en fin de saison.",
-  invest: "Améliore au maximum 2 bâtiments, ou prends le Coaching seul pour acheter des cartes Staff. Réfléchis à ton budget avant de valider.",
+  invest: "Améliore au maximum 2 bâtiments, ou prends le Coaching seul pour acheter une carte Staff : tu l'attaches ensuite à un joueur de l'onglet Effectif et il gagne son bonus de note jusqu'à la fin de la saison. Réfléchis à ton budget avant de valider.",
   mercato: "Achète, vends, échange ou prête des joueurs aux autres managers. En solo, les IA te font des offres : tu peux les accepter ou refuser.",
   deadline: "Dernier jour du mercato : à ton tour, choisis un poste, un joueur est mis aux enchères en direct pendant 30 secondes. Le plus offrant l'emporte.",
   match: "Avant chaque match : ouvre ta formation, place 11 joueurs (1 gardien + 10), choisis ta tactique, puis valide. Tout reste secret jusqu'au coup de sifflet.",
@@ -38,7 +38,7 @@ const TIPS = {
 const PHASE_SEL = { draft: ".mdl", match: ".ftile" };
 const LIVE = [
   { k: "live_0", sel: ".mv.live", t: "⚽ Le match en direct", x: "Chaque match commence par un duel des milieux, puis les managers jouent tour par tour : une attaque, une défense… Le score évolue à chaque action." },
-  { k: "live_1", t: "🎲 Attaquer et défendre", x: "À ton tour, lance les dés pour attaquer : ton total (notes + liens + tactique + bonus) est comparé à celui de la défense adverse. Tu peux aussi jouer ta carte Game Changer, une carte Boost ou une carte Staff." },
+  { k: "live_1", t: "🎲 Attaquer et défendre", x: "À ton tour, lance les dés pour attaquer : ton total (notes + liens + tactique + bonus) est comparé à celui de la défense adverse. Ton Game Changer se déclenche tout seul quand les postes concernés sont engagés ; tu peux aussi poser ta carte Boost." },
   { k: "live_2", t: "🔁 Remplacements", x: "Tu peux remplacer un joueur en glissant un remplaçant sur le terrain. Un joueur blessé ou expulsé ne peut plus jouer. Bon match !" },
 ];
 
