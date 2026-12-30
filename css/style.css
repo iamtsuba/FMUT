@@ -1257,3 +1257,4 @@ label.chk{display:inline-flex;gap:6px;align-items:center;font-weight:400;cursor:
 .tutoed{background:#121c38;border:1px solid #26305a;border-radius:10px;padding:10px 12px;margin:8px 0}
 .tutoed code{color:#f5c542}
 .pcard .stb{position:absolute;left:3px;bottom:22px;z-index:3;font-size:9px;font-weight:700;background:#f5c542;color:#1a1200;border-radius:6px;padding:0 4px;line-height:14px}
+.mdl-right .mfit{flex:1;min-height:0;overflow:hidden}

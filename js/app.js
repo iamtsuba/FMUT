@@ -463,6 +463,7 @@ function render() {
   const gm0 = location.hash.match(/^#\/game\/(.+)$/);
   document.body.classList.toggle("ingame", !!(user && gm0));
   document.body.classList.toggle("onhome", !!(user && !gm0));
+  try { fitDraftRight(); requestAnimationFrame(fitDraftRight); setTimeout(fitDraftRight, 300); } catch {}
   try { tutoSync(user && gm0 && S.G && S.G.game.id === gm0[1] && S.G.game.phase !== "lobby" ? { gid: gm0[1], phase: S.G.game.phase, guide: GUIDE } : {}); } catch {}
   chat.sync(user && gm0 && S.G && S.G.game.id === gm0[1] ? { id: gm0[1], gps: S.G.gps } : null);
   const landing = !user && !/^#\/(login|join\/)/.test(location.hash);
@@ -1005,13 +1006,24 @@ function renderDrafter() {
     <div class="mdl-body ${S.view.dtab === "squad" ? "dt-squad" : "dt-pool"}"><div class="mdl-left"><div class="row sp"><h3>Pool ${d.pool + 1} — ${poolAll.length} carte(s) restante(s)</h3>${posFilter()}</div>
       <div class="cards pool" style="margin-top:10px">${pool.map((p) => { const legal = okCard(p) || !anyLegal; return pcard(p, { size: psize, click: myTurn && legal, act: "pick", data: { id: p.id }, sel: S.view.draftSel === p.id, dim: !legal || !myTurn, sub: `${value(p.rating)} M€` }); }).join("") || `<p class="muted">Aucune carte.</p>`}</div></div>
       <div class="mdl-right"><h3 style="margin:0 0 4px">Mon effectif <span class="${mine.length >= SQUAD_SIZE ? "ok" : ""}">${mine.length}/${SQUAD_SIZE}</span></h3>
+        <div class="mfit"><div class="mfin">
         ${missing ? `<p class="small" style="color:var(--gold)">Il te manque encore ${missing} joueur(s) pour respecter les minimums.</p>` : `<p class="small ok">Minimums respectés ✔</p>`}
         ${["GK", "DEF", "MID", "ATT"].map((pos) => { const list = mine.filter((x) => x.position === pos).sort((a, b) => b.rating - a.rating); const k = MINS[pos]; const cn = list.length + Math.max(0, k - list.length); const ov = cn > 4 ? Math.ceil((100 * cn - 440) / (cn - 1)) : 0; return `<div class="mline"><div class="lbl">${POS_LABEL[pos]} <span class="pill ${list.length >= k ? "ok" : "wait"}">${list.length} / min ${k}</span></div>
           <div class="cards stack" style="--ov:${ov}px">${list.map((p) => pcard(p, { size: isMobile() ? psize : "mini" })).join("")}${Array.from({ length: Math.max(0, k - list.length) }, () => `<div class="empty ${isMobile() ? psize : "mini"}">?</div>`).join("")}</div></div>`; }).join("")}
-      </div></div>
+      </div></div></div></div>
     ${selP ? `<div class="confirm"><div style="display:flex;gap:16px;align-items:center">${pcard(selP, { size: "tiny" })}<div><b style="font-size:18px">${esc(selP.name)}</b><br><span class="muted">${POS_LABEL[selP.position].slice(0, -1)} · note ${selP.rating}</span></div></div>
       <div class="row"><button class="ghost" data-act="draftcancel">Annuler</button><button class="ok" data-act="pick" data-id="${selP.id}">Confirmer le choix</button></div></div>` : ""}</div>`;
 }
+
+// Draft (PC) : sur les écrans de petite hauteur, réduit « Mon effectif » pour que tous les joueurs restent visibles
+function fitDraftRight() {
+  const f = document.querySelector(".mdl-right .mfit"), i = f?.firstElementChild;
+  if (!i || isMobile()) return;
+  i.style.zoom = 1;
+  const z = Math.max(0.4, Math.min(1, (f.clientHeight - 16) / i.scrollHeight));
+  i.style.zoom = z < 1 ? z.toFixed(3) : 1;
+}
+window.addEventListener("resize", () => { try { fitDraftRight(); } catch {} });
 
 function dicePanel() {
   const { game, gps } = S.G, dc = game.state.dice, uid = UID();
